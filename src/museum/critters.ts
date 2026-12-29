@@ -146,13 +146,12 @@ export function drawCritter(ctx: Ctx, kind: Kind, x: number, y: number, dir: Dir
 const HAIR = '#4c3430';
 const HAIR_LIGHT = '#785448';
 const FACE = '#f3cbaa';
-const TOP = '#a3b39f';
-const TOP_SHADE = '#869783';
+const DRESS = '#fdf9f6';
+const DRESS_SHADE = '#dcd2de';
 
-function curl(ctx: Ctx, x: number, y: number, flip: 1 | -1) {
-  px(ctx, HAIR_LIGHT, x, y, 1, 3);
-  px(ctx, HAIR_LIGHT, x + flip, y + 3, 1, 2);
-  px(ctx, HAIR_LIGHT, x + (flip > 0 ? 2 : -3), y + 5, 2, 1);
+function strand(ctx: Ctx, x: number, y: number, flip: 1 | -1) {
+  px(ctx, HAIR_LIGHT, x, y, 1, 7);
+  px(ctx, HAIR_LIGHT, x - flip, y + 7, 1, 2);
 }
 
 function artist(dir: Dir, step: number, blink: boolean): HTMLCanvasElement {
@@ -163,58 +162,60 @@ function artist(dir: Dir, step: number, blink: boolean): HTMLCanvasElement {
   const side = dir === 'left' || dir === 'right';
   if (dir === 'left') { ctx.translate(33, 0); ctx.scale(-1, 1); }
 
-  const shoe = (x: number, raised: boolean) => {
+  const leg = (x: number, raised: boolean) => {
     const up = raised ? 1 : 0;
-    blobs(ctx, [[x, 36 - up, 1, 2, '#7485b5'], [x, 38 - up, 2, 1, '#f4eef2']]);
+    blobs(ctx, [[x, 36 - up, 1, 2, FACE], [x, 38 - up, 2, 1, '#d98a9b']]);
   };
   if (side) {
-    if (step === 1) { shoe(13, true); shoe(18, false); }
-    else if (step === 3) { shoe(18, true); shoe(13, false); }
-    else { shoe(15, false); }
-  } else { shoe(13, step === 1); shoe(19, step === 3); }
+    if (step === 1) { leg(13, true); leg(18, false); }
+    else if (step === 3) { leg(18, true); leg(13, false); }
+    else leg(15, false);
+  } else { leg(13, step === 1); leg(19, step === 3); }
 
   ctx.translate(0, -(step % 2));
   const swing = step === 1 ? 1 : step === 3 ? -1 : 0;
-  const body: Part[] = side
-    ? [[15, 31, 4, 4, TOP], [15 + swing * 2, 31, 1, 2, TOP_SHADE]]
-    : [[16, 31, 5, 4, TOP], [10, 31 + swing, 1, 2, TOP], [22, 31 - swing, 1, 2, TOP]];
+  const dress = () => {
+    if (side) blobs(ctx, [[15, 29, 3, 3, DRESS], [15, 33, 5, 2, DRESS], [15 + swing * 2, 31, 1, 2, FACE], [15, 28, 1, 1, DRESS]]);
+    else blobs(ctx, [[10, 31 + swing, 1, 2, FACE], [22, 31 - swing, 1, 2, FACE], [16, 29, 4, 3, DRESS], [16, 33, 6, 2, DRESS], [11, 28, 1, 1, DRESS], [21, 28, 1, 1, DRESS]]);
+    const [left, wide] = side ? [11, 9] : [11, 11];
+    px(ctx, DRESS_SHADE, left, 35, wide);
+    for (let x = left + 1; x < left + wide; x += 3) px(ctx, DRESS_SHADE, x, 33, 1, 2);
+    px(ctx, DRESS_SHADE, 12, 31, side ? 7 : 9);
+  };
 
   if (side) {
-    const hair: Part[] = [[14, 14, 11, 10, HAIR], [6, 22, 4, 5, HAIR], [7, 28, 4, 3, HAIR], [11, 25, 4, 5, HAIR]];
-    blobs(ctx, body);
-    blobs(ctx, hair);
-    blob(ctx, 20, 18, 5, 6, FACE);
-    blob(ctx, 19, 10, 5, 3, HAIR);
-    blob(ctx, 14, 17, 2, 7, HAIR);
-    px(ctx, LINE, 26, 14, 1, 8);
-    curl(ctx, 5, 19, 1); curl(ctx, 10, 21, 1);
-    px(ctx, HAIR_LIGHT, 11, 6, 7);
-    if (blink) px(ctx, LINE, 21, 19, 3);
-    else bigEye(ctx, 21, 14, '#8a5a48');
-    px(ctx, '#ee9aa7', 18, 21, 3, 2);
-    px(ctx, '#c4566a', 23, 22, 2);
+    dress();
+    blobs(ctx, [[15, 14, 9, 9, HAIR], [9, 22, 3, 7, HAIR], [8, 29, 2, 2, HAIR]]);
+    blob(ctx, 19, 18, 5, 6, FACE);
+    blob(ctx, 18, 10, 5, 2, HAIR);
+    blob(ctx, 13, 17, 2, 7, HAIR);
+    strand(ctx, 8, 19, 1);
+    px(ctx, HAIR_LIGHT, 12, 7, 6);
+    if (blink) px(ctx, LINE, 20, 18, 3);
+    else bigEye(ctx, 20, 14, '#8a5a48');
+    px(ctx, '#ee9aa7', 17, 21, 3, 2);
+    px(ctx, '#c4566a', 22, 22, 2);
   } else if (dir === 'up') {
-    blobs(ctx, body);
-    blobs(ctx, [[16, 14, 12, 10, HAIR], [6, 22, 4, 5, HAIR], [26, 22, 4, 5, HAIR], [7, 28, 4, 3, HAIR], [25, 28, 4, 3, HAIR], [13, 27, 4, 4, HAIR], [20, 27, 4, 4, HAIR]]);
-    curl(ctx, 6, 18, 1); curl(ctx, 26, 18, -1); curl(ctx, 12, 20, 1); curl(ctx, 20, 20, -1);
-    px(ctx, HAIR_LIGHT, 11, 6, 10);
+    dress();
+    blobs(ctx, [[16, 14, 10, 9, HAIR], [16, 20, 10, 9, HAIR], [8, 28, 2, 2, HAIR], [24, 28, 2, 2, HAIR], [16, 29, 4, 1, HAIR]]);
+    strand(ctx, 10, 18, 1); strand(ctx, 22, 18, -1); strand(ctx, 16, 19, 1);
+    px(ctx, HAIR_LIGHT, 12, 7, 8);
   } else {
-    blobs(ctx, [[16, 14, 12, 10, HAIR], [6, 22, 4, 5, HAIR], [26, 22, 4, 5, HAIR]]);
-    blobs(ctx, body);
-    px(ctx, FACE, 15, 27, 3); px(ctx, '#ffffff', 16, 28);
-    blobs(ctx, [[6, 28, 3, 3, HAIR], [26, 28, 3, 3, HAIR]]);
-    blob(ctx, 6, 24, 3, 4, HAIR); blob(ctx, 26, 24, 3, 4, HAIR);
-    blob(ctx, 16, 18, 9, 7, FACE);
-    blob(ctx, 10, 11, 6, 3, HAIR); blob(ctx, 22, 11, 6, 3, HAIR);
-    px(ctx, HAIR, 6, 14, 3, 4); px(ctx, HAIR, 24, 14, 3, 4);
-    px(ctx, HAIR, 13, 8, 7, 3);
-    curl(ctx, 5, 21, 1); curl(ctx, 27, 21, -1);
-    px(ctx, HAIR_LIGHT, 9, 7, 5); px(ctx, HAIR_LIGHT, 19, 7, 5);
-    for (const eye of [9, 20]) {
-      if (blink) px(ctx, LINE, eye, 19, 4);
+    blobs(ctx, [[16, 14, 10, 9, HAIR], [8, 22, 2, 7, HAIR], [24, 22, 2, 7, HAIR]]);
+    dress();
+    px(ctx, FACE, 14, 26, 5); px(ctx, FACE, 15, 27, 3);
+    blobs(ctx, [[8, 28, 1, 2, HAIR], [24, 28, 1, 2, HAIR]]);
+    px(ctx, HAIR, 6, 22, 4, 6); px(ctx, HAIR, 23, 22, 4, 6);
+    blob(ctx, 16, 18, 8, 7, FACE);
+    blob(ctx, 11, 11, 5, 2, HAIR); blob(ctx, 21, 11, 5, 2, HAIR);
+    px(ctx, HAIR, 7, 13, 2, 8); px(ctx, HAIR, 24, 13, 2, 8);
+    strand(ctx, 7, 20, 1); strand(ctx, 25, 20, -1);
+    px(ctx, HAIR_LIGHT, 10, 7, 4); px(ctx, HAIR_LIGHT, 19, 7, 4);
+    for (const eye of [10, 19]) {
+      if (blink) px(ctx, LINE, eye, 18, 4);
       else bigEye(ctx, eye, 15, '#8a5a48');
     }
-    px(ctx, '#ee9aa7', 8, 21, 3, 2); px(ctx, '#ee9aa7', 22, 21, 3, 2);
+    px(ctx, '#ee9aa7', 9, 21, 3, 2); px(ctx, '#ee9aa7', 21, 21, 3, 2);
     px(ctx, '#c4566a', 15, 22); px(ctx, '#c4566a', 16, 23); px(ctx, '#c4566a', 17, 22);
   }
   cache.set(key, canvas);
