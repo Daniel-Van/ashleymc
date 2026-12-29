@@ -1,0 +1,17 @@
+---
+import Page from '../layouts/Page.astro';
+import { link } from '../lib/works';
+---
+
+<Page title="Not found" wall="pink">
+  <section>
+    <h1>This wall is empty</h1>
+    <p>The page moved, or was never hung.</p>
+    <a class="button" href={link('/work/')}>See the work</a>
+  </section>
+</Page>
+
+<style>
+  section { min-height: 100svh; display: grid; align-content: center; justify-items: start; gap: 1.6rem; padding: 7rem var(--gutter); }
+  p { font-size: 1.25rem; }
+</style>

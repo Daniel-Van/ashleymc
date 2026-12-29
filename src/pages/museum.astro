@@ -1,0 +1,245 @@
+---
+import Page from '../layouts/Page.astro';
+import MuseumData from '../components/MuseumData.astro';
+import { allWorks, link } from '../lib/works';
+
+const works = await allWorks();
+---
+
+<Page title="Museum" description="A tiny pixel museum you can walk around" wall="green" bare>
+  <h1 class="hidden">Museum</h1>
+  <div class="view"><canvas aria-label="A pixel-art museum with a character you can walk around. Every piece is also on the Work page."></canvas></div>
+  <p class="loading">Opening the doors</p>
+  <div class="hud">
+    <a class="chip" href={link('/')}>Leave</a>
+    <span class="chip count" hidden></span>
+    <a class="chip" href={link('/work/')}>View as a list</a>
+  </div>
+  <p class="banner" aria-hidden="true"></p>
+  <p class="hidden" aria-live="polite" id="say"></p>
+  <p class="chip hint" hidden></p>
+  <button class="chip act" type="button" hidden></button>
+
+  <div class="talk" role="dialog" aria-labelledby="talk-who" hidden>
+    <strong id="talk-who"></strong>
+    <p></p>
+    <div><button type="button">Next</button></div>
+  </div>
+
+  <dialog aria-labelledby="piece-title">
+    <div class="stage"><canvas></canvas><img alt="" /></div>
+    <div class="note">
+      <h2 id="piece-title"></h2>
+      <p class="facts"></p>
+      <div class="words"></div>
+      <div class="note-links"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
+    </div>
+  </dialog>
+  <MuseumData works={works} />
+</Page>
+
+<script>
+  import { startMuseum } from '../museum/game';
+  import type { Dir } from '../museum/art';
+  import type { Spot } from '../museum/world';
+
+  const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
+  const act = $<HTMLButtonElement>('.act');
+  const hint = $('.hint');
+  const count = $('.count');
+  const banner = $('.banner');
+  const say = $('#say');
+  const talk = $('.talk');
+  const talkText = talk.querySelector('p')!;
+  const talkNext = talk.querySelector('button')!;
+  const dialog = $<HTMLDialogElement>('dialog');
+  const stage = $('.stage');
+  const pixels = stage.querySelector('canvas')!;
+  const photo = stage.querySelector('img')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const seen = new Set<string>();
+
+  hint.textContent = touch ? 'Tap to walk' : 'Arrow keys, WASD or click to walk';
+
+  const { game, total } = await startMuseum(
+    $<HTMLCanvasElement>('.view canvas'),
+    {
+      near(spot) {
+        act.hidden = !spot;
+        if (!spot) return;
+        act.textContent = spot.label;
+        if (!touch) act.append(Object.assign(document.createElement('kbd'), { textContent: 'E' }));
+        say.textContent = spot.label;
+      },
+      open: (spot) => (spot.piece ? showPiece(spot) : spot.talk ? startTalk(spot) : spot.href && (location.href = spot.href)),
+      room(title) {
+        say.textContent = title;
+        banner.textContent = title;
+        banner.getAnimations().forEach((a) => a.cancel());
+        banner.animate(
+          [{ opacity: 0, transform: 'translate(-50%, -12px)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 0)' }],
+          { duration: 2600, easing: 'ease-out' },
+        );
+      },
+      moved: () => (hint.hidden = true),
+    },
+    new URLSearchParams(location.search).get('at'),
+  );
+  $('.loading').remove();
+  hint.hidden = false;
+
+  let run = 0;
+  async function showPiece(spot: Spot) {
+    const piece = spot.piece!;
+    const mine = ++run;
+    game.paused = true;
+    game.keys.clear();
+    seen.add(piece.id);
+    count.hidden = false;
+    count.textContent = `${seen.size} of ${total} seen`;
+    $('#piece-title').textContent = piece.title;
+    dialog.querySelector('.facts')!.textContent = piece.facts.join(', ');
+    dialog.querySelector('.words')!.replaceChildren(...piece.text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
+    dialog.querySelector<HTMLAnchorElement>('.note-links a')!.href = piece.href;
+    stage.style.setProperty('--ratio', String(piece.ratio));
+    photo.alt = piece.alt;
+    photo.style.opacity = '0';
+    const small = spot.pixels!;
+    const draw = (source: CanvasImageSource, w: number) => {
+      pixels.width = w;
+      pixels.height = Math.max(1, Math.round(w / piece.ratio));
+      const ctx = pixels.getContext('2d')!;
+      ctx.imageSmoothingEnabled = source !== small;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, pixels.width, pixels.height);
+    };
+    draw(small, small.width);
+    dialog.showModal();
+    photo.src = piece.full;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const [loaded] = await Promise.all([photo.decode().then(() => true, () => false), wait(calm.matches ? 0 : 420)]);
+    if (mine !== run || !loaded) return;
+    if (!calm.matches) {
+      for (const w of [72, 104, 152, 224, 340, 520]) {
+        draw(photo, w);
+        await wait(95);
+        if (mine !== run) return;
+      }
+    }
+    photo.style.opacity = '1';
+  }
+
+  dialog.addEventListener('close', () => { run++; game.paused = false; });
+  dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+
+  let lines: string[] = [];
+  let typing = 0;
+  function sayLine() {
+    const line = lines.shift()!;
+    clearInterval(typing);
+    talkText.textContent = calm.matches ? line : '';
+    talkNext.textContent = lines.length ? 'Next' : 'Bye';
+    let i = 0;
+    if (!calm.matches) typing = window.setInterval(() => {
+      talkText.textContent = line.slice(0, ++i);
+      if (i >= line.length) clearInterval(typing);
+    }, 24);
+  }
+  function startTalk(spot: Spot) {
+    game.paused = true;
+    game.keys.clear();
+    lines = [...spot.talk!.lines];
+    $('#talk-who').textContent = spot.talk!.who;
+    talk.hidden = false;
+    act.classList.add('away');
+    sayLine();
+    talkNext.focus({ preventScroll: true });
+  }
+  function endTalk() {
+    clearInterval(typing);
+    talk.hidden = true;
+    act.classList.remove('away');
+    game.paused = false;
+  }
+  talkNext.addEventListener('click', () => (lines.length ? sayLine() : endTalk()));
+
+  act.addEventListener('click', () => { act.blur(); game.act(); });
+  $('.view').addEventListener('pointerdown', (e) => {
+    if (!talk.hidden) return;
+    game.tap(e.clientX, e.clientY);
+  });
+
+  const ways: Record<string, Dir> = {
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  };
+  addEventListener('keydown', (e) => {
+    if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!talk.hidden) {
+      if (e.code === 'Escape') endTalk();
+      if (e.code === 'KeyE' && !e.repeat) talkNext.click();
+      return;
+    }
+    const dir = ways[e.code];
+    if (dir) { e.preventDefault(); game.keys.add(dir); return; }
+    const onControl = (e.target as HTMLElement).closest('a, button');
+    if (!e.repeat && (e.code === 'KeyE' || (!onControl && (e.code === 'Space' || e.code === 'Enter')))) { e.preventDefault(); game.act(); }
+  });
+  addEventListener('keyup', (e) => ways[e.code] && game.keys.delete(ways[e.code]));
+  addEventListener('blur', () => game.keys.clear());
+</script>
+
+<style>
+  :global(body) { overflow: hidden; background: #140d18; font-family: var(--text); }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .view { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; cursor: pointer; }
+  .view canvas { image-rendering: pixelated; }
+  .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; font: 400 1.5rem var(--pixel); background: #140d18; color: var(--butter); }
+  .hud { position: fixed; inset: 0 0 auto; display: flex; gap: .6rem; padding: max(.9rem, env(safe-area-inset-top)) 1rem 0; pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .hud .count { margin-inline: auto 0; }
+  .hud a:last-child { margin-left: auto; }
+  .hud .count:not([hidden]) + a { margin-left: 0; }
+
+  .chip, .talk, .note { background: #f6e3b4; color: #3a2126; border: 4px solid #8a5636; box-shadow: inset 0 0 0 2px #e0b26d, 0 0 0 2px #2c1a22; }
+  .chip { display: inline-flex; align-items: center; gap: .7rem; min-height: 2.9rem; padding: .2rem .95rem; font: 400 1.15rem/1.2 var(--pixel); text-decoration: none; }
+  .chip[hidden] { display: none; }
+  a.chip:hover, button.chip:hover { background: #fff3cf; }
+  .hint, .act { position: fixed; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); }
+  .hint { bottom: 7.2rem; }
+  .act { cursor: pointer; background: var(--butter); font-size: 1.3rem; min-height: 3.3rem; }
+  .act.away { visibility: hidden; }
+  .act :global(kbd) { font: inherit; background: #3a2126; color: #f6e3b4; padding: .05rem .5rem; }
+  .banner { position: fixed; top: 17%; left: 50%; opacity: 0; transform: translateX(-50%); font: 400 clamp(2.2rem, 6vw, 4rem)/1 var(--pixel); color: #fffdf4; text-shadow: 0 3px 0 #2c1a22, 0 -2px 0 #2c1a22, 3px 0 0 #2c1a22, -3px 0 0 #2c1a22; pointer-events: none; white-space: nowrap; }
+
+  .talk { position: fixed; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); padding: 1.2rem 1.4rem 1rem; display: grid; gap: .5rem; }
+  .talk[hidden] { display: none; }
+  .talk strong { font: 600 1.35rem var(--pixel); color: #9e1248; }
+  .talk p { font: 400 1.4rem/1.35 var(--pixel); min-height: 4.1em; }
+  .talk div { display: flex; justify-content: flex-end; align-items: center; gap: 1.4rem; font: 400 1.15rem var(--pixel); }
+  .talk button, .back { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #2c1a22; background: #9e1248; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
+  .talk button:hover, .back:hover { background: #7f1540; }
+
+  dialog { margin: auto; padding: 1.5rem; border: 0; background: none; color: inherit; max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; }
+  dialog[open] { display: grid; grid-template-columns: minmax(0, auto) minmax(17rem, 22rem); place-content: center; align-items: center; gap: 2rem; }
+  dialog::backdrop { background: rgb(20 13 24 / .86); }
+  .stage { position: relative; aspect-ratio: var(--ratio); width: min(calc(100vw - 30rem), calc((100dvh - 6rem) * var(--ratio))); border: 8px solid #d9a63a; outline: 3px solid #2c1a22; box-shadow: inset 0 0 0 3px #2c1a22; }
+  .stage canvas, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage canvas { image-rendering: pixelated; }
+  .stage img { transition: opacity .35s; }
+  .note { padding: 1.5rem 1.5rem 1.3rem; display: grid; gap: .8rem; }
+  .note h2 { font: 400 2rem/1.1 var(--pixel); }
+  .facts { color: #77472c; }
+  .words { display: grid; gap: .8em; font-size: 1.1rem; }
+  .note-links { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; padding-top: .4rem; }
+  .note-links a { min-height: 2.75rem; display: inline-flex; align-items: center; font: 400 1.15rem var(--pixel); }
+
+  @media (max-width: 52rem) {
+    dialog { padding: 1rem; }
+    dialog[open] { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; justify-items: center; }
+    .stage { width: min(calc(100vw - 2rem), calc(54dvh * var(--ratio))); }
+    .note { width: 100%; padding: 1.1rem; }
+    .chip { font-size: 1.05rem; padding-inline: .7rem; }
+  }
+</style>

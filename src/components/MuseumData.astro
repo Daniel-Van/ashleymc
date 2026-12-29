@@ -1,0 +1,29 @@
+---
+import { getImage } from 'astro:assets';
+import site from '../site.json';
+import { link, type Work } from '../lib/works';
+
+interface Props { works: Work[] }
+const pieces = await Promise.all(
+  Astro.props.works.map(async (w) => {
+    const { image, title, year, medium, size, alt, series, standIn } = w.data;
+    const small = await getImage({ src: image, width: 240, quality: 80 });
+    const full = await getImage({ src: image, width: Math.min(1600, image.width), quality: 82 });
+    return {
+      id: w.id, title, alt, series,
+      facts: [standIn?.artist, year, medium, size].filter(Boolean),
+      text: (w.body ?? '').trim().split(/\n\s*\n/),
+      ratio: image.width / image.height,
+      small: small.src, full: full.src, href: link(`/work/${w.id}/`),
+    };
+  }),
+);
+const data = {
+  pieces,
+  rooms: site.series.map((s) => ({ id: s.id, title: s.title, wall: s.wall })),
+  name: site.name,
+  about: link('/about/'),
+};
+---
+
+<script type="application/json" id="museum-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />

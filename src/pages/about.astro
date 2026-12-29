@@ -1,0 +1,56 @@
+---
+import Page from '../layouts/Page.astro';
+import Hung from '../components/Hung.astro';
+import { allWorks } from '../lib/works';
+import site from '../site.json';
+
+interface Show { year: string; title: string; place: string }
+const works = await allWorks();
+const shows = site.exhibitions as Show[];
+---
+
+<Page title="About" wall="green">
+  <section class="me">
+    {works.length > 0 && <Hung work={works.at(-3) ?? works[0]} eager sizes="(max-width: 48rem) 90vw, 38vw" />}
+    <div class="card">
+      <h1>{site.bioTitle}</h1>
+      {site.bio.map((p) => <p>{p}</p>)}
+      <p class="sign">{site.signoff}<br /><span>{site.name}</span></p>
+    </div>
+  </section>
+
+  {shows.length > 0 && (
+    <section class="shows wall-indigo">
+      <h2>Exhibitions</h2>
+      <dl>
+        {shows.map((s) => <div><dt>{s.year}</dt><dd><strong>{s.title}</strong> {s.place}</dd></div>)}
+      </dl>
+    </section>
+  )}
+
+  <section class="contact wall-pink" id="contact">
+    <h2>Write to me</h2>
+    {site.email ? <a class="mail" href={`mailto:${site.email}`}>{site.email}</a> : <p class="mail">Email address coming soon</p>}
+    {site.instagram && <a class="button" href={`https://instagram.com/${site.instagram}`}>Instagram</a>}
+  </section>
+</Page>
+
+<style>
+  .me { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 26rem) 1.25fr; gap: clamp(2rem, 6vw, 6rem); align-items: center; padding: 7rem var(--gutter) 6rem; overflow: clip; }
+  .card { position: relative; grid-column: 2; background: var(--butter); color: var(--green-deep); border-radius: 0 var(--corner); padding: clamp(2rem, 5.5vw, 5.5rem); display: grid; gap: 1.6rem; }
+  h1 { font-size: clamp(2.5rem, 5vw, 5rem); }
+  .card p { font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.5; max-width: 40ch; color: #a80f45; }
+  .card .sign { color: inherit; margin-top: 1rem; }
+  .sign span { font: 400 2.2rem/1.2 var(--display); letter-spacing: .16em; }
+  .shows { padding: clamp(5rem, 9vw, 9rem) var(--gutter); display: grid; grid-template-columns: 1fr 1.25fr; gap: 3rem; }
+  dl > div { display: grid; grid-template-columns: 5rem 1fr; padding: .9rem 0; font-size: 1.15rem; }
+  dt { font-variant-numeric: tabular-nums; color: var(--soft); }
+  dd { margin: 0; }
+  .contact { padding: clamp(5rem, 11vw, 11rem) var(--gutter); border-radius: var(--corner) 0; display: grid; gap: 1.5rem; justify-items: start; }
+  .mail { font-size: clamp(1.3rem, 2.6vw, 2.2rem); overflow-wrap: anywhere; }
+  @media (max-width: 48rem) {
+    .me { grid-template-columns: 1fr; }
+    .card { grid-column: 1; }
+    .shows { grid-template-columns: 1fr; }
+  }
+</style>

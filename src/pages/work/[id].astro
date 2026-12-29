@@ -1,0 +1,112 @@
+---
+import { Image, getImage } from 'astro:assets';
+import { render } from 'astro:content';
+import Page from '../../layouts/Page.astro';
+import { allWorks, link, seriesOf, type Work } from '../../lib/works';
+
+export async function getStaticPaths() {
+  const works = await allWorks();
+  return works.map((work, i) => ({
+    params: { id: work.id },
+    props: { work, prev: works.at(i - 1)!, next: works[(i + 1) % works.length] },
+  }));
+}
+
+interface Props { work: Work; prev: Work; next: Work }
+const { work, prev, next } = Astro.props;
+const { title, image, alt, year, medium, size, standIn } = work.data;
+const { Content } = await render(work);
+const series = seriesOf(work);
+const share = await getImage({ src: image, width: 1200, format: 'jpg' });
+const full = await getImage({ src: image, width: image.width, quality: 88 });
+const facts = [year, medium, size].filter(Boolean);
+---
+
+<Page title={title} description={alt} wall={series.wall} image={share.src}>
+  <article style={`--ratio:${image.width / image.height}`}>
+    <button class="art" type="button" aria-label={`View ${title} full size`}>
+      <Image class="hung" src={image} alt={alt} widths={[640, 960, 1400, 2000].filter((w) => w <= image.width)}
+        sizes="(max-width: 60rem) 92vw, 65vw" quality={84} loading="eager" fetchpriority="high"
+        style={`view-transition-name: work-${work.id}`} />
+    </button>
+    <div class="label">
+      <h1>{title}</h1>
+      {standIn && <p class="by">{standIn.artist}</p>}
+      {facts.length > 0 && <ul>{facts.map((f) => <li>{f}</li>)}</ul>}
+      <div class="words"><Content /></div>
+      <div class="links">
+        <a href={link(`/museum/?at=${work.id}`)}>Find it in the museum</a>
+        <a href={link(`/work/#${series.id}`)}>More from {series.title}</a>
+        {standIn && <a href={standIn.source}>Stand-in from the Cleveland Museum of Art</a>}
+      </div>
+    </div>
+  </article>
+  <nav class="turn" aria-label="Works">
+    <a rel="prev" href={link(`/work/${prev.id}/`)}><span>Previous</span>{prev.data.title}</a>
+    <a rel="next" href={link(`/work/${next.id}/`)}><span>Next</span>{next.data.title}</a>
+  </nav>
+  <dialog aria-label={title}>
+    <button type="button" class="close">Close</button>
+    <div class="pan" tabindex="0"><img data-src={full.src} alt={alt} width={image.width} height={image.height} /></div>
+  </dialog>
+</Page>
+
+<script>
+  const dialog = document.querySelector('dialog')!;
+  const big = dialog.querySelector('img')!;
+  const pan = dialog.querySelector<HTMLElement>('.pan')!;
+
+  document.querySelector('.art')!.addEventListener('click', () => {
+    big.src ||= big.dataset.src!;
+    dialog.showModal();
+    pan.scrollTo((pan.scrollWidth - pan.clientWidth) / 2, (pan.scrollHeight - pan.clientHeight) / 2);
+  });
+  dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());
+
+  let from: { x: number; y: number; left: number; top: number } | null = null;
+  pan.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    e.preventDefault();
+    from = { x: e.clientX, y: e.clientY, left: pan.scrollLeft, top: pan.scrollTop };
+    pan.setPointerCapture(e.pointerId);
+  });
+  pan.addEventListener('pointermove', (e) => {
+    if (from) pan.scrollTo(from.left - e.clientX + from.x, from.top - e.clientY + from.y);
+  });
+  pan.addEventListener('pointerup', () => (from = null));
+  pan.addEventListener('pointercancel', () => (from = null));
+
+  addEventListener('keydown', (e) => {
+    if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    const rel = { ArrowLeft: 'prev', ArrowRight: 'next' }[e.key];
+    if (rel) document.querySelector<HTMLAnchorElement>(`.turn [rel=${rel}]`)!.click();
+  });
+</script>
+
+<style>
+  article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); gap: clamp(2rem, 5vw, 5rem); align-items: center; min-height: 100svh; padding: 6rem var(--gutter) 3rem; }
+  .art { justify-self: center; width: min(100%, calc((100svh - 9rem) * var(--ratio))); padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .art img { width: 100%; }
+  .label { display: grid; gap: 1.1rem; align-self: end; padding-bottom: 1.5rem; }
+  h1 { font-size: clamp(2.3rem, 3.9vw, 3.75rem); }
+  .by { font-size: 1.2rem; }
+  ul { list-style: none; padding: 0; color: var(--soft); }
+  .words { display: grid; gap: 1em; font-size: 1.15rem; }
+  .links { display: grid; justify-items: start; padding-top: .4rem; }
+  .links a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  .turn { display: flex; justify-content: space-between; gap: 2rem; padding: 2rem var(--gutter) 4rem; }
+  .turn a { font: 400 clamp(1.3rem, 2.4vw, 2.1rem)/1.15 var(--display); text-decoration: none; max-width: 45%; }
+  .turn a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .turn a:last-child { text-align: right; }
+  .turn span { display: block; font: 400 1rem/1.8 var(--text); color: var(--soft); }
+  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; background: #14100f; }
+  .pan { width: 100%; height: 100%; overflow: auto; cursor: grab; }
+  .pan:active { cursor: grabbing; }
+  .pan img { max-width: none; width: max(100vw, 2000px); margin: auto; user-select: none; -webkit-user-drag: none; }
+  .close { position: fixed; top: 1rem; right: 1rem; z-index: 1; min-height: 2.9rem; padding: .4rem 1.4rem; border: 0; border-radius: 1.2rem 0; background: var(--butter); color: var(--green-deep); font-weight: 600; cursor: pointer; }
+  @media (max-width: 60rem) {
+    article { grid-template-columns: 1fr; min-height: 0; padding-top: 5.5rem; }
+    .art { width: min(100%, calc(76svh * var(--ratio))); }
+    .pan img { width: max(100vw, 1400px); }
+  }
+</style>

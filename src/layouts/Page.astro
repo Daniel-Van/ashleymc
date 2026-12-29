@@ -1,0 +1,77 @@
+---
+import '../styles/global.css';
+import site from '../site.json';
+import { link } from '../lib/works';
+
+interface Props { title?: string; description?: string; wall: string; image?: string; bare?: boolean; home?: boolean }
+const { title, description = `Drawings and paintings by ${site.name}`, wall, image, bare = false, home = false } = Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : site.name;
+const nav = [
+  ['Work', '/work/'],
+  ['Museum', '/museum/'],
+  ['About', '/about/'],
+];
+const here = Astro.url.pathname.replace(/\/?$/, '/');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
+    {site.hiddenFromSearch && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#2c5a35" />
+    <link rel="icon" href={link('/favicon.svg')} type="image/svg+xml" />
+    <slot name="head" />
+  </head>
+  <body class={`wall-${wall}`}>
+    {!bare && (
+      <a class="skip" href="#main">Skip to content</a>
+      <header class:list={{ home }}>
+        <a class="name" href={link('/')}>{site.name}</a>
+        <nav aria-label="Main">
+          {nav.map(([label, path]) => (
+            <a href={link(path)} aria-current={here.startsWith(link(path)) ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
+      </header>
+    )}
+    <main id="main"><slot /></main>
+    {!bare && <slot name="footer"><footer class="wall-green">
+      <p class="signoff">{site.signoff}</p>
+      <a class="big" href={link('/')} aria-label={`${site.name}, home`}>{site.name}</a>
+      <div class="foot-links">
+        {nav.map(([label, path]) => <a href={link(path)}>{label}</a>)}
+        {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
+        {site.instagram && <a href={`https://instagram.com/${site.instagram}`}>Instagram</a>}
+      </div>
+    </footer></slot>}
+  </body>
+</html>
+
+<style>
+  header {
+    position: absolute; inset: 0 0 auto; z-index: 5; display: flex; justify-content: space-between; align-items: center;
+    padding: 1.1rem var(--gutter); gap: 1rem;
+  }
+  header a { text-decoration: none; min-height: 2.75rem; display: inline-flex; align-items: center; }
+  .name { font: 400 1.35rem/1 var(--display); letter-spacing: .22em; }
+  .home .name { visibility: hidden; }
+  nav { display: flex; gap: clamp(1.1rem, 3vw, 2.4rem); }
+  nav a { border-bottom: 2px solid transparent; }
+  nav a:hover, nav a[aria-current] { border-color: var(--mark); }
+  main { min-height: 80svh; }
+  footer { position: relative; padding: clamp(4rem, 9vw, 8rem) var(--gutter) 2rem; text-align: center; }
+  .signoff { max-width: none; font-size: 1.25rem; }
+  .big { display: block; font: 400 clamp(3rem, 14.4vw, 15rem)/1 var(--display); letter-spacing: .04em; margin-right: -.04em; text-decoration: none; color: var(--butter); }
+  .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2rem; margin-top: 2.5rem; }
+  .foot-links a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  @media (max-width: 30rem) { .name { letter-spacing: .12em; font-size: 1.15rem; } nav { gap: .95rem; font-size: 1rem; } }
+  @media (max-width: 22rem) { header { gap: .5rem; } .name { letter-spacing: .04em; } nav { gap: .7rem; } }
+</style>

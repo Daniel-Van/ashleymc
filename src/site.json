@@ -1,0 +1,18 @@
+{
+  "name": "ASHLEYMC",
+  "signoff": "yours truly,",
+  "bioTitle": "Who am I? What am I? Where am I?",
+  "bio": [
+    "Currently exploring the meaning of my mortal existence in the never-ending cycle of life and death uwu.",
+    "Find me touching grass or visiting a new city."
+  ],
+  "email": "",
+  "instagram": "",
+  "exhibitions": [],
+  "hiddenFromSearch": true,
+  "series": [
+    { "id": "faces", "title": "Faces", "wall": "indigo" },
+    { "id": "growing", "title": "Growing things", "wall": "butter" },
+    { "id": "elsewhere", "title": "Elsewhere", "wall": "pink" }
+  ]
+}

@@ -1,0 +1,150 @@
+---
+import Page from '../layouts/Page.astro';
+import Hung from '../components/Hung.astro';
+import MuseumData from '../components/MuseumData.astro';
+import site from '../site.json';
+import { allWorks, link } from '../lib/works';
+
+const works = await allWorks();
+const rooms = site.series
+  .map((s) => ({ ...s, works: works.filter((w) => w.data.series === s.id) }))
+  .filter((r) => r.works.length);
+const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]).slice(0, 3);
+---
+
+<Page wall="green" home>
+  <section class="hero">
+    <div class="hang-row">
+      {hero.map((work, i) => <Hung work={work} caption={false} eager={i === 0} sizes="(max-width: 48rem) 90vw, 27vw" class={`h${i}`} />)}
+    </div>
+    <div class="nameplate">
+      <p class="signoff">{site.signoff}</p>
+      <h1>{site.name}</h1>
+    </div>
+    <div class="ways">
+      <a class="button" href={link('/work/')}>See the work</a>
+      <a class="button quiet" href={link('/museum/')}>Enter the museum</a>
+    </div>
+  </section>
+
+  {rooms.map((room, r) => (
+    <>
+      <section class={`room wall-${room.wall} lay-${r % 3}`}>
+        <div class="room-head">
+          <h2>{room.title}</h2>
+          <a href={link(`/work/#${room.id}`)}>All {room.works.length} pieces</a>
+        </div>
+        {room.works.slice(0, 4).map((work, i) => (
+          <Hung work={work} class={`p${i}`} sizes={i === 0 ? '(max-width: 48rem) 90vw, 55vw' : '(max-width: 48rem) 60vw, 30vw'} />
+        ))}
+      </section>
+      {r === 0 && (
+        <section class="door wall-green">
+          <a class="screen" href={link('/museum/')} aria-label="Enter the museum">
+            <canvas data-museum="preview"></canvas>
+          </a>
+          <div class="door-text">
+            <h2>Walk around inside</h2>
+            <p>Every piece here also hangs in a tiny pixel museum. Walk up to one and it turns back into the real thing.</p>
+            <a class="button" href={link('/museum/')}>Enter the museum</a>
+          </div>
+        </section>
+      )}
+    </>
+  ))}
+
+  <section class="who wall-green">
+    <Hung work={works.at(-3) ?? works[0]} sizes="(max-width: 47rem) 90vw, 38vw" />
+    <div class="card">
+      <h2>{site.bioTitle}</h2>
+      {site.bio.map((p) => <p>{p}</p>)}
+      <a href={link('/about/')}>More about me</a>
+    </div>
+  </section>
+  <MuseumData works={works} />
+</Page>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-museum=preview]')!;
+  const watcher = new IntersectionObserver(async ([entry]) => {
+    if (!entry.isIntersecting) return;
+    watcher.disconnect();
+    const { startPreview } = await import('../museum/game');
+    startPreview(canvas);
+  }, { rootMargin: '400px' });
+  watcher.observe(canvas);
+</script>
+
+<style>
+  .hero { position: relative; min-height: max(100svh, 38rem); display: grid; grid-template-rows: 1fr auto auto; padding: 5.5rem var(--gutter) 2.2rem; overflow: clip; }
+  .hang-row { position: relative; z-index: 1; pointer-events: none; display: flex; justify-content: flex-end; align-items: center; gap: clamp(1.5rem, 3.4vw, 3.6rem); min-height: 0; }
+  .hang-row :global(.piece) { --h: 44svh; flex: none; pointer-events: auto; width: calc(min(var(--h), 34rem) * var(--ratio)); max-width: 27vw; }
+  .hang-row :global(.h1) { --h: 47svh; }
+  .hang-row :global(.h2) { --h: 37svh; }
+  .nameplate { pointer-events: none; }
+  .signoff { position: relative; z-index: 1; font-size: clamp(1.1rem, 1.6vw, 1.5rem); }
+  .nameplate h1 { font-size: 15.6vw; line-height: .93; letter-spacing: .035em; margin: 0 -.035em 0 -.03em; white-space: nowrap; }
+  .ways { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: .9rem; margin-top: 1.4rem; }
+
+  .room { position: relative; display: grid; gap: clamp(2rem, 4.5vw, 4.5rem); padding: clamp(5rem, 10vw, 10rem) var(--gutter); }
+  .wall-indigo.room, .wall-pink.room { border-radius: var(--corner) 0; }
+  .room-head { display: flex; flex-direction: column; gap: 1rem; align-items: flex-start; }
+  .room-head a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+
+  .lay-0 { grid-template-columns: 7fr 3fr 3fr; align-items: center; }
+  .lay-0 .room-head { grid-column: 2 / 4; align-self: end; }
+  .lay-0 :global(.p0) { grid-row: 1 / 3; }
+  .lay-0 :global(.p1) { grid-column: 2 / 4; }
+  .lay-0 :global(.p2) { grid-column: 2; }
+  .lay-0 :global(.p3) { grid-column: 3; }
+  .lay-0 :global(.p0) { grid-row: 1 / 4; }
+
+  .lay-1 { grid-template-columns: repeat(12, 1fr); align-items: end; }
+  .lay-1 .room-head { grid-column: 1 / 6; align-self: start; }
+  .lay-1 :global(.p0) { grid-column: 7 / 12; grid-row: 1 / 3; }
+  .lay-1 :global(.p1) { grid-column: 2 / 6; }
+  .lay-1 :global(.p2) { grid-column: 1 / 5; align-self: center; }
+  .lay-1 :global(.p3) { grid-column: 5 / 13; }
+
+  .lay-2 { grid-template-columns: repeat(12, 1fr); align-items: center; }
+  .lay-2 .room-head { grid-column: 1 / -1; }
+  .lay-2 :global(.p0) { grid-column: 1 / 9; }
+  .lay-2 :global(.p2) { grid-column: 2 / 5; }
+  .lay-2 :global(.p1) { grid-column: 9 / 13; }
+  .lay-2 :global(.p3) { grid-column: 6 / 13; }
+
+  .door { display: grid; grid-template-columns: 1.75fr 1fr; gap: clamp(2rem, 5vw, 5rem); align-items: center; padding: clamp(4rem, 9vw, 9rem) var(--gutter); }
+  .screen { display: block; aspect-ratio: 16 / 10; background: #1b1424; border-radius: var(--corner) 0; overflow: clip; }
+  .screen canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+  .door-text { display: grid; gap: 1.6rem; justify-items: start; }
+  .door-text p { max-width: 34ch; font-size: 1.2rem; }
+
+  .who { position: relative; display: grid; grid-template-columns: minmax(0, 26rem) 1.1fr; gap: clamp(2rem, 6vw, 6rem); align-items: center; padding: clamp(5rem, 10vw, 10rem) var(--gutter); overflow: clip; }
+  .card { position: relative; grid-column: 2; background: var(--butter); color: var(--green-deep); border-radius: 0 var(--corner); padding: clamp(2rem, 5vw, 4.5rem); display: grid; gap: 1.3rem; justify-items: start; }
+  .card h2 { font-size: clamp(2.2rem, 4vw, 3.8rem); }
+  .card p { font-size: 1.25rem; line-height: 1.5; max-width: 38ch; color: #a80f45; }
+  .card a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+
+  @media (max-aspect-ratio: 1) and (min-width: 47.01rem) { .hero { min-height: 80vw; } }
+  @media (max-width: 47rem) {
+    .hero { padding-bottom: 1.6rem; }
+    .hang-row { justify-content: center; }
+    .hang-row :global(.piece) { max-width: none; }
+    .hang-row :global(.h0) { width: min(100%, calc(48svh * var(--ratio))); }
+    .hang-row :global(.h1) { display: none; }
+    .hang-row :global(.h2) { display: none; }
+    .nameplate h1 { font-size: 16.6vw; letter-spacing: 0; }
+    .ways .button { flex: 1 1 9rem; justify-content: center; padding-inline: .6rem; white-space: nowrap; }
+
+    .room { grid-template-columns: 1fr 1fr; align-items: start; gap: 2.5rem 1.5rem; }
+    .room .room-head, .room :global(.p0) { grid-column: 1 / -1; grid-row: auto; }
+    .room .room-head { order: -1; }
+    .room :global(.p1), .room :global(.p2) { grid-column: auto; align-self: center; }
+    .room :global(.p3) { grid-column: 1 / -1; }
+    .lay-0 :global(.p3) { width: 60%; justify-self: end; }
+    .door { grid-template-columns: 1fr; }
+    .screen { aspect-ratio: 1; }
+    .who { grid-template-columns: 1fr; }
+    .card { grid-column: 1; }
+  }
+</style>

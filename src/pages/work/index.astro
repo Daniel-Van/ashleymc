@@ -1,0 +1,66 @@
+---
+import Page from '../../layouts/Page.astro';
+import Hung from '../../components/Hung.astro';
+import site from '../../site.json';
+import { allWorks } from '../../lib/works';
+
+const works = await allWorks();
+const series = site.series.filter((s) => works.some((w) => w.data.series === s.id));
+---
+
+<Page title="Work" wall="butter">
+  <div class="top">
+    <h1>Work</h1>
+    <div class="filters" role="group" aria-label="Show">
+      <button type="button" data-show="" aria-pressed="true">Everything</button>
+      {series.map((s) => <button type="button" data-show={s.id} aria-pressed="false">{s.title}</button>)}
+    </div>
+  </div>
+  {works.length === 0 && <p class="empty">Nothing hung yet.</p>}
+  <div class="wall">
+    {works.map((work, i) => (
+      <div class="slot" data-series={work.data.series} style={`--r:${work.data.image.width / work.data.image.height}`}>
+        <Hung work={work} eager={i < 3} sizes="(max-width: 40rem) 90vw, (max-width: 70rem) 45vw, 33vw" />
+      </div>
+    ))}
+  </div>
+</Page>
+
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-show]')];
+  const slots = [...document.querySelectorAll<HTMLElement>('.slot')];
+
+  function show(id: string) {
+    const known = buttons.some((b) => b.dataset.show === id) ? id : '';
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.show === known)));
+    slots.forEach((s) => (s.hidden = known !== '' && s.dataset.series !== known));
+  }
+
+  buttons.forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.show!;
+      history.replaceState(null, '', id ? `#${id}` : location.pathname);
+      if (document.startViewTransition) document.startViewTransition(() => show(id));
+      else show(id);
+    }),
+  );
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
+
+<style>
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.5rem 3rem; padding: clamp(7rem, 11vw, 10rem) var(--gutter) clamp(2rem, 4vw, 4rem); }
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: -1.1rem; }
+  .filters button { min-height: 2.75rem; padding: .3rem 1.1rem; background: none; border: 0; border-radius: 1.1rem 0; cursor: pointer; }
+  .filters button:hover { text-decoration: underline; text-underline-offset: .3em; }
+  .filters [aria-pressed='true'] { background: var(--green); color: #fffdf4; }
+  .wall { display: flex; flex-wrap: wrap; align-items: flex-start; gap: clamp(2.5rem, 5vw, 4.5rem) clamp(1.5rem, 3.5vw, 3.5rem); padding: 0 var(--gutter) clamp(5rem, 9vw, 9rem); }
+  .slot { --h: clamp(15rem, 27vw, 27rem); flex: var(--r) 1 calc(var(--h) * var(--r)); max-width: calc(var(--h) * var(--r) * 1.35); }
+  .slot[hidden] { display: none; }
+  .empty { padding: 0 var(--gutter); font-size: 1.25rem; }
+  @media (max-width: 40rem) {
+    .slot { flex: 1 1 100%; max-width: none; }
+    .slot:nth-child(3n + 2) { padding-left: 22%; }
+    .slot:nth-child(3n) { padding-right: 16%; }
+  }
+</style>
