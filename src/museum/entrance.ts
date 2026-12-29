@@ -97,7 +97,8 @@ interface Bit { x: number; y: number; vx: number; vy: number; t: number; color: 
 
 export function playEntrance(canvas: HTMLCanvasElement, loaded: () => number, calm: boolean) {
   const ctx = canvas.getContext('2d')!;
-  const dress = DRESSES[new Life(false).s.dress] ?? DRESSES[0];
+  const { s } = new Life(false);
+  const dress = DRESSES[s.dress] ?? DRESSES[0];
   const door = paintDoor();
   let front: HTMLCanvasElement;
   let [w, h, cx, ground] = [0, 0, 0, 0];
@@ -233,7 +234,7 @@ export function playEntrance(canvas: HTMLCanvasElement, loaded: () => number, ca
       const hop = moving ? Math.abs(Math.sin(t * 11)) * 7 : u > 0.45 && enter === 0 ? Math.abs(Math.sin((u - 0.45) * 13 + 1)) * 9 : 0;
       drawArtist(ctx, cx, Math.round(y - cheer), 'up', moving ? Math.floor(t * 9) % 4 : 0, false, dress);
       ctx.globalAlpha = alpha;
-      drawCritter(ctx, 'frog', cx + 22, Math.round(frogY), 'up', hop > 1 ? 1 : 0, Math.round(hop));
+      if (s.met) drawCritter(ctx, 'frog', cx + 22, Math.round(frogY), 'up', hop > 1 ? 1 : 0, Math.round(hop));
     }
     ctx.globalAlpha = 1;
 

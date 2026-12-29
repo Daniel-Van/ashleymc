@@ -341,14 +341,13 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   world.things.push({
     y: mail[1],
     draw(c) {
-      sign(c, 'Write to me', mail[0], mail[1] - 43);
       px(c, LINE, mail[0] - 2, mail[1] - 14, 5, 15); px(c, '#b68868', mail[0] - 1, mail[1] - 14, 3, 14);
       px(c, LINE, mail[0] - 9, mail[1] - 25, 19, 13); px(c, '#f2849e', mail[0] - 8, mail[1] - 24, 17, 11); px(c, '#f5a0b0', mail[0] - 8, mail[1] - 24, 17, 2); px(c, '#f8eab5', mail[0] - 5, mail[1] - 19, 8, 4);
       px(c, '#7a83c7', mail[0] + 9, mail[1] - 28, 2, 9); px(c, '#7a83c7', mail[0] + 10, mail[1] - 28, 5, 4);
     },
   });
   block(25, 12);
-  world.spots.push({ x: mail[0], y: mail[1] + 11, hit: [mail[0] - 27, mail[1] - 44, 54, 46], label: 'Write to me', marker: [mail[0], mail[1] - 44], href: `${data.about}#contact` });
+  world.spots.push({ x: mail[0], y: mail[1] + 11, hit: [mail[0] - 14, mail[1] - 32, 30, 34], label: 'Open the mailbox', marker: [mail[0], mail[1] - 30], href: `${data.about}#contact` });
 
   for (let x = 0; x < COLS; x++) {
     const y = (ROWS - 1) * T + 10;

@@ -116,7 +116,7 @@ interface State {
   picked: string[]; owned: string[]; done: string[]; lit: string[];
   dress: number; dressed: boolean; vase: boolean;
   levels: Partial<Record<UpgradeId, number>>; on: string[]; stickers: string[]; prints: string[]; print: number;
-  seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
+  met: boolean; seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
   farm: Acre; looked: string[]; made: number; at: number;
   tale: ReturnType<typeof newTale>;
 }
@@ -125,7 +125,7 @@ const fresh = (): State => ({
   day: 1, minute: DAWN, coins: 15, can: 0,
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
   plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
-  levels: {}, on: [], stickers: [], prints: [], print: 0, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
+  levels: {}, on: [], stickers: [], prints: [], print: 0, met: false, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
   farm: newAcre(), looked: [], made: 0, at: Date.now(),
   tale: newTale(),
 });

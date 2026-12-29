@@ -157,7 +157,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   loading.querySelector('span')!.remove();
   loading.style.background = 'none';
 
-  const { game, life, begin, trips, pieces } = await startMuseum(
+  const { game, life, begin, trips, greeting, pieces } = await startMuseum(
     $<HTMLCanvasElement>('.view canvas'),
     {
       loaded: (now) => (part = now * 0.999),
@@ -192,6 +192,15 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
         speak();
       },
       flight: () => power(),
+      friends: () => shout('Best friends'),
+      met() {
+        document.body.classList.remove('scene');
+        missions.ariaExpanded = 'true';
+        missions.classList.remove('fresh');
+        hint.hidden = false;
+        goal.animate(calm.matches ? [] : [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.5 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' });
+        track('house_met_frog');
+      },
     },
     new URLSearchParams(location.search).get('at'),
     $('.view').dataset.live,
@@ -224,6 +233,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     goal.textContent = life.goal ?? '';
   };
   life.changed();
+  document.body.classList.toggle('scene', greeting);
   for (const el of [bar, day, sound]) el.hidden = false;
   const label = () => {
     sound.querySelector('span')!.textContent = soundOn() ? 'Sound on' : 'Sound off';
@@ -236,7 +246,11 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   game.render();
   part = 1;
   entrance.opening.then(begin);
-  entrance.done.then(() => { loading.remove(); hint.hidden = false; });
+  entrance.done.then(() => { loading.remove(); hint.hidden = document.body.classList.contains('scene'); });
+
+  const ways: Record<string, Dir> = {
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  };
 
   let run = 0;
   let openedAt = 0;
@@ -269,9 +283,17 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   }
   const cool = () => { dialog.classList.remove('rising'); stage.style.removeProperty('--heat'); };
 
+  let sealed = 0;
+  const links = dialog.querySelector<HTMLElement>('.ways')!;
+  function seal(ms: number) {
+    clearTimeout(sealed);
+    links.inert = ms > 0;
+    sealed = ms > 0 ? window.setTimeout(() => seal(0), ms) : 0;
+  }
+
   function pay() {
     cool();
-    if (!owed) return;
+    if (!owed) return seal(0);
     const { coins, all, streak } = owed;
     owed = null;
     prize(streak, all);
@@ -280,7 +302,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     const total = Object.assign(document.createElement('b'), { textContent: `+${short(coins)}` });
     const cheer = all ? 'Every painting today!' : streak > 1 ? `${streak} in a row` : '';
     gold.replaceChildren(total, ...(cheer ? [Object.assign(document.createElement('span'), { textContent: cheer })] : []));
-    if (calm.matches) return;
+    if (calm.matches) return seal(0);
+    seal(all ? 2300 : 1200);
     dialog.classList.toggle('all', all);
     dialog.classList.add('won');
     total.animate([{ transform: 'scale(.85)' }, { transform: 'scale(1.5) rotate(-4deg)', offset: 0.25 }, { transform: 'scale(.92) rotate(1deg)', offset: 0.75 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
@@ -343,6 +366,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     draw(small, small.width);
     dialog.showModal();
     dialog.focus();
+    // A slow connection still lets her leave after five seconds.
+    seal(calm.matches ? 0 : 5000);
     photo.src = piece.full;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     let step = 0;
@@ -367,13 +392,25 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 
   dialog.addEventListener('close', () => {
     run++;
+    seal(0);
     cool();
     game.paused = false;
     if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, all ? 90 : 34); game.tell(`${all ? 'Every painting today! ' : ''}+${short(coins)} coins`); }
     track('museum_artwork_closed', { artwork: openPiece, seconds: Math.round((performance.now() - openedAt) / 1000) });
   });
   dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => (e.target as HTMLElement).matches('.piece, .hang') && dialog.close());
+  dialog.addEventListener('click', (e) => (e.target as HTMLElement).matches('.piece, .hang') && !sealed && dialog.close());
+  dialog.addEventListener('cancel', (e) => sealed && e.preventDefault());
+  addEventListener('keydown', (e) => {
+    if (!dialog.open) return;
+    if (e.code === 'Escape' && sealed) e.preventDefault();
+    const dir = ways[e.code];
+    if (!dir || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    if (sealed || e.repeat) return;
+    dialog.close();
+    game.keys.add(dir);
+  }, { capture: true });
 
   let lines: Line[] = [];
   let asks: Ask[] = [];
@@ -451,10 +488,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   view.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) ui.turn(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   view.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const ways: Record<string, Dir> = {
-    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  };
   addEventListener('keydown', (e) => {
+    if (document.body.classList.contains('scene')) { game.hurry ||= e.code === 'Escape' && !document.querySelector('.loading'); return; }
     if (document.querySelector('dialog[open], .loading') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!talk.hidden) {
       if (e.code === 'Escape') endTalk();
@@ -485,6 +520,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .loading span { animation: late .3s .9s backwards; }
   @keyframes late { from { opacity: 0; } }
   .hud, .goal, .bar, .wave, .powers { transition: opacity .5s; }
+  :global(.scene) :is(.hud, .goal, .bar, .wave, .powers, .act) { opacity: 0; visibility: hidden; }
   .loading ~ :is(.hud, .goal, .bar, .wave, .powers, .act) { opacity: 0; }
   .loading a { position: relative;  color: inherit; padding: .6rem; }
   .loading a[hidden] { display: none; }
@@ -607,7 +643,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .body :global(.closet) { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.2rem; align-items: start; padding-top: .4rem; }
   .body :global(.fit) { position: sticky; top: .2rem; display: grid; gap: .7rem; }
   .body :global(.fit canvas) { width: 100%; image-rendering: pixelated; border: 3px solid #4d3048; border-radius: 5rem 5rem .8rem .8rem; background: linear-gradient(#cfe9ee 84%, #e6cdb4 0); box-shadow: inset 0 0 0 4px #efc04a; }
-  .piece { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: clamp(1.25rem, 4vw, 4rem); border: 0; overflow: hidden; background: radial-gradient(circle at 40% 45%, #4b3340, #1c121d 72%); color: #fbf4e6; }
+  .piece { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: clamp(1.25rem, 4vw, 4rem); border: 0; overflow: hidden; overflow: clip; background: radial-gradient(circle at 40% 45%, #4b3340, #1c121d 72%); color: #fbf4e6; }
   .piece[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(15rem, 20rem); gap: clamp(1.5rem, 4vw, 4rem); animation: arrive .35s ease-out; }
   @keyframes arrive { from { opacity: 0; } }
   .hang { container-type: size; display: grid; place-items: center; margin: 11px; }
@@ -648,7 +684,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .facts { color: #d3c5b6; }
   .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden; }
   .words :global(p + p) { margin-top: .7em; }
-  .ways { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+  .ways { display: flex; flex-wrap: wrap; gap: 0 1.6rem; transition: opacity .3s; }
+  .ways[inert] { opacity: 0; }
   .ways > * { min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 600 1rem var(--text); text-decoration: underline 1px; text-underline-offset: .3em; cursor: pointer; }
   .ways > :hover { text-decoration-thickness: 2px; }
   .piece:focus { outline: none; }

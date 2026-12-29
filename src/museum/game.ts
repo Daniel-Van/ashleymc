@@ -1,5 +1,6 @@
 import { px, type Dir } from './art';
-import { LINE, drawArtist, drawCritter } from './critters';
+import { LINE, blobs, drawArtist, drawCritter } from './critters';
+import { FRIENDS, HUG, OFF, meeting, type Act } from './meet';
 import { CLOTHES, FROG_LAG, HIDING, LEAP, drawHiding } from './hamper';
 import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
 import { buildFarm } from './farmyard';
@@ -53,6 +54,8 @@ export interface Hooks {
   away?(coins: number): void;
   flight?(flying: boolean): void;
   loaded?(part: number): void;
+  friends?(): void;
+  met?(): void;
 }
 
 interface Offer { label: string; marker: [number, number]; run(): void; cell?: string; kind?: string }
@@ -114,6 +117,8 @@ class Game implements Player {
   private leaving = false;
   private passage: { t: number; from: [number, number]; to: [number, number]; enter: () => [number, number]; inside: boolean } | null = null;
   private frog = newPet(0, 0, 'down');
+  private meet: { t: number; at: [number, number]; door: Door; act: Act | null } | null = null;
+  hurry = false;
   private cam: [number, number] | null = null;
   private last = 0;
   private aged = 0;
@@ -159,11 +164,11 @@ class Game implements Player {
       if (this.hooks.day) this.life.farm.tick(dt);
       this.last = now;
       this.time += dt;
-      if (!this.paused) this.life.tick(dt);
+      if (!this.paused && !this.meet) this.life.tick(dt);
       this.drowse();
       this.update(dt);
       this.fly(dt);
-      followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
+      if (!this.meet?.act) followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
       this.crowd.update(dt, now / 1000, SPEED);
       this.twinkle(dt);
       this.link?.stand(this.stance());
@@ -266,6 +271,7 @@ class Game implements Player {
     if (p.inside) {
       this.passage = null;
       this.leaving = false;
+      if (this.meet) this.greeted();
       return;
     }
     const to = p.enter();
@@ -689,10 +695,63 @@ class Game implements Player {
     return false;
   }
 
+  // The first visit: she says hi, the frog hops over, they hug, then walk in together.
+  introduce() {
+    const door = this.world.doors.find((d) => d.to === 'inside');
+    if (this.life.s.met || !door) return false;
+    if (calm.matches) { this.life.s.met = true; this.life.save(); this.visit('inside', ...this.places.inside!.start); return false; }
+    const at: [number, number] = [door.land[0], door.land[1] + 34];
+    [this.x, this.y] = at;
+    this.leaving = true;
+    this.cam = null;
+    this.meet = { t: -2.3, at, door, act: meeting(-1, 0) };
+    return true;
+  }
+
+  private befriend(dt: number) {
+    const meet = this.meet!;
+    const before = meet.t;
+    meet.t += dt;
+    const past = (at: number) => before < at && meet.t >= at;
+    if (meet.t < OFF) {
+      const act = (meet.act = meeting(meet.t, view.w / 2 + 30));
+      [this.x, this.y] = [meet.at[0] + act.x, meet.at[1]];
+      this.dir = act.dir;
+      this.walking = act.walking;
+      if (act.walking) this.walked += SPEED * dt * 0.4;
+      Object.assign(this.frog, { x: meet.at[0] + act.frog.x, y: meet.at[1] + act.frog.y, dir: act.frog.dir, walked: 0 });
+      if (past(0.4)) this.emote('hi');
+      for (const at of [0.5, 0.93, 1.36, FRIENDS, FRIENDS + 0.45]) if (past(at)) play('fly');
+      for (let i = 1; i <= 6; i++) if (past(2 + i * (1.9 / 6))) { play('step'); this.burst('dust', this.frog.x, this.frog.y, 3); }
+      if (past(4.3)) play('soft');
+      if (past(4.7)) this.emote('heart');
+      if (past(5.7)) play('fly');
+      if (past(HUG)) { play('morning'); this.burst('spark', this.x, this.y - 24, 20); }
+      for (const at of [HUG, HUG + 0.5, HUG + 1, HUG + 1.5]) if (past(at)) this.burst('heart', this.x, this.y - 40, 7);
+      if (past(FRIENDS)) { this.burst('heart', this.x + 13, this.y - 44, 14); this.burst('spark', this.x + 13, this.y - 30, 20); play('jackpot'); this.hooks.friends?.(); }
+      return;
+    }
+    if (meet.act) { meet.act = null; this.frog = newPet(this.x, this.y, 'down', this.frog.x - this.x, 0); }
+    const [dx, dy] = [meet.door.land[0] - this.x, meet.door.land[1] - this.y];
+    const dist = Math.hypot(dx, dy);
+    const move = this.step(dx, dy, dt);
+    this.walking = true;
+    if (dist > move) { this.x += (dx / dist) * move; this.y += (dy / dist) * move; } else this.go(meet.door);
+  }
+
+  private greeted() {
+    this.meet = null;
+    this.hurry = false;
+    this.life.s.met = true;
+    this.life.touch();
+    this.hooks.met?.();
+  }
+
   private update(dt: number) {
     for (const door of this.world.doors) door.open += ((Math.hypot(this.x - door.x, this.y - door.y) < 46 ? 1 : 0) - door.open) * (1 - Math.exp(-dt * 11));
     if (this.passage) return this.pass(dt);
     this.walking = false;
+    if (this.meet) return this.befriend(this.hurry ? dt * 4 : dt);
     if (this.night) return this.setOffer(null);
     if (this.paused || this.leaving) return;
 
@@ -937,6 +996,7 @@ class Game implements Player {
       const s = 3 + i;
       px(ctx, '#fffaf0', x, y, s, 1); px(ctx, '#fffaf0', x, y + s - 1, s, 1); for (let j = 1; j < s - 1; j++) px(ctx, '#fffaf0', x + s - 1 - j, y + j);
     }
+    if (this.meet?.act?.frog.heart) this.bubble(this.frog.x, this.frog.y - 34, 'heart');
     for (const body of everyone) if (body.said) this.bubble(body.x, body.y - 47 - (body.flying ? HEIGHT : 0) - (calm.matches ? 0 : 4 * (1 - glide(Math.min(1, body.said.t / 0.2)))), body.said.what);
     if (this.offered && !this.offered.cell && this.offered.marker[1] > -99) {
       const [mx, my] = this.offered.marker;
@@ -961,14 +1021,15 @@ class Game implements Player {
     const out = mine && this.leapt < LEAP && !calm.matches ? 1 - this.leapt / LEAP : 0;
     const up = mine ? this.lifted : flying ? HEIGHT : 0;
     const beat = (frog.walked % HOP) / HOP;
-    const lift = calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((hop / 0.5) * Math.PI * 2)) * 7);
-    const squash = !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
+    const act = mine ? this.meet?.act : null;
+    const lift = act ? this.snap(act.frog.lift) : calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((hop / 0.5) * Math.PI * 2)) * 7);
+    const squash = act ? Number(act.frog.lift > 6) : !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
     return [
       {
         y: (move ? Math.max(z ?? atY, atY + move.y) + 1 : z ?? y) + (flying ? 60 : 0),
         draw: (ctx, time) => {
           const behind = swing?.dir === 'up';
-          const [sx, sy] = [this.snap(x), this.snap(y - out * 30 - Math.sin(out * Math.PI) * 26 - (up > 0.5 ? up + (calm.matches ? 0 : Math.sin(time * 5) * 1.5) : 0))];
+          const [sx, sy] = [this.snap(x), this.snap(y - (act?.jump ?? 0) - out * 30 - Math.sin(out * Math.PI) * 26 - (up > 0.5 ? up + (calm.matches ? 0 : Math.sin(time * 5) * 1.5) : 0))];
           const pace = swing ? 1 : flying ? 0 : step;
           if (up > 0.5) { ctx.fillStyle = 'rgb(70 30 70 / .22)'; ctx.fillRect(this.snap(x) - 6, this.snap(y) - 2, 12, 3); }
           if (swing && behind) this.tool(ctx, swing, x, y);
@@ -982,7 +1043,7 @@ class Game implements Player {
             ctx.rotate(fallen.angle);
           }
           drawWear(ctx, style.wear, dir, pace, cut, time, 'back', flying);
-          drawArtist(ctx, 0, 0, dir, pace, shut || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5 && !fallen);
+          drawArtist(ctx, 0, 0, dir, pace, shut || act?.shut || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5 && !fallen);
           drawWear(ctx, style.wear, dir, pace, cut, time, 'front', flying);
           ctx.restore();
           if (swing && !behind) this.tool(ctx, swing, x, y);
@@ -991,11 +1052,13 @@ class Game implements Player {
       {
         y: frog.y,
         draw: (ctx, time) => {
+          if (act && !act.frog.here) return;
           ctx.save();
           ctx.translate(this.snap(frog.x + out * 24), this.snap(frog.y - out * 34 - Math.sin(out * Math.PI) * 32));
           if (big) ctx.scale(2.4, 2.4);
-          drawCritter(ctx, style.wear.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, frog.dir, squash, lift, (time + blink) % 3.4 < 0.13);
+          drawCritter(ctx, style.wear.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, frog.dir, squash, lift, act?.hugging || (time + blink) % 3.4 < 0.13);
           drawFrogWear(ctx, style.wear, 0, -20 - lift - squash * 2);
+          if (act?.hugging) blobs(ctx, [[-5, -13, 5, 1, '#f3cbaa']]);
           ctx.restore();
         },
       },
@@ -1082,11 +1145,12 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   const game = new Game(canvas, wanted ? inside : garden, life, hooks, 1, wanted && [wanted.x, wanted.y]);
   Object.defineProperties(walker, { x: { get: () => game.at.x }, y: { get: () => game.at.y } });
   game.places = { garden, inside, shop, farm, cafe };
+  const greeting = !wanted && game.introduce();
   life.gave = (item, at) => { game.burst('heart', at[0], at[1], 8); game.burst('spark', at[0], at[1], 8); play('pick'); game.hooks.did?.(`gave_${item}`); };
   life.farm.worked = (role, cells) => game.place === 'farm' && role !== 'sell' && cells.slice(0, 4).forEach((cell) => game.puff(role, cell));
   const slept = (Date.now() - life.s.at) / 1000;
   const begin = () => {
-    if (live) game.join(live, !wanted);
+    if (live) game.join(live, !wanted && !greeting);
     game.start();
     if (slept > 5) game.catchUp(slept);
   };
@@ -1095,5 +1159,5 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   addEventListener('storage', (e) => e.key === KEY && life.reload());
   addEventListener('pageshow', (e) => e.persisted && life.reload());
   const trips = () => [garden, farm, shop, cafe, inside].flatMap((world) => world.zones.map(({ title, icon: art = 'frame', x, y, w, h }) => ({ title, art, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
-  return { game, life, begin, trips, pieces: data.pieces };
+  return { game, life, begin, trips, greeting, pieces: data.pieces };
 }
