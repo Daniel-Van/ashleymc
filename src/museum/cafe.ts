@@ -1,4 +1,5 @@
 import { pixelText, px, sheet, type Ctx, type Dir } from './art';
+import { craftCorner } from './crafts';
 import { LINE, blob, drawCritter } from './critters';
 import { icon } from './items';
 import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, plant, shadow, sprite, stand, stool, type Spot, type World } from './kit';
@@ -7,9 +8,10 @@ import { drawPerson, type Mood, type Who } from './people';
 import { play } from './sound';
 import type { Place } from './tale';
 
-const COLS = 30;
+const ROOM = 30;
+const COLS = 44;
 const ROWS = 20;
-const MID = (COLS * T) / 2;
+const MID = (ROOM * T) / 2;
 const AISLE = 170;
 const PACE = 62;
 const GLASS = [262, 12, 190, 52] as const;
@@ -204,6 +206,8 @@ export function buildCafe(life: Life): World {
   seat('Sit on the sofa', 164, 249, 253, [164, 266]); seat('Sit on the sofa', 186, 249, 253, [186, 266]);
 
   for (const [x, y] of [[27, 200], [452, 290], [27, 300]] as const) { world.things.push(plant(x, y, '#c9566f')); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
+
+  craftCorner(world, ctx, life, ROOM * T - T, fill);
 
   for (const x of [128, 311, 421]) world.glow.push({ x, y: 116, r: 60, on: () => true });
   for (const [x, y] of [[112, 196], [384, 236], [72, 262], [176, 244]]) world.glow.push({ x, y, r: 40, on: () => true });
