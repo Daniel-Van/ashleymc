@@ -7,7 +7,7 @@
 web
 
 ## Stack
-Delegated: Astro static site (one file per artwork, an optional small server for the shared house, free hosting) with a hand-written canvas game for the house.
+Delegated: Astro static site (one file per artwork, an optional small server for the shared house and the artist's editing page, free hosting) with a hand-written canvas game for the house.
 
 ## Users
 People who follow a link to Ashley's art: friends, other artists, curators. They want to see the work large, then learn who made it. Mostly on phones and tablets.
@@ -16,7 +16,7 @@ People who follow a link to Ashley's art: friends, other artists, curators. They
 Show Ashley's drawings and paintings properly, replacing an unfinished Wix draft. Success: a visitor looks at several works and remembers the site. She can add a work without touching code.
 
 ## Positioning
-The portfolio has a second way in: a pixel-art house where you walk a character up to each piece and it resolves from pixels into the real artwork. Outside there is a small garden game: dig, plant, water, cook, sleep. When the shared house is on, visitors see each other and tend one garden together, with no names, accounts or chat.
+The portfolio has a second way in: a pixel-art house where you walk a character up to each piece and it resolves from pixels into the real artwork. Outside there is a small garden game: dig, plant, water, cook, sleep, earn coins for upgrades and things to wear, find secrets, and draw at an easel. Rooms are added as artworks are added. When the shared house is on, visitors see each other and tend one garden together, with no names, accounts or chat.
 
 ## Operating Context
 Visitors mostly arrive from a shared link on a phone or tablet.

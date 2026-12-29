@@ -2,15 +2,15 @@ import { gardenTree, px, random, sheet } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { drawCrop, icon } from './items';
 import { T, bench, box, heart, shadow, sign, sprite, stand, type MuseumData, type Player, type World } from './kit';
-import { SOIL } from './garden';
+import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
 import { play } from './sound';
 
 const COLS = 44;
-const ROWS = 27;
+const ROWS = 36;
 const TREES: [x: number, y: number, seed: number, apples: boolean][] = [
   [9.5, 11.6, 4, true], [2.5, 12.4, 9, false], [34.5, 11.6, 15, true], [41.2, 12.6, 22, false],
-  [2.6, 23.2, 41, false], [14.5, 24.6, 12, true], [41, 23.6, 33, false],
+  [2.6, 23.2, 41, false], [14.5, 24.6, 12, true], [41, 23.6, 33, false], [2.2, 32, 27, false], [41.8, 32, 19, false],
 ];
 
 export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
@@ -24,7 +24,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     start: [mid, 14.4 * T],
     door: { x: mid, y: foot, open: 0 },
     exits: [{ x: mid - 12, y: foot - 6, w: 24, h: 8 }],
-    soil: SOIL,
+    soil: true,
   };
   const block = (cx: number, cy: number, w = 1, h = 1) => {
     for (let y = Math.floor(cy); y < cy + h; y++) for (let x = Math.floor(cx); x < cx + w; x++) world.solid[y * COLS + x] = 1;
@@ -44,11 +44,11 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   const wave = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
   const cross = 20.6 * T;
   const paved = (x: number, y: number, g: number) =>
-    (Math.abs(x - mid) < 21 + wave(y) + g && y < cross + 12) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g);
+    (Math.abs(x - mid) < 21 + wave(y) + g && y < 34.4 * T) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g);
   path(paved);
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 420; i++) {
     const x = rand() * wide;
-    const y = foot + rand() * 12 * T;
+    const y = foot + rand() * 23 * T;
     if (paved(x, y, -5)) px(ctx, rand() > 0.5 ? '#e0b684' : '#f6d8a3', x, y, 3, 2);
   }
 
@@ -72,10 +72,12 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   for (const [x, y, dx, dy] of [[31.3, 17, 14, 0], [40.7, 17, -14, 0], [36, 19.7, 0, -16], [36, 14.6, 0, 14]])
     world.spots.push({ x: x * T, y: y * T, hit: [pond[0] - 62, pond[1] - 28, 124, 56], label: 'Fill the can', marker: [x * T + dx, y * T + dy - 10], reach: 30, use: (p) => dip(p, x * T + dx, y * T + dy) });
 
-  const [sx, sy, sw, sh] = [SOIL.cx * T, SOIL.cy * T, SOIL.w * T, SOIL.h * T];
-  px(ctx, '#7f9f63', sx - 4, sy - 4, sw + 8, sh + 8); px(ctx, '#c99f75', sx - 2, sy - 2, sw + 4, sh + 4); px(ctx, '#d6ae82', sx, sy, sw, sh);
-  for (let i = 0; i < 130; i++) px(ctx, rand() > 0.5 ? '#c59a70' : '#e2bd93', sx + rand() * (sw - 3), sy + rand() * (sh - 2), 3, 1);
-  for (let x = sx - 6; x < sx + sw + 4; x += 11) for (const y of [sy - 8, sy + sh + 1]) { px(ctx, LINE, x, y, 9, 7); px(ctx, '#cdbfca', x + 1, y + 1, 7, 5); px(ctx, '#e5d9e1', x + 1, y + 1, 7, 2); }
+  for (const bed of BEDS) {
+    const [sx, sy, sw, sh] = [bed.cx * T, bed.cy * T, bed.w * T, bed.h * T];
+    px(ctx, '#7f9f63', sx - 4, sy - 4, sw + 8, sh + 8); px(ctx, '#c99f75', sx - 2, sy - 2, sw + 4, sh + 4); px(ctx, '#d6ae82', sx, sy, sw, sh);
+    for (let i = 0; i < (sw * sh) / 63; i++) px(ctx, rand() > 0.5 ? '#c59a70' : '#e2bd93', sx + rand() * (sw - 3), sy + rand() * (sh - 2), 3, 1);
+    for (let x = sx - 6; x < sx + sw + 4; x += 11) for (const y of [sy - 8, sy + sh + 1]) { px(ctx, LINE, x, y, 9, 7); px(ctx, '#cdbfca', x + 1, y + 1, 7, 5); px(ctx, '#e5d9e1', x + 1, y + 1, 7, 2); }
+  }
   world.under.push((c) => {
     for (const [at, plot] of Object.entries(life.plots)) {
       const [cx, cy] = at.split(',').map(Number);
@@ -84,7 +86,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
       for (let v = 3; v < 14; v += 4) { px(c, plot.wet ? '#85594c' : '#bd8a65', x + 1, y + v, 14, 1); px(c, plot.wet ? '#5b3a37' : '#8d5f45', x + 1, y + v + 1, 14, 1); }
     }
   });
-  for (let cy = SOIL.cy; cy < SOIL.cy + SOIL.h; cy++) for (let cx = SOIL.cx; cx < SOIL.cx + SOIL.w; cx++) {
+  for (const bed of BEDS) for (let cy = bed.cy; cy < bed.cy + bed.h; cy++) for (let cx = bed.cx; cx < bed.cx + bed.w; cx++) {
     const at = `${cx},${cy}`;
     const y = (cy + 1) * T - 3;
     world.things.push({
@@ -108,6 +110,15 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   });
   world.things.push(stand(12.9 * T, 14.4 * T, scarecrow, 14));
   block(12, 13);
+  world.spots.push({
+    x: 12.9 * T, y: 14.4 * T + 12, hit: [12.4 * T, 11.6 * T, 24, 44], label: 'Say hi to the scarecrow', marker: [12.9 * T, 11.2 * T], reach: 18,
+    use(p) { play('soft'); p.tell(['...', '...', 'Hi.'][Math.min(2, life.s.tally.scarecrow ?? 0)]); life.repeat('scarecrow', 'scarecrow', 3); },
+  });
+  const [tubX, tubY] = [24.5 * T, 27.9 * T];
+  const barrel = sprite(26, 30, (c) => { box(c, 1, 3, 24, 27, '#c48f63'); for (const x of [7, 13, 19]) px(c, '#a9744f', x, 6, 1, 23); for (const y of [11, 23]) { px(c, LINE, 0, y, 26, 3); px(c, '#b9c4d8', 1, y + 1, 24, 1); } blobs(c, [[13, 4, 10, 3, '#8acad2']]); px(c, '#b6e3e2', 8, 3, 7, 1); });
+  world.things.push(stand(tubX, tubY, barrel));
+  block(24, 27);
+  world.spots.push({ x: tubX, y: tubY + 13, hit: [tubX - 13, tubY - 30, 26, 32], label: 'Fill the can', marker: [tubX, tubY - 32], reach: 26, use: (p) => { life.fill(); play('fill'); p.burst('water', tubX, tubY - 24, 10); p.pop('can', [tubX, tubY - 20]); } });
 
   const left = mid - 136;
   const right = mid + 136;
@@ -199,10 +210,10 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     for (let i = 0; i < 7; i++) { const fx = x - 12 + rand() * 22; const fy = y - 6 + rand() * 9; px(ctx, ['#f2849e', '#fff4d0', '#c3b5ea'][i % 3], fx, fy, 3, 3); px(ctx, '#efd069', fx + 1, fy + 1); }
     block(x / T - 0.7, 11, 1);
   }
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 190; i++) {
     const x = rand() * wide;
-    const y = 11.6 * T + rand() * 14 * T;
-    if (paved(x, y, 6) || (x > sx - 14 && x < sx + sw + 14 && y > sy - 14 && y < sy + sh + 12) || Math.hypot((x - pond[0]) / 70, (y - pond[1]) / 38) < 1) continue;
+    const y = 11.6 * T + rand() * 23 * T;
+    if (paved(x, y, 6) || [-14, 0, 14].some((d) => inSoil((x + d) / T, y / T) || inSoil(x / T, (y + d) / T) || inSoil((x + d) / T, (y + d) / T)) || Math.hypot((x - pond[0]) / 70, (y - pond[1]) / 38) < 1) continue;
     const c = ['#f2849e', '#f8eab5', '#efd069', '#9399d8'][Math.floor(rand() * 4)];
     px(ctx, '#7fb279', x + 1, y + 2, 1, 3); px(ctx, c, x, y, 3, 1); px(ctx, c, x + 1, y - 1, 1, 3); px(ctx, '#b78826', x + 1, y);
   }
@@ -258,6 +269,22 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   world.spots.push({ x: shopX, y: shopY + 16, hit: [shopX - 38, shopY - 62, 76, 64], label: 'Shop', marker: [shopX, shopY - 64], reach: 34, use: (p) => p.panel('shop') });
   world.spots.push({ x: shopX, y: shopY - 34, hit: [0, 0, 0, 0], label: 'Shop', marker: [shopX, shopY - 64], reach: 30, use: (p) => p.panel('shop') });
 
+  const [giftX, giftY] = [8.5 * T, 24.6 * T];
+  const booth = sprite(84, 62, (c) => {
+    for (const x of [3, 77]) { px(c, LINE, x, 14, 5, 48); px(c, '#fffaf0', x + 1, 14, 3, 47); for (let y = 16; y < 60; y += 8) px(c, '#b48ad8', x + 1, y, 3, 4); }
+    box(c, 2, 40, 80, 21, '#b8a2e0'); px(c, '#e8dcf8', 3, 41, 78, 5); for (let x = 9; x < 78; x += 13) heart(c, '#fbd0d6', x, 52);
+    for (let i = 0; i < 6; i++) { blob(c, 7 + i * 14, 14, 7, 5, LINE); blob(c, 7 + i * 14, 13, 6, 5, i % 2 ? '#fffaf0' : '#b48ad8'); }
+    px(c, LINE, 0, 0, 84, 14); for (let i = 0; i < 6; i++) px(c, i % 2 ? '#fffaf0' : '#b48ad8', 1 + i * 13.7, 1, 14, 12); px(c, '#f6dea9', 1, 1, 82, 2);
+    for (const [id, x] of [['ribbon', 7], ['locket', 21], ['starkey', 50], ['crown', 63]] as const) c.drawImage(icon(id), x, 27, 14, 14);
+  });
+  world.things.push(
+    { y: giftY - 6, draw: (c, t) => drawCritter(c, 'duck', giftX, giftY - 21, 'down', Math.sin(t * 2 + 1) > 0.75 ? -1 : 0, 0, (t + 1) % 3.9 < 0.13) },
+    { y: giftY, draw(c, t) { shadow(c, giftX - 42, giftY, 84); c.drawImage(booth, giftX - 42, giftY - 62); sign(c, 'GIFTS', giftX, giftY - 62); if (Math.sin(t * 2.4) > 0.6) { px(c, '#fffaf0', giftX + 28, giftY - 40, 1, 5); px(c, '#fffaf0', giftX + 26, giftY - 38, 5, 1); } } },
+  );
+  block(6, 23, 5, 1); block(6, 24, 5, 1);
+  for (const [dy, hit, reach] of [[16, [giftX - 42, giftY - 64, 84, 66], 34], [-34, [0, 0, 0, 0], 30]] as const)
+    world.spots.push({ x: giftX, y: giftY + dy, hit: [...hit], label: 'Gift shop', marker: [giftX, giftY - 66], reach, use: (p) => p.panel('gifts') });
+
   const [rugX, rugY] = [17 * T, 16.6 * T];
   for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) px(ctx, (x + y) % 2 ? '#fffaf0' : '#f6a7b4', rugX - 35 + x * 10, rugY - 22 + y * 9, 10, 9);
   px(ctx, LINE, rugX - 36, rugY - 23, 72, 1); px(ctx, LINE, rugX - 36, rugY + 23, 72, 1); px(ctx, LINE, rugX - 36, rugY - 23, 1, 47); px(ctx, LINE, rugX + 35, rugY - 23, 1, 47);
@@ -269,7 +296,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   const seat = [37.2 * T, 21.4 * T];
   world.things.push(bench(seat[0] - 24, seat[1], '#9aca99'));
   block(35.8, 20.6, 3, 0.4);
-  world.spots.push({ x: seat[0], y: seat[1] + 11, hit: [seat[0] - 24, seat[1] - 16, 48, 18], label: 'Sit by the pond', marker: [seat[0], seat[1] - 34], reach: 26, use: (p) => p.rest({ x: seat[0], y: seat[1] - 3, z: seat[1] + 1, dir: 'down', cut: 36, off: [seat[0], seat[1] + 12] }) });
+  world.spots.push({ x: seat[0], y: seat[1] + 11, hit: [seat[0] - 24, seat[1] - 16, 48, 18], label: 'Sit by the pond', marker: [seat[0], seat[1] - 34], reach: 26, use(p) { p.rest({ x: seat[0], y: seat[1] - 3, z: seat[1] + 1, dir: 'down', cut: 36, off: [seat[0], seat[1] + 12] }); if (life.night > 0.6) life.secret('fireflies'); } });
 
   const mail = [25.6 * T, 13 * T];
   world.things.push({
@@ -291,7 +318,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   }
   block(0, ROWS - 1, COLS); block(0, 6, 1, ROWS - 6); block(COLS - 1, 6, 1, ROWS - 6);
 
-  const flies = Array.from({ length: 16 }, () => [rand() * wide, 12 * T + rand() * 13 * T, rand() * 9]);
+  const flies = Array.from({ length: 30 }, () => [rand() * wide, 12 * T + rand() * 22 * T, rand() * 9]);
   world.over.push((c, t) => {
     if (life.night < 0.5) return;
     for (const [x, y, k] of flies) {
@@ -301,5 +328,9 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
       px(c, 'rgb(240 255 150 / .3)', fx - 1, fy - 1, 4, 4); px(c, '#f8ffb8', fx, fy, 2, 2);
     }
   });
+  world.zones.push(
+    { title: 'Front door', x: mid - 32, y: 13 * T, w: 64, h: 48 }, { title: 'Seed shop', x: shopX - 32, y: shopY + 12, w: 64, h: 24 },
+    { title: 'Gift shop', x: giftX - 32, y: giftY + 12, w: 64, h: 24 }, { title: 'Pond', x: seat[0] - 32, y: seat[1] + 12, w: 64, h: 24 }, { title: 'Big garden', x: mid - 32, y: 29 * T, w: 64, h: 48 },
+  );
   return world;
 }

@@ -1,11 +1,13 @@
-import type { Chore, CropId, Plot } from './garden';
-import { PING, type Down, type Emote, type Stance, type Style, type Up, type Visitor } from './wire';
+import type { Boost, Chore, CropId, Plot } from './garden';
+import { PING, type Down, type Drawing, type Emote, type Stance, type Style, type Up, type Visitor } from './wire';
 
 const GIVE_UP = 6000;
 const HIDDEN = 30_000;
 
 export interface Company {
-  arrive(visitors: Visitor[], plots: Record<string, Plot>, lit: string[]): void;
+  arrive(visitors: Visitor[], plots: Record<string, Plot>, lit: string[], drawings: Drawing[]): void;
+  drawings(all: Drawing[]): void;
+  drew(how: Extract<Down, { t: 'drew' }>['how']): void;
   join(visitor: Visitor): void;
   leave(id: string): void;
   move(id: string, at: Stance): void;
@@ -94,13 +96,15 @@ export class Link {
         this.tries = 0;
         this.id = news.id;
         this.said = '';
-        return company.arrive(news.visitors, news.plots, news.lit);
+        return company.arrive(news.visitors, news.plots, news.lit, news.drawings);
       case 'join': return company.join(news.visitor);
       case 'leave': return company.leave(news.id);
       case 'move': return news.all.forEach(([id, at]) => id !== this.id && company.move(id, at));
       case 'style': return company.style(news.id, news.style);
       case 'emote': return company.emote(news.id, news.what);
       case 'lamp': return company.lamp(news.id, news.on);
+      case 'drawings': return company.drawings(news.all);
+      case 'drew': return company.drew(news.how);
       case 'tend': return company.tend(news, news.by === this.id);
     }
   }
@@ -125,5 +129,6 @@ export class Link {
   }
   emote(what: Emote) { this.send({ t: 'emote', what }); }
   lamp(id: string, on: boolean) { this.send({ t: 'lamp', id, on }); }
-  tend(cell: string, chore: Chore, crop?: CropId) { this.send({ t: 'tend', cell, chore, crop }); }
+  draw(ink: string) { this.send({ t: 'draw', ink }); }
+  tend(cell: string, chore: Chore, crop: CropId | undefined, boost: Boost) { this.send({ t: 'tend', cell, chore, crop, boost }); }
 }

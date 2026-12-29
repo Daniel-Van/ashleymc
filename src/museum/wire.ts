@@ -1,12 +1,18 @@
-import type { Chore, CropId, Plot } from './garden';
+import type { Boost, Chore, CropId, Plot } from './garden';
+import type { StickerId } from './gifts';
 
 export const PING = 25;
 export const DRESS_COUNT = 5;
 
 export type Place = 'garden' | 'inside';
-export type Emote = 'hi' | 'heart';
-export interface Stance { place: Place; x: number; y: number; z: number; dir: 'up' | 'down' | 'left' | 'right'; walking: boolean; cut: number; asleep: boolean }
-export interface Style { dress: number; bow: boolean }
+export type Emote = 'hi' | 'heart' | StickerId;
+
+export const DRAW = { w: 32, h: 24, keep: 20 };
+export const INKS = ['#fffaf4', '#4d3048', '#8b8494', '#c48f63', '#e8566d', '#ee9447', '#f7d154', '#86bc7c', '#3f7d55', '#8acad2', '#5b7fd0', '#36407f', '#b48ad8', '#f392a4', '#f3cbaa', '#8a573f'];
+export const isDrawing = (v: unknown): v is string => typeof v === 'string' && v.length === DRAW.w * DRAW.h && /^[0-9a-f]+$/.test(v);
+export interface Drawing { id: string; ink: string }
+export interface Stance { place: Place; x: number; y: number; z: number; dir: 'up' | 'down' | 'left' | 'right'; walking: boolean; cut: number; asleep: boolean; flying: boolean }
+export interface Style { dress: number; wear: string[] }
 export interface Visitor extends Stance, Style { id: string }
 
 export type Up =
@@ -14,10 +20,13 @@ export type Up =
   | { t: 'style'; style: Style }
   | { t: 'emote'; what: Emote }
   | { t: 'lamp'; id: string; on: boolean }
-  | { t: 'tend'; cell: string; chore: Chore; crop?: CropId };
+  | { t: 'tend'; cell: string; chore: Chore; crop?: CropId; boost: Boost }
+  | { t: 'draw'; ink: string };
 
 export type Down =
-  | { t: 'hello'; id: string; visitors: Visitor[]; plots: Record<string, Plot>; lit: string[] }
+  | { t: 'hello'; id: string; visitors: Visitor[]; plots: Record<string, Plot>; lit: string[]; drawings: Drawing[] }
+  | { t: 'drawings'; all: Drawing[] }
+  | { t: 'drew'; how: 'hung' | 'waiting' | 'soon' }
   | { t: 'join'; visitor: Visitor }
   | { t: 'leave'; id: string }
   | { t: 'move'; all: [id: string, at: Stance][] }

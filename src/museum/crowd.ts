@@ -12,7 +12,7 @@ export interface Swing { t: number; tool: string; dir: Dir }
 export interface Said { what: Emote; t: number }
 export interface Body {
   x: number; y: number; z?: number; dir: Dir; step: number; cut?: number; asleep: boolean; blink: number;
-  style: Style; swing: Swing | null; frog: Pet; hop: number; said: Said | null;
+  style: Style; swing: Swing | null; frog: Pet; hop: number; said: Said | null; flying: boolean; big?: boolean;
 }
 
 export const newPet = (x: number, y: number, dir: Dir, dx = -17, dy = 13): Pet => ({ x: x + dx, y: y + dy, dir, walked: 0, still: 0, trail: [[x, y]] });
@@ -52,12 +52,12 @@ export function followPet(pet: Pet, x: number, y: number, speed: number, hurry: 
 class Guest implements Body {
   x: number; y: number; z?: number; dir: Dir; step = 0; cut?: number; asleep = false; blink = Math.random() * 4;
   swing: Swing | null = null; hop = 0; said: Said | null = null;
-  frog: Pet; style: Style; place: Place; seated = false;
+  frog: Pet; style: Style; place: Place; seated = false; flying = false;
   private walked = 0;
   private ahead: { due: number; at: Stance }[] = [];
 
-  constructor({ id: _, dress, bow, ...at }: Visitor) {
-    this.style = { dress, bow };
+  constructor({ id: _, dress, wear, ...at }: Visitor) {
+    this.style = { dress, wear };
     this.x = at.x; this.y = at.y; this.dir = at.dir; this.place = at.place;
     this.frog = newPet(at.x, at.y, at.dir);
     this.settle(at);
@@ -69,6 +69,7 @@ class Guest implements Body {
     this.cut = at.cut || undefined;
     this.z = this.seated ? at.z : undefined;
     this.asleep = at.asleep;
+    this.flying = at.flying;
     if (at.place !== this.place) { this.place = at.place; this.frog = newPet(at.x, at.y, at.dir, 0, at.dir === 'up' ? LEASH : -LEASH); }
   }
 
@@ -87,6 +88,7 @@ class Guest implements Body {
       this.x += (next.at.x - this.x) * k;
       this.y += (next.at.y - this.y) * k;
       this.dir = next.at.dir;
+      this.flying = next.at.flying;
     }
     const went = Math.hypot(this.x - px, this.y - py);
     this.walked += went;

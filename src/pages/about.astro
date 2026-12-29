@@ -21,7 +21,7 @@ const shows = site.exhibitions as Show[];
 
   {shows.length > 0 && (
     <section class="shows wall-indigo">
-      <h2>Exhibitions</h2>
+      <h2>{site.words.exhibitions}</h2>
       <dl>
         {shows.map((s) => <div><dt>{s.year}</dt><dd><strong>{s.title}</strong> {s.place}</dd></div>)}
       </dl>
@@ -29,7 +29,7 @@ const shows = site.exhibitions as Show[];
   )}
 
   <section class="contact wall-pink" id="contact">
-    <h2>Write to me</h2>
+    <h2>{site.words.write}</h2>
     {site.email ? <a class="mail" href={`mailto:${site.email}`}>{site.email}</a> : <p class="mail">Email address coming soon</p>}
     {site.instagram && <a class="button" href={`https://instagram.com/${site.instagram}`}>Instagram</a>}
   </section>

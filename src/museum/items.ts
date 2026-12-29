@@ -2,6 +2,8 @@ import { px, sheet, type Ctx } from './art';
 import { LINE, blob, blobs } from './critters';
 import { RIPE, type CropId, type Plot } from './garden';
 import type { ItemId } from './life';
+import { EMOTES, GIFT_ICONS } from './wear';
+import type { Emote } from './wire';
 
 const LEAF = '#6fae6b';
 const LEAF_LIGHT = '#9ad089';
@@ -50,6 +52,21 @@ const ICONS: Record<string, (c: Ctx) => void> = {
     px(c, LINE, 7, 7, 3, 9); px(c, LEAF, 8, 7, 1, 8); px(c, LINE, 3, 9, 5, 5); px(c, LEAF_LIGHT, 4, 10, 3, 3); px(c, LINE, 9, 8, 5, 5); px(c, LEAF, 10, 9, 3, 3);
     blobs(c, [[8, 4, 3, 3, '#f392a4']]); px(c, LINE, 6, 0, 1, 1); px(c, '#fbc3cc', 6, 2, 2, 4); px(c, '#d96a88', 8, 1, 1, 5);
   },
+  sunflower(c) {
+    px(c, LINE, 7, 9, 3, 8); px(c, LEAF, 8, 10, 1, 7); px(c, LINE, 10, 11, 5, 4); px(c, LEAF_LIGHT, 11, 12, 3, 2);
+    blobs(c, [[8, 6, 6, 5, '#f7c93f']]); for (const [x, y] of [[4, 3], [11, 3], [3, 8], [12, 8]]) px(c, '#fbe59a', x, y, 2, 1); blob(c, 8, 6, 3, 2, '#7d5648'); px(c, '#a57352', 7, 5, 2, 1);
+  },
+  melon(c) {
+    blobs(c, [[8, 9, 7, 6, '#6fae6b']]); for (const x of [4, 8, 12]) for (let y = 4; y < 15; y += 2) px(c, '#3f7d55', x + (y % 4 ? 0 : 1), y, 1, 2); px(c, '#b6dd90', 4, 5, 3, 1); px(c, LINE, 7, 0, 3, 3); px(c, LEAF, 8, 1, 1, 2);
+  },
+  starfruit(c) {
+    px(c, LINE, 6, 0, 5, 16); px(c, LINE, 1, 4, 15, 6); px(c, LINE, 2, 9, 5, 6); px(c, LINE, 10, 9, 5, 6);
+    px(c, '#f3cf4b', 7, 1, 3, 12); px(c, '#f3cf4b', 2, 5, 13, 4); px(c, '#f3cf4b', 4, 8, 9, 3); px(c, '#f3cf4b', 3, 10, 3, 4); px(c, '#f3cf4b', 11, 10, 3, 4); px(c, '#fff1ab', 7, 3, 1, 6); px(c, '#fff1ab', 4, 6, 4, 1); px(c, '#c9d86a', 12, 7, 2, 1);
+  },
+  moonflower(c) {
+    px(c, LINE, 7, 9, 3, 8); px(c, '#4d8a7a', 8, 10, 1, 7); px(c, LINE, 2, 11, 5, 4); px(c, '#6fae9b', 3, 12, 3, 2);
+    blobs(c, [[4, 6, 3, 2, '#cfd8ff'], [12, 6, 3, 2, '#cfd8ff'], [8, 3, 2, 2, '#e8ecff'], [8, 9, 2, 2, '#aebcf5'], [8, 6, 3, 2, '#ffffff']]); px(c, '#fff1ab', 7, 5, 3, 3);
+  },
   apple(c) { blobs(c, [[6, 9, 4, 4, '#e8606a'], [10, 9, 4, 4, '#e8606a']]); blob(c, 5, 8, 1, 2, '#f8a3a3'); px(c, LINE, 7, 1, 2, 5); px(c, LINE, 9, 1, 5, 4); px(c, LEAF_LIGHT, 10, 2, 3, 2); },
   egg(c) { blobs(c, [[8, 9, 4, 5, '#fbeedb']]); blob(c, 6, 7, 1, 2, '#ffffff'); px(c, '#e7cfb4', 6, 13, 5); },
   milk(c) {
@@ -73,7 +90,12 @@ export function icon(id: ItemId | string): HTMLCanvasElement {
   if (id.endsWith('-seed')) {
     px(ctx, LINE, 2, 1, 13, 15); px(ctx, '#f7e0b2', 3, 2, 11, 13); px(ctx, '#e3b98b', 3, 2, 11, 2); px(ctx, '#d6b898', 3, 14, 11, 1);
     ctx.drawImage(icon(id.replace('-seed', '')), 0, 0, 17, 17, 4, 5, 9, 9);
-  } else ICONS[id]?.(ctx);
+  } else if (id.startsWith('sticker-')) {
+    px(ctx, LINE, 1, 2, 15, 13); px(ctx, LINE, 2, 1, 13, 15); px(ctx, '#fffaf4', 2, 2, 13, 13);
+    ctx.translate(8, 9);
+    EMOTES[id.slice(8) as Emote](ctx, 0, 0);
+  } else if (ICONS[id]) ICONS[id](ctx);
+  else GIFT_ICONS[id]?.(ctx, 8, 8);
   cache.set(id, canvas);
   return canvas;
 }
@@ -107,9 +129,21 @@ function plantSprite(crop: CropId, stage: number) {
     blobs(c, [[12, y - 6, 2, 3, LEAF], [7, y - 11, 3, 3, LEAF], [17, y - 11, 3, 3, LEAF], [12, y - 14, 3, 4, LEAF_LIGHT]]);
     for (const [dx, dy] of [[6, -12], [17, -13], [8, -9], [15, -9]]) px(c, LEAF_LIGHT, dx, y + dy, 2, 1);
     for (const [dx, dy] of [[11, -16], [13, -13], [11, -11]]) px(c, LEAF, dx, y + dy, 1, 2);
-  } else if (crop === 'pumpkin') {
+  } else if (crop === 'sunflower' || crop === 'moonflower') {
+    const stem = crop === 'sunflower' ? LEAF : '#4d8a7a';
+    px(c, LINE, 11, y - 16, 3, 17); px(c, stem, 12, y - 15, 1, 15);
+    blobs(c, [[8, y - 6, 3, 2, stem], [16, y - 9, 3, 2, stem]]);
+    if (stage === RIPE) c.drawImage(icon(crop), 0, 0, 17, 12, 4, y - 26, 17, 12);
+    else blobs(c, [[12, y - 16, 2, 2, LEAF_LIGHT]]);
+  } else if (crop === 'starfruit') {
+    px(c, LINE, 10, y - 10, 5, 11); px(c, '#c48f63', 11, y - 9, 3, 9);
+    blobs(c, [[7, y - 12, 5, 4, LEAF], [17, y - 12, 5, 4, LEAF], [12, y - 17, 6, 5, LEAF]]);
+    for (const [dx, dy] of [[8, -19], [14, -16], [5, -13]]) px(c, LEAF_LIGHT, dx, y + dy, 3, 1);
+    if (stage === RIPE) for (const [dx, dy] of [[2, -14], [14, -13], [8, -21]]) c.drawImage(icon('starfruit'), 0, 0, 17, 17, dx, y + dy, 8, 8);
+    else for (const [dx, dy] of [[6, -12], [16, -12], [11, -18]]) px(c, '#f3b8c0', dx, y + dy, 2, 2);
+  } else if (crop === 'pumpkin' || crop === 'melon') {
     blobs(c, [[6, y - 5, 4, 3, LEAF], [17, y - 6, 4, 3, LEAF], [12, y - 9, 4, 3, LEAF_LIGHT]]);
-    if (stage === RIPE) c.drawImage(icon('pumpkin'), 4, y - 15);
+    if (stage === RIPE) c.drawImage(icon(crop), 4, y - 15);
     else { px(c, LINE, 10, y - 8, 5, 5); px(c, '#f7c04a', 11, y - 7, 3, 3); }
   } else {
     const tall = crop === 'tomato' ? 5 : 0;

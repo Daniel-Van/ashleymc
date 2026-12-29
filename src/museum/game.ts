@@ -1,18 +1,21 @@
-import { pixelText, px, type Dir } from './art';
+import { px, type Dir } from './art';
 import { LINE, drawArtist, drawCritter } from './critters';
 import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
-import type { Chore } from './garden';
+import { inSoil, type Chore } from './garden';
 import { buildHome } from './home';
 import { icon } from './items';
 import { T, loadPixels, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
 import { DRESSES, ITEMS, Life } from './life';
 import { Link } from './link';
 import { play } from './sound';
-import type { Emote, Stance, Style } from './wire';
+import { EMOTES, drawFrogWear, drawWear } from './wear';
+import type { Emote, Place, Stance, Style } from './wire';
 import { buildYard } from './yard';
 
 const SPEED = 98;
 const REACH = 27;
+const HEIGHT = 16;
+const RIBBIT = 'ribbit';
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 const glide = (t: number) => 1 - (1 - t) ** 3;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,6 +31,7 @@ export interface Hooks {
   day?(): void;
   did?(what: string): void;
   company?(others: number, live: boolean): void;
+  flight?(flying: boolean): void;
 }
 
 interface Offer { label: string; marker: [number, number]; run(): void; cell?: string; kind?: string }
@@ -69,6 +73,12 @@ class Game implements Player {
   private aim = '';
   private zoomies = 0;
   private hop = 0;
+  private flying = false;
+  private lifted = 0;
+  private big = 0;
+  private typed = '';
+  private taps: number[] = [];
+  places: Partial<Record<Place, World>> = {};
   private pointer: { x: number; y: number; since: number; chore: boolean; moved: boolean } | null = null;
   holding = false;
   private zone = '';
@@ -119,8 +129,9 @@ class Game implements Player {
       if (!this.paused) this.life.tick(dt);
       this.update(dt);
       this.fly(dt);
-      followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 ? 2 : 1.35, dt);
+      followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
       this.crowd.update(dt, now / 1000, SPEED);
+      this.twinkle(dt);
       this.link?.stand(this.stance());
       this.link?.dress(this.style);
       this.pan(dt);
@@ -136,6 +147,7 @@ class Game implements Player {
   }
 
   enter(world: World, through: [number, number], from: [number, number], to: [number, number], dir: Dir) {
+    this.setFlying(false);
     const swap = () => {
       this.world.door.open = 0;
       this.world = world;
@@ -216,7 +228,79 @@ class Game implements Player {
   }
 
   private fits(x: number, y: number) {
+    if (this.flying) return x > 12 && y > 24 && x < this.world.cols * T - 12 && y < this.world.rows * T - 20;
+    return this.lands(x, y);
+  }
+
+  private lands(x: number, y: number) {
     return this.free(x - 5, y) && this.free(x + 5, y) && this.free(x - 5, y - 4) && this.free(x + 5, y - 4);
+  }
+
+  get canFly() { return this.life.on('wings'); }
+  get airborne() { return this.flying; }
+  get canJump() { return this.life.on('charm'); }
+  private setFlying(on: boolean) { if (this.flying !== on) { this.flying = on; this.hooks.flight?.(on); } }
+
+  toggleFlight() {
+    if (this.paused || this.leaving || this.night || (!this.flying && !this.canFly)) return;
+    if (!this.flying) { this.setPose(null); this.path = []; this.setFlying(true); play('fly'); this.burst('spark', this.x, this.y - 10, 10); this.hooks.did?.('fly'); return; }
+    const spot = this.landing(this.x, this.y, 40);
+    if (!spot) { play('no'); this.tell('No room to land'); return; }
+    this.path = [];
+    [this.x, this.y] = spot;
+    this.setFlying(false);
+    play('soft');
+  }
+
+  private landing(x: number, y: number, far: number): [number, number] | null {
+    for (let r = 0; r <= far; r += 4) for (let a = 0; a < 16; a++) {
+      const [nx, ny] = [x + Math.cos((a / 8) * Math.PI) * r, y + Math.sin((a / 8) * Math.PI) * r];
+      if (this.lands(nx, ny)) return [nx, ny];
+    }
+    return null;
+  }
+
+  visit(place: Place, x: number, y: number) {
+    const world = this.places[place];
+    if (!world || this.leaving || this.night) return;
+    this.setPose(null);
+    this.setFlying(false);
+    this.path = [];
+    this.goal = null;
+    this.queue = [];
+    this.zone = '';
+    if (world !== this.world) { this.world.door.open = 0; this.world = world; this.moved?.(place); this.resize(); }
+    [this.x, this.y] = this.landing(x, y, 120) ?? world.start;
+    this.dir = 'down';
+    this.cam = null;
+    this.callFrog(-17, 13);
+    this.burst('spark', this.x, this.y - 20, 24);
+    play('teleport');
+    this.hooks.did?.('teleport');
+  }
+  moved: ((place: Place) => void) | null = null;
+
+  near(x: number, y: number, far: number) { return this.crowd.in(this.place).some((g) => g.seated && Math.hypot(g.x - x, g.y - y) < far); }
+
+  type(key: string) {
+    this.typed = (this.typed + key.toLowerCase()).slice(-RIBBIT.length);
+    if (this.typed === RIBBIT) this.bigFrog();
+    return ['ri', 'rib', 'ribb', 'ribbi', RIBBIT].some((part) => this.typed.endsWith(part));
+  }
+  private bigFrog() {
+    this.big = 60;
+    this.taps = [];
+    this.burst('spark', this.frog.x, this.frog.y - 20, 20);
+    play('morning');
+    this.life.secret('bigfrog');
+  }
+
+  private twinkle(dt: number) {
+    if (calm.matches) return;
+    const colors = ['#fff1ab', '#f3a9c4', '#a9b8f2', '#ffffff'];
+    for (const b of [{ x: this.x, y: this.y - this.lifted, style: this.style, going: this.walking }, ...this.crowd.in(this.place).map((g) => ({ x: g.x, y: g.y - (g.flying ? HEIGHT : 0), style: g.style, going: g.step > 0 }))])
+      if (b.going && b.style.wear.includes('stardust') && Math.random() < dt * 28)
+        this.bits.push({ x: b.x + (Math.random() - 0.5) * 16, y: b.y - Math.random() * 22, vx: (Math.random() - 0.5) * 10, vy: 4, fall: 14, t: 0, color: colors[Math.floor(Math.random() * 4)], size: 2 });
   }
 
   get idle() { return !this.walking && !this.path.length; }
@@ -235,7 +319,7 @@ class Game implements Player {
     if (taken) this.tell('Taken');
     return taken;
   }
-  rest(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); this.hooks.did?.(this.world.zones.length ? 'rest' : 'rest_outside'); }
+  rest(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); if (this.near(pose.x, pose.y, 60)) this.life.secret('together'); this.hooks.did?.(this.place === 'inside' ? 'rest' : 'rest_outside'); }
   sleep(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); this.night = { t: 0, slept: false }; play('soft'); }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
@@ -253,6 +337,8 @@ class Game implements Player {
     this.bits = this.bits.filter((b) => b.t < 0.75);
     this.hop = Math.max(0, this.hop - dt);
     this.zoomies = Math.max(0, this.zoomies - dt);
+    this.big = Math.max(0, this.big - dt);
+    this.lifted += ((this.flying ? HEIGHT : 0) - this.lifted) * (1 - Math.exp(-dt * 9));
     if (this.swing && (this.swing.t += dt) > SWING) this.swing = null;
     if (this.said && (this.said.t += dt) > 2.4) this.said = null;
     if (!this.night) return;
@@ -267,6 +353,9 @@ class Game implements Player {
     this.burst('heart', this.frog.x, this.frog.y - 26, 5);
     play('soft');
     this.hooks.did?.('pet_frog');
+    this.life.repeat('frog', 'frog', 10);
+    this.taps = [...this.taps.filter((t) => this.time - t < 2.5), this.time];
+    if (this.taps.length >= 5) this.bigFrog();
   }
 
   act() {
@@ -280,10 +369,9 @@ class Game implements Player {
   }
 
   private cellAt(x: number, y: number) {
-    const soil = this.world.soil;
     const cx = Math.floor(x / T);
     const cy = Math.floor(y / T);
-    return soil && cx >= soil.cx && cy >= soil.cy && cx < soil.cx + soil.w && cy < soil.cy + soil.h ? `${cx},${cy}` : '';
+    return this.world.soil && !this.flying && inSoil(cx, cy) ? `${cx},${cy}` : '';
   }
 
   private middle(cell: string): [number, number] {
@@ -294,11 +382,20 @@ class Game implements Player {
   private toil(cell: string) {
     const job = this.life.job(cell);
     if (!job) return;
-    if (job.kind === 'dry') { this.queue = []; play('no'); this.tell('Fill the can at the pond'); return; }
+    if (job.kind === 'dry') { this.queue = []; play('no'); this.tell('Fill the can at the pond or the barrel'); return; }
     const [x, y] = this.middle(cell);
     const [dx, dy] = [x - this.x, y - this.y + 4];
     if (Math.hypot(dx, dy) > 7) this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
     const crop = this.life.work(cell);
+    const [cx, cy] = cell.split(',').map(Number);
+    const beside = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].slice(0, this.life.level('wide') * 2);
+    for (const [ox, oy] of beside) {
+      const next = `${cx + ox},${cy + oy}`;
+      if (!inSoil(cx + ox, cy + oy) || this.life.job(next)?.kind !== job.kind) continue;
+      const extra = this.life.work(next);
+      this.burst(PUFFS[job.kind], ...this.middle(next), 3);
+      if (extra) this.pop(extra, this.middle(next));
+    }
     this.chore = job.kind;
     this.swing = { t: 0, tool: TOOLS[job.kind] ?? '', dir: this.dir };
     play(job.kind);
@@ -315,6 +412,8 @@ class Game implements Player {
     this.tell('Yum. Quick feet!');
     play('eat');
     this.hooks.did?.('eat');
+    this.life.s.tally[`ate-${food}`] = 1;
+    if (Object.keys(ITEMS).every((id) => ITEMS[id as keyof typeof ITEMS].kind !== 'food' || this.life.s.tally[`ate-${id}`])) this.life.secret('chef');
   }
 
   private world2d(clientX: number, clientY: number): [number, number] {
@@ -334,7 +433,8 @@ class Game implements Player {
     if (Math.abs(x - this.frog.x) < 12 && y < this.frog.y + 3 && y > this.frog.y - 26 && !cell) { this.pointer = null; return this.petFrog(); }
     const spot = this.world.spots.find(({ hit: [hx, hy, hw, hh] }) => hw && x >= hx - 3 && x <= hx + hw + 3 && y >= hy - 3 && y <= hy + hh + 8);
     const job = cell && this.life.job(cell);
-    if (job) { this.path = []; this.goal = null; this.chore = job.kind; this.queue = [cell]; this.pointer.chore = true; }
+    if (this.flying) this.path = [[x, y + HEIGHT]].map(([a, b]) => [Math.max(13, Math.min(this.world.cols * T - 13, a)), Math.max(25, Math.min(this.world.rows * T - 21, b))]);
+    else if (job) { this.path = []; this.goal = null; this.chore = job.kind; this.queue = [cell]; this.pointer.chore = true; }
     else if (spot) this.goTo(this.nearest(spot));
     else this.route(x, y);
   }
@@ -428,13 +528,13 @@ class Game implements Player {
   }
 
   private step(dx: number, dy: number, dt: number) {
-    const move = SPEED * (this.zoomies > 0 ? 1.45 : 1) * dt;
+    const move = SPEED * (this.flying ? 1.9 : this.zoomies > 0 ? 1.45 : 1) * dt;
     const [side, tall]: [Dir | '', Dir | ''] = [dx ? (dx < 0 ? 'left' : 'right') : '', dy ? (dy < 0 ? 'up' : 'down') : ''];
     const slant = Math.min(Math.abs(dx), Math.abs(dy)) / Math.max(Math.abs(dx), Math.abs(dy));
     if (slant < 0.7 || (this.dir !== side && this.dir !== tall)) this.dir = (Math.abs(dx) > Math.abs(dy) ? side : tall) || 'down';
     const foot = Math.floor(this.walked / 18);
     this.walked += move;
-    if (Math.floor(this.walked / 18) !== foot) {
+    if (Math.floor(this.walked / 18) !== foot && !this.flying) {
       play('step');
       if (this.world.name === 'garden' && !calm.matches) this.bits.push({ x: this.x + (Math.random() - 0.5) * 6, y: this.y, vx: -dx * 4, vy: -10, fall: 20, t: 0.35, color: 'rgb(255 250 230 / .7)', size: 2 });
     }
@@ -508,23 +608,24 @@ class Game implements Player {
     if (!this.paused) this.setOffer(this.lookAround());
     if (this.holding && !this.swing && this.offered?.kind === this.chore && this.offered.cell) this.offered.run();
 
-    const zone = this.world.zones.find((z) => this.x >= z.x && this.x < z.x + z.w && this.y >= z.y && this.y < z.y + z.h);
+    const zone = this.world.name === 'inside' && this.world.zones.find((z) => this.x >= z.x && this.x < z.x + z.w && this.y >= z.y && this.y < z.y + z.h);
     if (zone && zone.title !== this.zone) { this.zone = zone.title; this.hooks.room?.(zone.title); }
 
-    if (this.world.exits.some((e) => this.x > e.x && this.x < e.x + e.w && this.y > e.y && this.y < e.y + e.h)) {
+    if (this.flying && !this.canFly) this.toggleFlight();
+    if (!this.flying && this.world.exits.some((e) => this.x > e.x && this.x < e.x + e.w && this.y > e.y && this.y < e.y + e.h)) {
       this.leaving = true;
       this.onExit?.();
     }
   }
 
-  get style(): Style { return { dress: this.life.s.dress, bow: this.life.s.owned.includes('bow') }; }
+  get style(): Style { return { dress: this.life.s.dress, wear: this.life.s.on }; }
 
   private stance(): Stance {
     const tenth = (v: number) => Math.round(v * 10) / 10;
     const { pose } = this;
     return {
       place: this.place, x: tenth(this.x), y: tenth(this.y), z: tenth(pose?.z ?? 0), dir: this.dir,
-      walking: this.walking || Boolean(this.passage), cut: pose?.cut ?? 0, asleep: Boolean(pose?.asleep),
+      walking: this.walking || Boolean(this.passage), cut: pose?.cut ?? 0, asleep: Boolean(pose?.asleep), flying: this.flying,
     };
   }
 
@@ -553,13 +654,15 @@ class Game implements Player {
     if (!life.s.dressed) life.wear(Math.floor(Math.random() * DRESSES.length));
     const count = () => hooks.company?.(crowd.size, link.open);
     const link = new Link(url, {
-      arrive: (visitors, plots, lit) => {
+      drawings: (all) => { if (life.shared) life.shared.drawings = all; },
+      drew: (how) => this.tell({ hung: 'It is on the wall', waiting: 'It will hang after a look', soon: 'Wait a minute, then hang another' }[how]),
+      arrive: (visitors, plots, lit, drawings) => {
         this.pending.clear();
         this.queue = [];
         crowd.fill(visitors);
         life.shared = {
-          plots, lit, aged: performance.now(), ready: () => link.open, flip: (lamp, on) => link.lamp(lamp, on),
-          send: (cell, chore, crop) => { this.pending.set(cell, (this.pending.get(cell) ?? 0) + 1); link.tend(cell, chore, crop); },
+          plots, lit, drawings, hang: (ink) => link.draw(ink), aged: performance.now(), ready: () => link.open, flip: (lamp, on) => link.lamp(lamp, on),
+          send: (cell, chore, crop, boost) => { this.pending.set(cell, (this.pending.get(cell) ?? 0) + 1); link.tend(cell, chore, crop, boost); },
         };
         count();
       },
@@ -592,6 +695,7 @@ class Game implements Player {
   }
 
   private lookAround(): Offer | null {
+    if (this.flying) return { label: 'Land', marker: [this.x, -99], run: () => this.toggleFlight() };
     if (this.pose) return { label: 'Get up', marker: [this.x, -99], run: () => this.setPose(null) };
     const [fx, fy] = AHEAD[this.dir];
     const cells = [this.aim, this.cellAt(this.x + fx * 13, this.y - 4 + fy * 13), this.cellAt(this.x, this.y - 3)];
@@ -654,7 +758,7 @@ class Game implements Player {
     const { pose, life } = this;
     const me: Body = {
       x: this.x, y: this.y, z: pose?.z, dir: this.dir, step: this.walking || this.passage ? Math.floor(this.walked / 9) % 4 : 0,
-      cut: pose?.cut, asleep: Boolean(pose?.asleep), blink: 0, style: this.style, swing: this.swing, frog: this.frog, hop: this.hop, said: this.said,
+      cut: pose?.cut, asleep: Boolean(pose?.asleep), blink: 0, style: this.style, swing: this.swing, frog: this.frog, hop: this.hop, said: this.said, flying: this.flying, big: this.big > 0,
     };
     const everyone = [...this.crowd.in(world.name), me];
     [...world.things, ...everyone.flatMap((body) => this.figures(body))].sort((a, b) => a.y - b.y).forEach((t) => t.draw(ctx, time));
@@ -694,7 +798,7 @@ class Game implements Player {
       const s = 3 + i;
       px(ctx, '#fffaf0', x, y, s, 1); px(ctx, '#fffaf0', x, y + s - 1, s, 1); for (let j = 1; j < s - 1; j++) px(ctx, '#fffaf0', x + s - 1 - j, y + j);
     }
-    for (const body of everyone) if (body.said) this.bubble(body.x, body.y - 47 - (calm.matches ? 0 : 4 * (1 - glide(Math.min(1, body.said.t / 0.2)))), body.said.what);
+    for (const body of everyone) if (body.said) this.bubble(body.x, body.y - 47 - (body.flying ? HEIGHT : 0) - (calm.matches ? 0 : 4 * (1 - glide(Math.min(1, body.said.t / 0.2)))), body.said.what);
     if (this.offered && !this.offered.cell && this.offered.marker[1] > -99) {
       const [mx, my] = this.offered.marker;
       this.bubble(mx, Math.max(cy + 9, my - 8) + this.snap(Math.sin(time * 4) * 1.5), 'heart');
@@ -707,28 +811,39 @@ class Game implements Player {
     this.curtain();
   }
 
-  private figures({ x, y, z, dir, step, cut, asleep, blink, style, swing, frog, hop }: Body): Thing[] {
+  private figures({ x, y, z, dir, step, cut = 42, asleep, blink, style, swing, frog, hop, flying, big }: Body): Thing[] {
+    const mine = this.x === x && this.y === y;
+    const up = mine ? this.lifted : flying ? HEIGHT : 0;
     const beat = (frog.walked % HOP) / HOP;
     const lift = calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((hop / 0.5) * Math.PI * 2)) * 7);
     const squash = !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
     return [
       {
-        y: z ?? y,
+        y: (z ?? y) + (flying ? 60 : 0),
         draw: (ctx, time) => {
           const behind = swing?.dir === 'up';
+          const [sx, sy] = [this.snap(x), this.snap(y - (up > 0.5 ? up + (calm.matches ? 0 : Math.sin(time * 5) * 1.5) : 0))];
+          const pace = swing ? 1 : flying ? 0 : step;
+          if (up > 0.5) { ctx.fillStyle = 'rgb(70 30 70 / .22)'; ctx.fillRect(this.snap(x) - 6, this.snap(y) - 2, 12, 3); }
           if (swing && behind) this.tool(ctx, swing, x, y);
-          drawArtist(ctx, this.snap(x), this.snap(y), dir, swing ? 1 : step, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut);
+          ctx.save();
+          ctx.translate(sx, sy);
+          drawWear(ctx, style.wear, dir, pace, cut, time, 'back', flying);
+          drawArtist(ctx, 0, 0, dir, pace, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5);
+          drawWear(ctx, style.wear, dir, pace, cut, time, 'front', flying);
+          ctx.restore();
           if (swing && !behind) this.tool(ctx, swing, x, y);
         },
       },
       {
         y: frog.y,
         draw: (ctx, time) => {
-          drawCritter(ctx, 'frog', this.snap(frog.x), this.snap(frog.y), frog.dir, squash, lift, (time + blink) % 3.4 < 0.13);
-          if (!style.bow) return;
-          const [bx, by] = [this.snap(frog.x), this.snap(frog.y) - 20 - lift - squash * 2];
-          for (const side of [-1, 1]) { px(ctx, LINE, bx + (side < 0 ? -6 : 1), by - 3, 6, 7); px(ctx, '#f2849e', bx + (side < 0 ? -5 : 2), by - 2, 4, 5); }
-          px(ctx, LINE, bx - 2, by - 2, 4, 5); px(ctx, '#f9b7c1', bx - 1, by - 1, 2, 3);
+          ctx.save();
+          ctx.translate(this.snap(frog.x), this.snap(frog.y));
+          if (big) ctx.scale(2.4, 2.4);
+          drawCritter(ctx, style.wear.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, frog.dir, squash, lift, (time + blink) % 3.4 < 0.13);
+          drawFrogWear(ctx, style.wear, 0, -20 - lift - squash * 2);
+          ctx.restore();
         },
       },
     ];
@@ -742,15 +857,7 @@ class Game implements Player {
     px(ctx, LINE, -6, -8, 13, 14);
     px(ctx, '#fffaf0', -6, -7, 13, 12);
     px(ctx, LINE, -1, 6, 3, 2);
-    if (what === 'hi') pixelText(ctx, 'HI', 0, -3, '#b03a66');
-    else {
-      px(ctx, '#ff7fa3', -3, -4, 3, 3);
-      px(ctx, '#ff7fa3', 1, -4, 3, 3);
-      px(ctx, '#ff7fa3', -3, -2, 7, 1);
-      px(ctx, '#ff7fa3', -2, -1, 5, 1);
-      px(ctx, '#ff7fa3', -1, 0, 3, 1);
-      px(ctx, '#ff7fa3', 0, 1);
-    }
+    EMOTES[what]?.(ctx, 0, 0);
     ctx.restore();
   }
 
@@ -824,8 +931,11 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
     if (indoors) game.enter(inside, [gate, 10.1 * T], [hall, inside.rows * T - 3], inside.start, 'up');
     else game.enter(garden, [hall, inside.rows * T + 4], [gate, 10.3 * T], [gate, 12.7 * T], 'down');
   };
+  game.places = { garden, inside };
+  game.moved = (place) => { indoors = place === 'inside'; };
   if (live) game.join(live, !wanted);
   game.start();
   addEventListener('pagehide', () => life.save());
-  return { game, life, total: data.pieces.length };
+  const trips = () => [garden, inside].flatMap((world) => world.zones.map(({ title, x, y, w, h }) => ({ title, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
+  return { game, life, trips, pieces: data.pieces };
 }

@@ -1,17 +1,18 @@
 import { px, random, sheet, type Ctx } from './art';
 import { LINE, blob, blobs } from './critters';
+import { DRAW } from './wire';
+import { HOME_PLACES, furnisher, planRooms } from './rooms';
 import {
-  T, WALL, box, cat, drawDoorway, drawFloor, drawLintel, drawRug, drawWall, drawWindow, hang, heart, plant, shadow, sprite, stand, stool,
+  T, WALL, bench, box, cat, drawDoorway, drawFloor, drawLintel, drawRug, drawWall, drawWindow, hang, heart, plant, shadow, sprite, stand, stool,
   type MuseumData, type Player, type Spot, type World,
 } from './kit';
+import { drawSketch } from './sketch';
 import type { Life } from './life';
 import { play, playing, toggleTune } from './sound';
 
 const BACK = 6;
 const FRONT = 7;
 const COLS = 58;
-const PLACES = 12;
-const HALL_PLACES = 10;
 
 const BOOKS = [
   ['The Snail Who Was Early', 'He got there. Everybody cried.'],
@@ -168,9 +169,9 @@ const PAINTS = sprite(48, 34, (c) => {
 });
 
 export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElement>, life: Life): World {
-  const count = data.pieces.length;
-  const halls = count > PLACES ? Math.ceil((count - PLACES + 1) / HALL_PLACES) : 0;
-  const back = halls * (WALL + BACK);
+  const plan = planRooms(data.pieces.length - HOME_PLACES);
+  const floors = plan.length + 1;
+  const back = floors * (WALL + BACK);
   const front = back + WALL + BACK;
   const rows = front + WALL + FRONT + 1;
   const mid = (COLS * T) / 2;
@@ -215,22 +216,25 @@ export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   const sit = (label: string, x: number, y: number, from: [number, number], z: number, extra?: (p: Player) => void) =>
     spot({ x: from[0], y: from[1], label, marker: [x, y - 34], hit: [x - 20, y - 30, 40, 34], use(p) { p.rest({ x, y, z, dir: 'down', cut: 36, off: from }); play('soft'); extra?.(p); } });
 
+  const furnish = furnisher(world, ctx, sit, block);
   const living = room('Living room', 20, front, 18, FRONT, 'butter', [48, 196]);
   const nook = room('Book nook', 39, front, 18, FRONT, 'green', [158]);
-  const bedroom = room('Bedroom', 15, back, 23, BACK, 'pink', [160, 292]);
-  const studio = room('Art room', 39, back, 18, BACK, 'indigo', halls ? [36, 108, 180] : [36, 108, 180, 252]);
+  const bedroom = room('Bedroom', 15, back, 23, BACK, 'pink', [160]);
+  const studio = room('Art room', 39, back, 18, BACK, 'indigo', [36, 108, 180]);
   const kitchen = room('Kitchen', 1, front, 18, FRONT, 'timber', [184, 252], ['#f3dfc0', '#e8c9a8', '#d9b691']);
   const wash = room('Washroom', 1, back, 13, BACK, 'tile', [170], ['#e4eef0', '#cfe2e6', '#b7d0d6']);
-  for (let i = 0; i < halls; i++) {
-    const last = i === halls - 1;
-    const top = (halls - 1 - i) * (WALL + BACK);
-    const hall = room('Long hall', 1, top, COLS - 2, BACK, i % 2 ? 'green' : 'stone', Array.from({ length: HALL_PLACES }, (_, k) => 56 + k * 80));
-    for (let x = 90; x < hall.w - 60; x += 200) drawRug(ctx, hall.x + x, hall.y + 34, 50, 'pink');
-    doorway(studio.x + 240, top + WALL + BACK, i ? (i % 2 ? 'stone' : 'green') : 'indigo', 'HALL');
-    if (last) world.things.push(plant(hall.x + hall.w - 14, hall.y + 24));
-    if (last) block(hall.x + hall.w - 16, hall.y, 16);
-  }
-
+  const visitors = room('Visitor paintings', 1, back - WALL - BACK, COLS - 2, BACK, 'stone', []);
+  doorway(studio.x + 240, back, 'indigo', 'VISITORS');
+  plan.forEach((rooms, i) => {
+    const top = back - (i + 2) * (WALL + BACK);
+    rooms.forEach(({ name, look, pieces }, k) => {
+      const door = k === 0 && i < plan.length - 1;
+      const span = door ? 216 : 288;
+      const made = room(name, 39 - k * 19, top, 18, BACK, look.wall, Array.from({ length: pieces }, (_, n) => (span * (n + 0.5)) / pieces), look.floor);
+      furnish(look, made.x, made.y);
+    });
+    doorway(studio.x + 240, top + WALL + BACK, i ? plan[i - 1][0].look.wall : 'stone', 'MORE');
+  });
   drawWindow(ctx, kitchen.x + 58, kitchen.wallTop + 14);
   px(ctx, '#8dbc8e', kitchen.x + 8, kitchen.y + 58, 128, 50); px(ctx, '#b2d7a7', kitchen.x + 12, kitchen.y + 61, 120, 44); px(ctx, '#8dbc8e', kitchen.x + 15, kitchen.y + 64, 114, 38);
   const kitchenFoot = kitchen.y + T;
@@ -317,7 +321,7 @@ export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
       else p.tell(life.s.vase ? 'Smells like tulips' : 'A tulip would look nice here');
     },
   });
-  spot({ x: lx + 188, y: ly + 92, label: 'Pet the cat', marker: [lx + 182, ly + 46], use(p) { p.burst('heart', lx + 182, ly + 48, 5); p.tell('Prrrrrrrr'); play('soft'); } });
+  spot({ x: lx + 188, y: ly + 92, label: 'Pet the cat', marker: [lx + 182, ly + 46], use(p) { p.burst('heart', lx + 182, ly + 48, 5); p.tell('Prrrrrrrr'); play('soft'); life.repeat('cat', 'cat', 10); } });
   spot({ x: lx + 230, y: ly + 74, label: () => (playing() ? 'Stop the record' : 'Play a record'), marker: [lx + 266, ly + 38], hit: [lx + 249, ly + 40, 34, 36], use: () => toggleTune() });
 
   const { x: nx, y: ny, wallTop: nw } = nook;
@@ -334,7 +338,7 @@ export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   );
   block(nx + 34, ny, 80); block(nx + 202, ny, 68); block(nx + 144, ny + 64, 28); block(nx + 118, ny + 66, 16, 12); block(nx + 12, ny + 96, 80); block(nx + 272, ny + 96, 16); block(nx + 96, ny + 96, 16);
   let book = Math.floor(Math.random() * BOOKS.length);
-  const read = (p: Player) => { const [title, line] = BOOKS[book++ % BOOKS.length]; play('page'); p.tell(`${title}: ${line}`); };
+  const read = (p: Player) => { const [title, line] = BOOKS[book++ % BOOKS.length]; play('page'); p.tell(`${title}: ${line}`); life.repeat('books', 'books', BOOKS.length); };
   spot({ x: nx + 74, y: ny + 27, label: 'Pick a book', marker: [nx + 74, ny - 60], hit: [nx + 34, ny - 58, 80, 74], use: read });
   sit('Curl up and read', nx + 158, ny + 70, [nx + 158, ny + 91], ny + 77, read);
   sit('Sit by the window', nx + 236, ny + 14, [nx + 236, ny + 27], ny + 17);
@@ -384,16 +388,33 @@ export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   );
   block(wx + 14, wy, 64, 38); block(wx + 82, wy, 44); block(wx + 178, wy + 80, 28); block(wx, wy + 80, 16);
   spot({ x: tub, y: wy + 59, label: 'Take a bath', marker: [tub, wy - 8], hit: [tub - 33, wy - 6, 66, 44], use(p) { p.rest({ x: tub, y: rim - 2, z: rim - 1, dir: 'down', cut: 27, off: [tub, wy + 60] }); p.burst('bubble', tub, rim - 26, 14); play('splash'); } });
-  spot({ x: wx + 88, y: wy + 27, label: 'Flush', marker: [wx + 88, wy - 28], hit: [wx + 76, wy - 26, 24, 42], reach: 15, use(p) { p.burst('water', wx + 88, wy, 6); play('flush'); } });
+  spot({ x: wx + 88, y: wy + 27, label: 'Flush', marker: [wx + 88, wy - 28], hit: [wx + 76, wy - 26, 24, 42], reach: 15, use(p) { p.burst('water', wx + 88, wy, 6); play('flush'); life.repeat('flush', 'flush', 5); } });
   spot({ x: wx + 113, y: wy + 27, label: 'Wash your hands', marker: [wx + 113, wy - 28], hit: [wx + 100, wy - 26, 26, 42], reach: 15, use(p) { p.burst('bubble', wx + 113, wy - 10, 8); play('water'); } });
 
   const { x: sx, y: sy } = studio;
   blob(ctx, sx + 150, sy + 66, 108, 26, '#efd069'); blob(ctx, sx + 150, sy + 66, 103, 23, '#f8eab5'); blob(ctx, sx + 150, sy + 66, 99, 20, '#efd069');
   for (const [x, y, color] of [[60, 52, '#e8606a'], [92, 70, '#8d9cd6'], [150, 60, '#efd069'], [204, 48, '#9aca99'], [226, 80, '#f392a4']] as const) { blob(ctx, sx + x, sy + y, 3, 1, color); px(ctx, color, sx + x + 6, sy + y + 2, 2, 1); }
-  world.things.push(stand(sx + 214, sy + 84, EASEL), stand(sx + 128, sy + 88, PAINTS), stool(sx + 170, sy + 86), plant(sx + 14, sy + 92, '#f392a4'), plant(sx + 274, sy + 92, '#efc269'));
+  world.things.push(stand(sx + 214, sy + 84, EASEL), { y: sy + 85, draw: (c) => { if (life.s.sketch) c.drawImage(drawSketch(life.s.sketch), sx + 199, sy + 31, 30, 23); } }, stand(sx + 128, sy + 88, PAINTS), stool(sx + 170, sy + 86), plant(sx + 14, sy + 92, '#f392a4'), plant(sx + 274, sy + 92, '#efc269'));
   block(sx + 198, sy + 72, 32); block(sx + 104, sy + 74, 48); block(sx + 162, sy + 74, 14); block(sx, sy + 80, 16); block(sx + 272, sy + 80, 16);
-  spot({ x: sx + 248, y: sy + 76, label: 'Look at the easel', marker: [sx + 214, sy + 20], hit: [sx + 196, sy + 22, 36, 62], use: (p) => { p.tell('Blank, for now'); play('soft'); } });
+  spot({ x: sx + 248, y: sy + 76, label: 'Paint something', marker: [sx + 214, sy + 20], hit: [sx + 196, sy + 22, 36, 62], use: (p) => p.panel('easel') });
   spot({ x: sx + 128, y: sy + 62, label: 'Swirl the paint water', marker: [sx + 128, sy + 48], hit: [sx + 104, sy + 56, 48, 34], reach: 18, use(p) { p.burst('spark', sx + 142, sy + 58, 8); play('water'); } });
+
+  const { x: vx, y: vy, wallTop: vw } = visitors;
+  for (let i = 0; i < DRAW.keep; i++) {
+    const [at, top] = [vx + 24 + i * 41, vw + 26];
+    px(ctx, LINE, at - 18, top - 2, 36, 28); px(ctx, ['#e58ca2', '#efd069', '#8d9cd6', '#9aca99'][i % 4], at - 17, top - 1, 34, 26); px(ctx, '#ece0cf', at - 16, top, 32, 24);
+    world.spots.push({ x: at, y: vy + 13, hit: [at - 18, top - 2, 36, 28], label: () => (life.drawings.length ? 'Look closer' : 'Hang the first one'), marker: [at, top - 6], reach: 20, use: (p) => p.panel(life.drawings.length ? 'visitors' : 'easel') });
+  }
+  world.under.push((c) => life.drawings.forEach(({ ink }, i) => c.drawImage(drawSketch(ink), vx + 8 + i * 41, vw + 26)));
+  for (const x of [150, 390, 630]) { drawRug(ctx, vx + x, vy + 40, 50, 'butter'); world.things.push(bench(vx + x + 60, vy + 76, x === 390 ? '#8d9cd6' : '#f392a4')); block(vx + x + 60, vy + 64, 48, 10); sit('Sit on the bench', vx + x + 84, vy + 73, [vx + x + 84, vy + 88], vy + 77); }
+
+  const [ownX, ownTop] = [bx + 292, bw + 24];
+  world.under.push((c) => {
+    const print = pixels.get(life.s.prints[life.s.print]);
+    if (print) hang(c, print, ownX, bw, false);
+    else { px(c, '#c66b86', ownX - 18, ownTop, 36, 1); px(c, '#c66b86', ownX - 18, ownTop + 27, 36, 1); px(c, '#c66b86', ownX - 18, ownTop, 1, 28); px(c, '#c66b86', ownX + 17, ownTop, 1, 28); heart(c, '#c66b86', ownX, ownTop + 13); }
+  });
+  spot({ x: ownX, y: by + 13, label: () => (life.s.prints.length ? 'Change your print' : 'Hang a print'), marker: [ownX, bw + 8], hit: [ownX - 32, bw + 10, 64, 60], use: (p) => p.panel('prints') });
 
   data.pieces.forEach((piece, i) => {
     const place = hangers[i];
@@ -409,7 +430,7 @@ export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     px(ctx, '#f6dea9', cx * T + 2, from, T - 4, to - from);
     px(ctx, '#d6b898', cx * T + T - 5, from, 3, to - from);
   };
-  strip(0, 0, rows * T);
+  strip(0, (back - WALL - BACK) * T, rows * T);
   strip(COLS - 1, 0, rows * T);
   const opening = (cx: number, top: number, bottom: number) => {
     strip(cx, top * T, bottom * T);
@@ -421,6 +442,10 @@ export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     px(ctx, LINE, cx * T, y + 3 * T, T, 2);
     fill(0, cx * T, y, T, 3 * T);
   };
+  plan.forEach((rooms, i) => {
+    const top = back - (i + 2) * (WALL + BACK);
+    rooms.forEach((_, k) => { if (k < rooms.length - 1) opening(38 - k * 19, top, top + WALL + BACK); else strip(38 - k * 19, top * T, (top + WALL + BACK) * T); });
+  });
   opening(14, back, front);
   opening(38, back, front);
   opening(19, front, rows - 1);

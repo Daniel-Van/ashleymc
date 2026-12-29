@@ -1,13 +1,15 @@
 import { pixelText, pixelate, px, random, sheet, type Ctx, type Dir } from './art';
 import { LINE, blob, blobs, drawCritter, type Kind } from './critters';
 
+import type { Place } from './wire';
+
 export const T = 16;
 
 export interface Piece { id: string; title: string; alt: string; series: string; facts: string[]; text: string[]; ratio: number; small: string; full: string; href: string }
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }
 
 export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; asleep?: boolean; off: [number, number] }
-export type Panel = 'cook' | 'shop' | 'wardrobe';
+export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport';
 export interface Player {
   pop(item: string, from: [number, number]): void;
   burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble', x: number, y: number, n?: number): void;
@@ -15,6 +17,8 @@ export interface Player {
   rest(pose: Pose): void;
   sleep(pose: Pose): void;
   panel(name: Panel): void;
+  visit(place: Place, x: number, y: number): void;
+  near(x: number, y: number, far: number): boolean;
 }
 export interface Spot {
   x: number;
@@ -45,7 +49,7 @@ export interface World {
   exits: { x: number; y: number; w: number; h: number }[];
   zones: { title: string; x: number; y: number; w: number; h: number }[];
   door: { x: number; y: number; open: number };
-  soil?: { cx: number; cy: number; w: number; h: number };
+  soil?: boolean;
 }
 
 export const WALLS: Record<string, { base: string; light: string; dark: string; rug: string; rugLight: string }> = {
@@ -165,7 +169,7 @@ export function drawRug(ctx: Ctx, cx: number, y: number, h: number, wall: string
   for (let v = 10; v < h - 4; v += 16) heart(ctx, c.rugLight, cx, y + v);
 }
 
-export function hang(ctx: Ctx, art: HTMLCanvasElement, cx: number, wallTop: number) {
+export function hang(ctx: Ctx, art: HTMLCanvasElement, cx: number, wallTop: number, lit = true) {
   const x = Math.round(cx - art.width / 2);
   const y = Math.round(wallTop + 38 - art.height / 2);
   ctx.fillStyle = 'rgb(70 30 70 / .22)';
@@ -178,7 +182,7 @@ export function hang(ctx: Ctx, art: HTMLCanvasElement, cx: number, wallTop: numb
   px(ctx, LINE, x - 1, y - 1, art.width + 2, art.height + 2);
   ctx.drawImage(art, x, y);
   ctx.fillStyle = 'rgb(255 250 210 / .16)';
-  for (let i = 0; i < 5; i++) ctx.fillRect(cx - 26 - i * 3, wallTop + WALL * T + i * 5, 52 + i * 6, 5);
+  if (lit) for (let i = 0; i < 5; i++) ctx.fillRect(cx - 26 - i * 3, wallTop + WALL * T + i * 5, 52 + i * 6, 5);
   return [x - 4, y - 4, art.width + 8, art.height + 8] as [number, number, number, number];
 }
 

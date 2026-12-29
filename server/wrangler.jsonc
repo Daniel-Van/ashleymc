@@ -3,7 +3,12 @@
   "name": "ashleymc-house",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "HOUSE", "class_name": "House" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["House"] }],
-  "vars": { "ORIGINS": "https://daniel-van.github.io https://ashleymc.ca https://www.ashleymc.ca" }
+  "durable_objects": { "bindings": [{ "name": "HOUSE", "class_name": "House" }, { "name": "WALL", "class_name": "Wall" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["House", "Wall"] }],
+  "vars": {
+    "ORIGINS": "https://daniel-van.github.io https://ashleymc.ca https://www.ashleymc.ca",
+    "GITHUB_API": "https://api.github.com",
+    "GITHUB_REPO": "Daniel-Van/ashleymc",
+    "GITHUB_BRANCH": "Daniel/launch"
+  }
 }

@@ -22,8 +22,8 @@ const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]
       <h1>{site.name}</h1>
     </div>
     <div class="ways">
-      <a class="button" href={link('/work/')}>See the work</a>
-      <a class="button quiet" href={link('/museum/')}>Come inside</a>
+      <a class="button" href={link('/work/')}>{site.words.seeWork}</a>
+      <a class="button quiet" href={link('/museum/')}>{site.words.comeInside}</a>
     </div>
   </section>
 
@@ -40,13 +40,13 @@ const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]
       </section>
       {r === 0 && (
         <section class="door wall-green">
-          <a class="screen" href={link('/museum/')} aria-label="Come inside">
+          <a class="screen" href={link('/museum/')} aria-label={site.words.comeInside}>
             <canvas data-museum="preview"></canvas>
           </a>
           <div class="door-text">
-            <h2>Walk around inside</h2>
-            <p>Every piece here also hangs in a tiny pixel house, with a garden to look after. Walk up to one and it turns back into the real thing.</p>
-            <a class="button" href={link('/museum/')}>Come inside</a>
+            <h2>{site.words.houseTitle}</h2>
+            <p>{site.words.houseText}</p>
+            <a class="button" href={link('/museum/')}>{site.words.comeInside}</a>
           </div>
         </section>
       )}
@@ -58,7 +58,7 @@ const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]
     <div class="card">
       <h2>{site.bioTitle}</h2>
       {site.bio.map((p) => <p>{p}</p>)}
-      <a href={link('/about/')}>More about me</a>
+      <a href={link('/about/')}>{site.words.moreAbout}</a>
     </div>
   </section>
   <MuseumData works={works} />

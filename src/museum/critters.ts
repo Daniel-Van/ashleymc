@@ -1,6 +1,6 @@
 import { px, sheet, type Ctx, type Dir } from './art';
 
-export type Kind = 'frog' | 'duck' | 'bunny';
+export type Kind = 'frog' | 'goldfrog' | 'duck' | 'bunny';
 type Part = [x: number, y: number, rx: number, ry: number, color: string];
 
 export const LINE = '#4d3048';
@@ -18,7 +18,7 @@ export function blobs(ctx: Ctx, parts: Part[]) {
   for (const [x, y, rx, ry, color] of parts) blob(ctx, x, y, rx, ry, color);
 }
 
-const SKIN: Record<Exclude<Kind, 'frog'>, { main: string; light: string; shade: string; wear: string; wearDark: string }> = {
+const SKIN: Record<'duck' | 'bunny', { main: string; light: string; shade: string; wear: string; wearDark: string }> = {
   duck: { main: '#ffe27a', light: '#fff3bd', shade: '#f0c44f', wear: '#7f8be0', wearDark: '#5e69bf' },
   bunny: { main: '#fff4ec', light: '#ffffff', shade: '#ecd6d2', wear: '#8fc99b', wearDark: '#6aa878' },
 };
@@ -30,23 +30,22 @@ function bigEye(ctx: Ctx, x: number, y: number, iris: string) {
   px(ctx, iris, x + 1, y + 4, 2);
 }
 
-function frog(ctx: Ctx, dir: Dir, squash: number, blink: boolean) {
+function frog(ctx: Ctx, dir: Dir, squash: number, blink: boolean, gold: boolean) {
   const side = dir === 'left' || dir === 'right';
   if (dir === 'left') { ctx.translate(33, 0); ctx.scale(-1, 1); }
-  const main = '#93c47d';
-  const cream = '#e6edc6';
+  const [main, cream, foot, shine] = gold ? ['#f0c44f', '#fff1c4', '#d39a2c', '#fff1ab'] : ['#93c47d', '#e6edc6', '#7dae69', '#b3d99f'];
   const wide = 10 - squash;
   const tall = 6 + squash;
   const y = 38 - tall;
   const top = y - tall;
   const eyes = side ? [15, 23] : [10, 22];
   blobs(ctx, [
-    [10, 38, 2, 1, '#7dae69'], [22, 38, 2, 1, '#7dae69'],
+    [10, 38, 2, 1, foot], [22, 38, 2, 1, foot],
     ...eyes.map((eye): Part => [eye, top + 1, 4, 4, main]),
     [16, y, wide, tall, main],
   ]);
   if (dir === 'up') {
-    px(ctx, '#b3d99f', 12, top + 4, 3); px(ctx, '#b3d99f', 18, top + 4, 3);
+    px(ctx, shine, 12, top + 4, 3); px(ctx, shine, 18, top + 4, 3);
     return;
   }
   blob(ctx, side ? 19 : 16, y + 3, 5, Math.max(1, tall - 4), cream);
@@ -64,8 +63,8 @@ function critter(kind: Kind, dir: Dir, squash: number, blink: boolean): HTMLCanv
   const known = cache.get(key);
   if (known) return known;
   const [canvas, ctx] = sheet(33, 42);
-  if (kind === 'frog') {
-    frog(ctx, dir, squash, blink);
+  if (kind === 'frog' || kind === 'goldfrog') {
+    frog(ctx, dir, squash, blink, kind === 'goldfrog');
     cache.set(key, canvas);
     return canvas;
   }
@@ -221,10 +220,10 @@ function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress):
   return canvas;
 }
 
-export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: number, blink: boolean, dress: Dress, cut = 42) {
+export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: number, blink: boolean, dress: Dress, cut = 42, shaded = true) {
   ctx.save();
   ctx.translate(x, y);
-  if (cut === 42) {
+  if (cut === 42 && shaded) {
     ctx.fillStyle = 'rgb(70 30 70 / .22)';
     ctx.fillRect(-8, -2, 16, 3);
     ctx.fillRect(-6, -3, 12, 5);

@@ -2,6 +2,12 @@
 
 Ashley's art site, with a pixel house and garden you can play in.
 
+## Edit it from the browser
+
+Once the server below is running, `/admin` on its address is a page for adding, changing and deleting paintings, words and exhibitions, and for taking down visitor drawings. Pressing Publish saves the changes here as one commit, and the site rebuilds in a few minutes.
+
+The steps below do the same thing by hand.
+
 ## Add a piece
 
 1. Put the image in `src/content/works/`, for example `blue-hour.jpg`. About 2000 px on the long side is plenty.
@@ -23,13 +29,13 @@ size: "30 × 40 cm"
 Anything you want to say about it.
 ```
 
-It appears on the Home and Work pages, gets its own page, and is hung in the house. The pixel version is made automatically. `year`, `medium`, `size`, `order` and `featured` are optional.
+It appears on the Home and Work pages, gets its own page, and is hung in the house. The house adds rooms by itself as pieces are added. The pixel version is made automatically. `year`, `medium`, `size`, `order` and `featured` are optional.
 
 To remove a piece, delete both files. All 12 current pieces are stand-ins from the Cleveland Museum of Art's public-domain collection and have a `standIn` block. Delete them once the real work is in.
 
 ## Change the words
 
-`src/site.json` holds the name, bio, email, Instagram handle, exhibitions and series. Each series is a section on the site. Its `wall` can be `indigo`, `butter`, `pink` or `green`.
+`src/site.json` holds the name, bio, email, Instagram handle, exhibitions, series, and the main buttons and headings under `words`. Each series is a section on the site. Its `wall` can be `indigo`, `butter`, `pink` or `green`.
 
 An exhibition looks like `{ "year": "2026", "title": "Show name", "place": "Gallery, City" }`.
 
@@ -46,7 +52,7 @@ Pushing to the default branch publishes the site through GitHub Pages. For a cus
 
 ## The shared house
 
-`server/` is a small Cloudflare Worker that lets everyone in the house see each other and share one garden. While `liveHouse` in `src/site.json` is empty, or the server can't be reached, each visitor plays alone with their own garden.
+`server/` is a small Cloudflare Worker that lets everyone in the house see each other, share one garden and hang drawings for others to see. It also runs the editing page. Each house holds 40 people, and up to 8 houses open as they fill. While `liveHouse` in `src/site.json` is empty, or the server can't be reached, each visitor plays alone with their own garden.
 
 To try it, run these in two terminals and open two windows:
 
@@ -59,6 +65,10 @@ To turn it on:
 
 1. In `server/`, run `npx wrangler login`, then `npm run deploy`.
 2. Set `liveHouse` to the address it prints, as `wss://…/house`, and publish the site.
+
+3. For the editing page, make a fine-grained GitHub token for this repository only, with Contents set to read and write and Actions set to read. Then run `npx wrangler secret put GITHUB_TOKEN` and `npx wrangler secret put ADMIN_PASSWORD`. Use a long password. Changing it signs everyone out.
+
+The free plan covers normal days. For a busy show, switch the Cloudflare account to Workers Paid for that month.
 
 A new site address must be added to `ORIGINS` in `server/wrangler.jsonc`.
 
