@@ -13,13 +13,14 @@ const MID = 22 * T;
 const FENCE = 43;
 const SHED = 8 * T;
 const HALL = 37 * T;
-const SHOP = 62 * T;
-const CAFE = 52 * T;
+const SHOP = 52 * T;
+const CAFE = 62 * T;
 const ROAD = 26.6 * T;
 const ROWS = 36;
 const TREES: [x: number, y: number, seed: number, apples: boolean][] = [
   [8.5, 24.4, 4, true], [2.2, 12.6, 9, false], [35.2, 25, 15, true], [41.6, 19.6, 22, false],
   [2.6, 23.2, 41, false], [14.5, 24.6, 12, true], [41, 23.6, 33, false], [2.2, 32, 27, false], [41.8, 32, 19, false],
+  [77.5, 11.6, 6, false], [84.5, 13.6, 11, false], [92.5, 11.2, 27, false],
 ];
 
 function drawLeaf(c: Ctx, door: Door, color: string, light: string, dark: string) {
@@ -142,7 +143,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   const wave = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
   const cross = 20.6 * T;
   const paved = (x: number, y: number, g: number) =>
-    (Math.abs(x - mid) < 21 + wave(y) + g && y < 34.4 * T) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g) || (x > mid && x < 97.5 * T && Math.abs(y - ROAD) < 13 + wave(x) + g) || (x > SHED - 14 && x < SHOP + 52 - ((y - 12.3 * T) / 3) ** 2 + g && Math.abs(y - 12.3 * T) < 9 + wave(x) + g);
+    (Math.abs(x - mid) < 21 + wave(y) + g && y < 34.4 * T) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g) || (x > mid && x < 97.5 * T && Math.abs(y - ROAD) < 13 + wave(x) + g) || (x > SHED - 14 && x < CAFE + 60 - ((y - 12.3 * T) / 3) ** 2 + g && Math.abs(y - 12.3 * T) < 9 + wave(x) + g);
   path(paved);
   for (let i = 0; i < 900; i++) {
     const x = rand() * wide;
@@ -417,7 +418,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     for (let y = 0; y < 14; y++) { const half = 4 + y * 1.4; px(c, LINE, 23 - half - 1, 2 + y, half * 2 + 2); for (let k = -3; k < 3; k++) px(c, k % 2 ? '#fffaf0' : '#e07f92', 23 + (k * half) / 3, 2 + y, half / 3 + 1); }
     px(c, LINE, 7, 36, 32, 9); px(c, '#fff4d8', 8, 37, 30, 6); c.drawImage(icon('tea'), 0, 0, 17, 17, 9, 27, 12, 12); c.drawImage(icon('macaron'), 0, 0, 17, 17, 26, 29, 10, 10);
   });
-  for (const x of [48.6 * T, 55.6 * T]) { world.things.push(stand(x, 15.4 * T, parasol, 22)); block(x / T - 0.5, 14.5, 1, 0.8); }
+  for (const x of [58.6 * T, 65.6 * T]) { world.things.push(stand(x, 15.4 * T, parasol, 22)); block(x / T - 0.5, 14.5, 1, 0.8); }
   const post = [41.6 * T, 25 * T];
   world.things.push({ y: post[1], draw(c) { px(c, LINE, post[0] - 2, post[1] - 24, 5, 25); px(c, '#b68868', post[0] - 1, post[1] - 24, 3, 24); sign(c, 'BIG FIELD', post[0], post[1] - 38); px(c, LINE, post[0] + 34, post[1] - 34, 3, 8); px(c, LINE, post[0] + 37, post[1] - 32, 2, 4); } });
   block(41, 24);
