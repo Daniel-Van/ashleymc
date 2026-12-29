@@ -74,4 +74,4 @@ A new site address must be added to `ORIGINS` in `server/wrangler.jsonc`.
 
 ## Fonts
 
-Belleza, Albert Sans and Jersey 10, all under the SIL Open Font License.
+Belleza, Albert Sans and Mali, all under the SIL Open Font License.
