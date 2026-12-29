@@ -84,6 +84,7 @@ const SOUNDS: Record<Name, () => void> = {
 };
 
 export function play(name: Name) {
+  if (name === 'no') dispatchEvent(new Event('refused'));
   if (!audio || !on || audio.state !== 'running') return;
   SOUNDS[name]();
 }

@@ -283,6 +283,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   }
   async function finish() {
     const mine = run;
+    track('house_card_won', { item: TIERS[cards[2].tier], piece: cards[2].piece });
     setMode('end');
     dialog.classList.add('over');
     refresh();
@@ -433,6 +434,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     const mine = run;
     setMode('wait');
     tear = 1;
+    track('house_pack_ripped', { item: packs[chosen].title, seconds: Math.round(seconds() - pickedAt) });
     tornAt = seconds();
     await wait(HOLD * 1000);
     if (run !== mine) return;
@@ -475,7 +477,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     say.textContent = packs[chosen].title;
     rustle(0, 0.25, 0.3, 2400);
     for (const [i, step] of [0, 7, 12].entries()) ring(key(step), i * 0.06, 0.6, 0.08);
-    track('house_crate_opened', { crate: life.cards.s.opened, finish: TIERS[cards[2].tier] });
+    track('house_pack_picked', { item: packs[chosen].title, crates: life.cards.s.opened, spot: ['left', 'middle', 'right'][chosen], finish: TIERS[cards[2].tier] });
   }
   function touched(clientX: number) {
     const x = clientX / big - (dialog.clientWidth / big - room.w) / 2;
@@ -547,6 +549,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     const paid = life.cards.way;
     const crate = life.cards.open();
     if (!crate) { play('no'); return false; }
+    track('house_crate_bought', { item: paid, crates: life.cards.s.opened });
     clear();
     const mine = run;
     packs = crate.packs.map((id, i) => ({ id, title: pieces.find((p) => p.id === id)!.title, foil: makePack(null, i) }));
@@ -611,7 +614,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   const shut = () => mode === 'end' || mode === 'look';
   dialog.addEventListener('cancel', (e) => { if (!shut()) e.preventDefault(); });
   dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !shut()) e.preventDefault(); });
-  dialog.addEventListener('close', () => { clear(); cancelAnimationFrame(frame); pause(false); });
+  dialog.addEventListener('close', () => { track('house_crate_closed', { item: mode }); clear(); cancelAnimationFrame(frame); pause(false); });
   new ResizeObserver(() => dialog.open && resize()).observe(dialog);
 
   return { open, won, look, refresh };

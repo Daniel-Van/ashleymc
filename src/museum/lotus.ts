@@ -118,3 +118,53 @@ export function drawKrama(c: Ctx, x: number, y: number, w: number, h: number) {
   c.restore();
   for (const k of [2, h - 4]) px(c, '#b5304c', x, y + k, w, 2);
 }
+
+export function drawSilk(c: Ctx, x: number, y: number, w: number, h: number, main = '#8c2f50') {
+  px(c, '#4a1f3a', x, y, w, h); px(c, '#dcab42', x + 1, y + 1, w - 2, h - 2); px(c, main, x + 3, y + 3, w - 6, h - 6);
+  c.save(); c.beginPath(); c.rect(x + 4, y + 4, w - 8, h - 8); c.clip();
+  const [mx, my] = [x + Math.floor(w / 2), y + Math.floor(h / 2)];
+  for (let i = -Math.ceil(w / 32); i <= w / 32; i++) for (let k = -Math.ceil(h / 24); k <= h / 24; k++) {
+    const [dx, dy] = [mx + i * 16, my + k * 12];
+    for (let v = -5; v <= 5; v++) { const half = 7 - Math.abs(v); px(c, '#dcab42', dx - half, dy + v, 1); px(c, '#dcab42', dx + half, dy + v, 1); }
+    px(c, '#f5b9c8', dx - 2, dy, 5); px(c, '#f5b9c8', dx - 1, dy - 1, 3, 3); px(c, '#fff4d8', dx, dy);
+    px(c, '#5f9a83', dx + 8, dy + 5, 1, 3); px(c, '#5f9a83', dx + 7, dy + 6, 3);
+  }
+  c.restore();
+}
+
+const TEMPLE = [[10, 0, 2, 3], [9, 2, 4, 5], [4, 2, 2, 2], [3, 4, 4, 3], [16, 2, 2, 2], [15, 4, 4, 3], [2, 6, 18, 2], [0, 8, 22, 2]];
+export function drawTemple(c: Ctx, x: number, y: number, color = '#fff', line = LINE) {
+  for (const [dx, dy, w, h] of TEMPLE) px(c, line, x + dx - 1, y + dy - 1, w + 2, h + 2);
+  for (const [dx, dy, w, h] of TEMPLE) px(c, color, x + dx, y + dy, w, h);
+  for (const dx of [4, 10, 16]) px(c, line, x + dx, y + 5, 2, 2);
+}
+export const TINY_TEMPLE = sprite(24, 12, (c) => { drawTemple(c, 1, 1, '#f6e7c4'); px(c, '#cdb58c', 3, 9, 8); px(c, '#cdb58c', 13, 9, 8); });
+export const TEMPLE_PRINT = sprite(34, 30, (c) => {
+  box(c, 0, 0, 34, 30, '#c48f63'); px(c, '#eac290', 1, 1, 32); px(c, LINE, 3, 3, 28, 24);
+  for (const [y, tone] of [[4, '#f28f8a'], [8, '#f7b48a'], [12, '#fbd79a']] as const) px(c, tone, 4, y, 26, 6);
+  blob(c, 26, 7, 2, 2, '#fff1c4'); drawTemple(c, 6, 7, '#7a4560', '#7a4560');
+  for (const x of [10, 16, 22]) px(c, '#fbd79a', x, 12, 2, 2);
+  px(c, '#8acad2', 4, 18, 26, 8); px(c, '#6f93b4', 7, 19, 20); for (const x of [10, 16, 22]) px(c, '#6f93b4', x, 20, 2, x === 16 ? 5 : 3);
+  for (const x of [7, 26]) { px(c, '#6fae78', x - 2, 23, 5); px(c, '#f2849e', x - 1, 22, 2); }
+});
+
+export const SILVER_BOWL = sprite(18, 14, (c) => {
+  px(c, LINE, 6, 10, 6, 4); px(c, '#b9c4d8', 7, 10, 4, 3); blob(c, 9, 7, 8, 5, LINE); blob(c, 9, 7, 7, 4, '#d5deea'); px(c, LINE, 1, 1, 16, 4); px(c, '#eef3f9', 2, 2, 14, 2);
+  for (let x = 3; x < 16; x += 3) { px(c, '#94a2bd', x, 6, 1, 3); px(c, '#ffffff', x + 1, 6); } px(c, '#dcab42', 3, 9, 12);
+});
+
+export const PALM_TRAY = sprite(29, 29, (c) => {
+  blob(c, 14, 14, 14, 14, LINE); blob(c, 14, 14, 13, 13, '#b57a48'); blob(c, 14, 14, 11, 11, '#eac98a');
+  for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) {
+    const d = Math.hypot(x - 14, y - 14);
+    if (d < 10.5 && (Math.floor(x / 2) + Math.floor(y / 2)) % 2) px(c, '#d9b06c', x, y);
+    const step = Math.abs(x - 14) + Math.abs(y - 14); if (step === 9 || step === 8 || step === 3) px(c, '#b0673f', x, y);
+    if (d > 11.5 && d < 13.4 && (x + y) % 4 === 0) px(c, '#e0ae72', x, y);
+  }
+});
+
+export function drawGarland(c: Ctx, x: number, y: number, w: number, n: number) {
+  const dip = (k: number) => y + Math.round(Math.abs(Math.sin(k * Math.PI * (n - 1))) * 4);
+  for (let i = 0; i < w; i++) px(c, '#8d5f45', x + i, dip(i / w));
+  for (let i = 0; i < n; i++) { const at = x + Math.round((w * i) / (n - 1)); px(c, '#8d5f45', at, y, 1, 4); c.drawImage(i % 2 ? PALE_LOTUS : LOTUS, at - 8, y + 2); px(c, '#efc04a', at, y + 14, 1, 3); }
+}

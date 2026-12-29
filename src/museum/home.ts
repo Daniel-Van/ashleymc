@@ -9,6 +9,7 @@ import {
 } from './kit';
 import { drawSketch } from './sketch';
 import type { Life } from './life';
+import { LOTUS_JAR, PALM_TRAY, SILVER_BOWL, TINY_TEMPLE, drawKrama, drawSilk } from './lotus';
 import { play, playing, toggleTune } from './sound';
 
 const BACK = 6;
@@ -57,7 +58,7 @@ const STOVE = sprite(34, 38, (c) => {
 const TABLE = sprite(56, 30, (c) => {
   legs(c, 56, 30);
   px(c, LINE, 0, 6, 56, 18); px(c, '#fbeecb', 1, 7, 54, 12); px(c, '#e3b98b', 1, 19, 54, 4);
-  for (let x = 1; x < 55; x += 8) for (let y = 7; y < 19; y += 6) if ((x + y) % 4 === 0) px(c, '#f8bcc4', x, y, 8, 6);
+  px(c, LINE, 13, 7, 30, 16); drawKrama(c, 14, 7, 28, 15);
   blobs(c, [[28, 10, 8, 3, '#d6b898']]); blobs(c, [[25, 7, 2, 2, '#e8606a'], [31, 7, 2, 2, '#f7c04a']]);
 });
 const SHELF = sprite(80, 74, (c) => {
@@ -83,6 +84,7 @@ const SOFA = sprite(68, 36, (c) => {
   box(c, 6, 14, 56, 18, '#a5cfad'); px(c, '#bfe0c2', 8, 15, 52, 3); px(c, LINE, 34, 15, 1, 11); px(c, '#7dab8c', 7, 26, 54, 5);
   box(c, 0, 9, 11, 24, '#8fc0a0'); box(c, 57, 9, 11, 24, '#8fc0a0'); px(c, '#acd5b5', 2, 10, 7, 3); px(c, '#acd5b5', 59, 10, 7, 3);
   box(c, 12, 6, 13, 12, '#f5b3bf'); heart(c, '#fffaf0', 18, 11);
+  px(c, LINE, 40, 0, 15, 21); drawKrama(c, 41, 1, 13, 19);
 });
 const ARMCHAIR = sprite(38, 38, (c) => {
   legs(c, 38, 38);
@@ -122,7 +124,7 @@ const BED = sprite(52, 72, (c) => {
 const QUILT = sprite(52, 40, (c) => {
   box(c, 0, 0, 52, 40, '#f5a9ba'); px(c, '#fffaf4', 1, 1, 50, 6); px(c, '#e6dceb', 1, 6, 50, 1);
   for (let y = 0; y < 3; y++) for (let x = 0; x < 6; x++) if ((x + y) % 2) px(c, '#f9c8d1', 2 + x * 8, 8 + y * 9, 8, 9);
-  px(c, '#d97f98', 1, 35, 50, 4);
+  drawKrama(c, 1, 21, 50, 14); px(c, '#d97f98', 1, 36, 50, 3);
 });
 const TEDDY = sprite(32, 34, (c) => {
   blobs(c, [[16, 29, 14, 3, '#8d9cd6'], [9, 5, 3, 3, '#dba878'], [23, 5, 3, 3, '#dba878'], [16, 22, 7, 6, '#dba878'], [8, 21, 2, 3, '#dba878'], [24, 21, 2, 3, '#dba878'], [10, 28, 3, 2, '#dba878'], [22, 28, 3, 2, '#dba878'], [16, 10, 8, 7, '#dba878']]);
@@ -231,10 +233,11 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   drawWindow(ctx, kitchen.x + 58, kitchen.wallTop + 14);
   px(ctx, '#8dbc8e', kitchen.x + 8, kitchen.y + 58, 128, 50); px(ctx, '#b2d7a7', kitchen.x + 12, kitchen.y + 61, 120, 44); px(ctx, '#8dbc8e', kitchen.x + 15, kitchen.y + 64, 114, 38);
   const kitchenFoot = kitchen.y + T;
+  ctx.drawImage(PALM_TRAY, kitchen.x + 96, kitchen.wallTop + 14);
   world.things.push(
     stand(kitchen.x + 24, kitchenFoot, FRIDGE), stand(kitchen.x + 74, kitchenFoot, SINK), stand(kitchen.x + 116, kitchenFoot, STOVE),
     stand(kitchen.x + 64, kitchen.y + 92, TABLE), stool(kitchen.x + 24, kitchen.y + 90), stool(kitchen.x + 104, kitchen.y + 90),
-    stand(kitchen.x + 268, kitchen.y + 7 * T - 4, PANTRY), plant(kitchen.x + 222, kitchen.y + 7 * T - 6, '#efc269'),
+    stand(kitchen.x + 268, kitchen.y + 7 * T - 4, PANTRY), stand(kitchen.x + 222, kitchen.y + 7 * T - 6, LOTUS_JAR, 22),
   );
   world.things.push({
     y: kitchenFoot + 1,
@@ -263,12 +266,12 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const { x: lx, y: ly, wallTop: lw } = living;
   const fire = lx + 122;
   drawRug(ctx, mid, ly + 44, living.h - 44, 'butter');
-  px(ctx, '#f3b8c0', lx + 24, ly + 48, 92, 56); px(ctx, '#fbd6d8', lx + 28, ly + 51, 84, 50); px(ctx, '#f3b8c0', lx + 31, ly + 54, 78, 44);
+  drawSilk(ctx, lx + 20, ly + 48, 92, 58);
   px(ctx, LINE, fire - 25, lw + 20, 50, 60); px(ctx, '#e49078', fire - 24, lw + 21, 48, 58);
   for (let y = 0; y < 56; y += 7) for (let x = y % 14 ? 0 : 6; x < 46; x += 13) px(ctx, '#f3a489', fire - 23 + x, lw + 22 + y, Math.min(10, 46 - x), 5);
   px(ctx, LINE, fire - 28, lw + 32, 56, 8); px(ctx, '#f6dea9', fire - 27, lw + 33, 54, 6);
   blob(ctx, fire, lw + 62, 14, 12, LINE); px(ctx, LINE, fire - 14, lw + 62, 29, 18);
-  for (const [x, color] of [[-18, '#8d9cd6'], [14, '#9aca99']] as const) { px(ctx, LINE, fire + x, lw + 25, 6, 8); px(ctx, color, fire + x + 1, lw + 26, 4, 6); }
+  for (const [x, color] of [[-22, '#8d9cd6'], [17, '#9aca99']] as const) { px(ctx, LINE, fire + x, lw + 25, 6, 8); px(ctx, color, fire + x + 1, lw + 26, 4, 6); }
   world.things.push({
     y: ly,
     draw(c, t) {
@@ -278,17 +281,18 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
       blob(c, fire, lw + 71, 8, 6, '#ed9556'); blob(c, fire + lick, lw + 66, 4, 7, '#ed9556'); blob(c, fire - lick, lw + 73, 5, 4, '#efd069');
     },
   });
+  ctx.drawImage(TINY_TEMPLE, fire - 12, lw + 21);
   world.glow.push({ x: fire, y: lw + 70, r: 60, on: () => life.lit('fire') });
   spot({ x: fire, y: ly + 13, label: () => (life.lit('fire') ? 'Put the fire out' : 'Light the fire'), marker: [fire, lw + 44], hit: [fire - 22, lw + 40, 44, 40], use(p) { if (life.flip('fire')) p.burst('spark', fire, lw + 66, 8); play('soft'); } });
   const petal = sprite(14, 24, (c) => { blobs(c, [[7, 17, 4, 5, '#8d9cd6']]); px(c, '#b3bdec', 4, 14, 2, 5); px(c, LINE, 4, 10, 7, 2); });
   world.things.push(
     stand(lx + 60, ly + 66, SOFA), stand(lx + 60, ly + 102, COFFEE), stand(lx + 266, ly + 76, PLAYER), cat(lx + 188, ly + 66),
-    plant(lx + 12, ly + 108, '#f392a4'), plant(lx + 274, ly + 108, '#efc269'),
+    stand(lx + 12, ly + 108, LOTUS_JAR, 22), plant(lx + 274, ly + 108, '#efc269'),
     {
       y: ly + 103,
       draw(c) {
         if (life.s.vase) for (const [dx, up] of [[-5, 10], [5, 10], [0, 13]]) { for (let i = 0; i < up + 2; i++) px(c, '#6fae6b', lx + 60 + Math.round((dx * i) / up), ly + 88 - i); blobs(c, [[lx + 60 + dx, ly + 87 - up, 2, 2, '#f392a4']]); }
-        c.drawImage(petal, lx + 53, ly + 76);
+        c.drawImage(petal, lx + 53, ly + 76); c.drawImage(SILVER_BOWL, lx + 66, ly + 77);
       },
     },
     {
@@ -323,7 +327,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   drawWindow(ctx, nx + 220, nw + 16);
   const flags = ['#f392a4', '#efd069', '#8d9cd6', '#fbeecb'];
   for (let i = 0; i < 9; i++) { const y = nw + 11 + Math.round(Math.sin((i / 8) * Math.PI) * 4); px(ctx, LINE, nx + 118 + i * 9, y, 9, 1); px(ctx, flags[i % 4], nx + 120 + i * 9, y + 1, 6, 2); px(ctx, flags[i % 4], nx + 121 + i * 9, y + 3, 4, 2); }
-  const seat = sprite(68, 28, (c) => { box(c, 0, 6, 68, 22, '#eac290'); px(c, '#c48f63', 4, 16, 28, 9); px(c, '#c48f63', 36, 16, 28, 9); box(c, 1, 0, 66, 12, '#f5b3bf'); px(c, '#fbd0d6', 3, 1, 62, 3); box(c, 4, -2, 14, 11, '#efd069'); });
+  const seat = sprite(68, 28, (c) => { box(c, 0, 6, 68, 22, '#eac290'); px(c, '#c48f63', 4, 16, 28, 9); px(c, '#c48f63', 36, 16, 28, 9); box(c, 1, 0, 66, 12, '#f5b3bf'); drawSilk(c, 2, 1, 64, 10, '#7a4a8c'); });
   const pile = sprite(20, 20, (c) => { [['#8dbc8e', 0], ['#e58ca2', 2], ['#8d9cd6', 1], ['#efd069', 3]].forEach(([color, dx], i) => { box(c, Number(dx), 15 - i * 5, 16, 6, String(color)); px(c, '#fffaf0', Number(dx) + 12, 17 - i * 5, 3, 2); }); });
   world.things.push(
     stand(nx + 74, ny + T, SHELF), stand(nx + 236, ny + T, seat), stand(nx + 158, ny + 76, ARMCHAIR), stand(nx + 126, ny + 80, pile),
@@ -369,7 +373,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const { x: wx, y: wy, wallTop: ww } = wash;
   drawWindow(ctx, wx + 30, ww + 8);
   px(ctx, LINE, wx + 102, ww + 22, 22, 28); px(ctx, '#f6dea9', wx + 103, ww + 23, 20, 26); px(ctx, '#d3eeee', wx + 105, ww + 25, 16, 22); px(ctx, '#ffffff', wx + 107, ww + 27, 3, 9);
-  px(ctx, '#f392a4', wx + 24, wy + 48, 44, 22); px(ctx, '#fbd0d6', wx + 26, wy + 50, 40, 18); heart(ctx, '#f392a4', wx + 46, wy + 58);
+  drawKrama(ctx, wx + 24, wy + 48, 44, 22);
   const tub = wx + 46;
   const rim = wy + 38;
   world.things.push(
@@ -393,7 +397,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const { x: sx, y: sy } = studio;
   blob(ctx, sx + 150, sy + 66, 108, 26, '#efd069'); blob(ctx, sx + 150, sy + 66, 103, 23, '#f8eab5'); blob(ctx, sx + 150, sy + 66, 99, 20, '#efd069');
   for (const [x, y, color] of [[60, 52, '#e8606a'], [92, 70, '#8d9cd6'], [150, 60, '#efd069'], [204, 48, '#9aca99'], [226, 80, '#f392a4']] as const) { blob(ctx, sx + x, sy + y, 3, 1, color); px(ctx, color, sx + x + 6, sy + y + 2, 2, 1); }
-  world.things.push(stand(sx + 214, sy + 84, EASEL), { y: sy + 85, draw: (c) => { if (life.s.sketch) c.drawImage(drawSketch(life.s.sketch), sx + 199, sy + 31, 30, 23); } }, stand(sx + 128, sy + 88, PAINTS), stool(sx + 170, sy + 86), plant(sx + 14, sy + 92, '#f392a4'), plant(sx + 274, sy + 92, '#efc269'));
+  world.things.push(stand(sx + 214, sy + 84, EASEL), { y: sy + 85, draw: (c) => { if (life.s.sketch) c.drawImage(drawSketch(life.s.sketch), sx + 199, sy + 31, 30, 23); } }, stand(sx + 128, sy + 88, PAINTS), stool(sx + 170, sy + 86), plant(sx + 14, sy + 92, '#f392a4'), stand(sx + 274, sy + 92, LOTUS_JAR, 22));
   block(sx + 198, sy + 72, 32); block(sx + 104, sy + 74, 48); block(sx + 162, sy + 74, 14); block(sx, sy + 80, 16); block(sx + 272, sy + 80, 16);
   spot({ x: sx + 248, y: sy + 76, label: 'Paint something', marker: [sx + 214, sy + 20], hit: [sx + 196, sy + 22, 36, 62], use: (p) => p.panel('easel') });
   spot({ x: sx + 128, y: sy + 62, label: 'Swirl the paint water', marker: [sx + 128, sy + 48], hit: [sx + 104, sy + 56, 48, 34], reach: 18, use(p) { p.burst('spark', sx + 142, sy + 58, 8); play('water'); } });

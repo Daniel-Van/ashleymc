@@ -5,8 +5,8 @@ import { Cards, newDeck } from './cards';
 import { PRINT_PRICE, SECRETS, STICKER_PRICE, giftById } from './gifts';
 import { DRAW, type Drawing } from './wire';
 
-export const DRINKS = ['espresso', 'latte', 'matcha', 'rosematcha', 'tea', 'cocoa', 'boba'] as const;
-export const TREATS = ['croissant', 'muffin', 'cookie', 'cheesecake', 'macaron'] as const;
+export const DRINKS = ['espresso', 'latte', 'matcha', 'rosematcha', 'tea', 'cocoa', 'boba', 'icedcoffee'] as const;
+export const TREATS = ['croissant', 'muffin', 'cookie', 'cheesecake', 'macaron', 'numansom'] as const;
 
 export type ItemId =
   | 'hoe' | 'can'
@@ -50,11 +50,13 @@ export const ITEMS: Record<ItemId, { name: string; kind: 'tool' | 'seed' | 'good
   tea: { name: 'Honey tea', kind: 'food', buy: 14 },
   cocoa: { name: 'Cocoa', kind: 'food', buy: 16 },
   boba: { name: 'Boba', kind: 'food', buy: 22 },
+  icedcoffee: { name: 'Iced milk coffee', kind: 'food', buy: 18 },
   croissant: { name: 'Croissant', kind: 'food', buy: 15 },
   muffin: { name: 'Blueberry muffin', kind: 'food', buy: 12 },
   cookie: { name: 'Cookie', kind: 'food', buy: 8 },
   cheesecake: { name: 'Cheesecake', kind: 'food', buy: 28 },
   macaron: { name: 'Macaron', kind: 'food', buy: 10 },
+  numansom: { name: 'Num ansom', kind: 'food', buy: 12 },
 };
 
 export const RECIPES: { makes: ItemId; needs: Partial<Record<ItemId, number>> }[] = [

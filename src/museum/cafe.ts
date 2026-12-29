@@ -2,8 +2,9 @@ import { pixelText, px, sheet, type Ctx, type Dir } from './art';
 import { craftCorner } from './crafts';
 import { LINE, blob, drawCritter } from './critters';
 import { icon } from './items';
-import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, plant, shadow, sprite, stand, stool, type Spot, type World } from './kit';
+import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, shadow, sprite, stand, stool, type Spot, type World } from './kit';
 import type { Life } from './life';
+import { LOTUS, LOTUS_JAR, SILVER_BOWL, TEMPLE_PRINT, drawGarland, drawKrama } from './lotus';
 import { drawPerson, type Mood, type Who } from './people';
 import { play } from './sound';
 import type { Place } from './tale';
@@ -86,9 +87,10 @@ function counter() {
     box(c, 66, 9, 24, 17, '#7c83b8'); px(c, '#b6e3e2', 69, 12, 18, 6); px(c, '#4d3048', 69, 20, 18, 3);
     px(c, LINE, 150, 0, 58, 27); px(c, '#e3f1f2', 151, 1, 56, 24); px(c, '#fff4d8', 151, 12, 56, 2); px(c, '#fff4d8', 151, 23, 56, 2);
     ['croissant', 'muffin', 'cookie', 'cheesecake'].forEach((id, i) => c.drawImage(icon(id), 0, 0, 17, 17, 153 + i * 13, 1, 12, 12));
-    ['macaron', 'cheesecake', 'croissant', 'muffin'].forEach((id, i) => c.drawImage(icon(id), 0, 0, 17, 17, 153 + i * 13, 12, 12, 12));
+    ['macaron', 'numansom', 'croissant', 'numansom'].forEach((id, i) => c.drawImage(icon(id), 0, 0, 17, 17, 153 + i * 13, 12, 12, 12));
     c.fillStyle = 'rgb(255 255 255 / .35)'; for (let i = 0; i < 20; i++) c.fillRect(170 - Math.floor(i * 0.6), 2 + i, 4, 1);
     px(c, LINE, 150, 0, 58, 1);
+    c.drawImage(SILVER_BOWL, 128, 13); c.drawImage(LOTUS, 129, 4);
   });
 }
 
@@ -108,11 +110,13 @@ export function buildCafe(life: Life): World {
   fill(0, 1, WALL, COLS - 2, ROWS - WALL - 1);
   for (const x of [0, (COLS - 1) * T]) { px(ctx, LINE, x, 0, T, ROWS * T); px(ctx, '#f6dea9', x + 2, 0, T - 4, ROWS * T); px(ctx, '#d6b898', x + T - 5, 0, 3, ROWS * T); }
 
-  box(ctx, 22, 8, 204, 38, '#c48f63'); px(ctx, '#3d4a45', 25, 11, 198, 32);
+  box(ctx, 22, 8, 194, 38, '#c48f63'); px(ctx, '#3d4a45', 25, 11, 188, 32);
   pixelText(ctx, 'DRINKS', 62, 15, '#fff4d8'); pixelText(ctx, 'TREATS', 176, 15, '#f9c8d1');
-  ['latte', 'matcha', 'rosematcha', 'boba', 'tea'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 28 + i * 16, 26, 15, 15));
-  ['croissant', 'cheesecake', 'macaron', 'cookie'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 144 + i * 17, 26, 15, 15));
-  heart(ctx, '#f392a4', 124, 22);
+  ['latte', 'matcha', 'rosematcha', 'boba', 'icedcoffee'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 28 + i * 16, 26, 15, 15));
+  ['croissant', 'cheesecake', 'macaron', 'numansom'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 144 + i * 17, 26, 15, 15));
+  heart(ctx, '#f392a4', 126, 22);
+  drawGarland(ctx, 30, 48, 188, 5);
+  ctx.drawImage(TEMPLE_PRINT, 219, 12);
 
   const [gx, gy, gw, gh] = GLASS;
   const people = new Map(PEOPLE.map((who) => [who, new Walker()]));
@@ -159,7 +163,7 @@ export function buildCafe(life: Life): World {
   fill(1, 1, WALL, 14, 4);
   world.spots.push({ x: 52, y: 156, hit: [30, 76, 52, 62], label: 'Admire the machine', marker: [56, 70], reach: 24, use(p) { play('cook'); p.burst('bubble', 56, 90, 8); } });
 
-  const TABLE = table(74, '#fff1ec');
+  const TABLE = sprite(74, 24, (c) => { c.drawImage(table(74, '#fff1ec'), 0, 0); px(c, LINE, 25, 1, 24, 15); drawKrama(c, 26, 1, 22, 14); });
   const couch = sprite(92, 40, (c) => { box(c, 0, 4, 92, 36, '#c9566f'); px(c, '#e07f92', 2, 5, 88, 4); px(c, '#b0465e', 45, 9, 1, 16); for (const x of [14, 30, 60, 76]) px(c, '#a33f56', x, 15, 2, 2); box(c, 0, 24, 92, 16, '#d96a80'); px(c, '#eb8a9b', 2, 25, 88, 2); });
   world.things.push({ y: 142, draw(c) { shadow(c, 264, 142, 92); c.drawImage(couch, 264, 104); } }, {
     y: 162,
@@ -199,13 +203,13 @@ export function buildCafe(life: Life): World {
 
   const seat = (label: string, x: number, y: number, z: number, from: [number, number]) => world.spots.push({ x: from[0], y: from[1], hit: [x - 14, y - 26, 28, 32], label, marker: [x, y - 40], reach: 20, use(p) { p.rest({ x, y, z, dir: 'down', cut: 36, off: from }); play('soft'); } });
   const small = table(34);
-  world.things.push(stand(72, 270, small), stool(44, 272), stool(100, 272), { y: 271, draw(c, t) { c.drawImage(icon('tulip'), 0, 0, 17, 17, 66, 238, 13, 13); px(c, LINE, 69, 248, 7, 7); px(c, '#9db8ec', 70, 249, 5, 5); steam(c, 60, 242, t); } });
+  world.things.push(stand(72, 270, small), stool(44, 272), stool(100, 272), { y: 271, draw(c, t) { c.drawImage(LOTUS, 64, 239); px(c, LINE, 69, 248, 7, 7); px(c, '#9db8ec', 70, 249, 5, 5); steam(c, 60, 242, t); } });
   fill(1, 4, 16, 1, 1);
   seat('Sit down', 44, 266, 273, [44, 286]); seat('Sit down', 100, 266, 273, [100, 286]);
-  world.things.push(bench(150, 252, '#8d9cd6')); fill(1, 9, 15, 4, 1);
+  world.things.push(bench(150, 252, '#8c2f50')); fill(1, 9, 15, 4, 1);
   seat('Sit on the sofa', 164, 249, 253, [164, 266]); seat('Sit on the sofa', 186, 249, 253, [186, 266]);
 
-  for (const [x, y] of [[27, 200], [452, 290], [27, 300]] as const) { world.things.push(plant(x, y, '#c9566f')); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
+  for (const [x, y] of [[27, 200], [452, 290], [27, 300]] as const) { world.things.push(stand(x, y, LOTUS_JAR, 22)); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
 
   craftCorner(world, ctx, life, ROOM * T - T, fill);
 

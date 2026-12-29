@@ -1,13 +1,11 @@
 import { px, type Ctx } from './art';
 import { LINE, blob } from './critters';
 import { CALM, shadow, sprite } from './kit';
+import { drawTemple } from './lotus';
 
 const cambodia = () => sprite(34, 24, (c) => {
   px(c, LINE, 0, 0, 34, 24); px(c, '#032ea1', 1, 1, 32, 22); px(c, '#e00025', 1, 6, 32, 12);
-  const parts = [[16, 7, 2, 3], [15, 9, 4, 5], [10, 9, 2, 2], [9, 11, 4, 3], [22, 9, 2, 2], [21, 11, 4, 3], [8, 13, 18, 2], [6, 15, 22, 2]];
-  for (const [x, y, w, h] of parts) px(c, LINE, x - 1, y - 1, w + 2, h + 2);
-  for (const [x, y, w, h] of parts) px(c, '#fff', x, y, w, h);
-  for (const x of [10, 16, 22]) px(c, LINE, x, 12, 2, 2);
+  drawTemple(c, 6, 7);
   px(c, '#b9bccb', 8, 15, 8, 1); px(c, '#b9bccb', 18, 15, 8, 1);
 });
 

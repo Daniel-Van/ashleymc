@@ -14,7 +14,7 @@ const on = Boolean(google || clarity);
 )}
 
 <script>
-  import { clip, track } from '../lib/track';
+  import { allowed, clip, declined, lastThing, plain, track, watched as clock } from '../lib/track';
 
   const bar = document.querySelector<HTMLElement>('.cookies');
   if (bar) {
@@ -43,58 +43,95 @@ const on = Boolean(google || clarity);
         load(`https://www.clarity.ms/tag/${clarity}`);
       }
       watch();
+      allowed();
     };
 
+    let watching = false;
     const watch = () => {
-      const opened = performance.now();
+      if (watching) return;
+      watching = true;
+      let since = clock();
+      let active = 0;
+      let touched = clock();
+      let quiet = false;
       let deepest = 0;
-      let left = false;
+      let gone = false;
       const marks = [25, 50, 75, 100];
       const measure = () => {
         const room = document.documentElement.scrollHeight - innerHeight;
         if (room < 80) return;
         deepest = Math.max(deepest, Math.min(100, Math.round((scrollY / room) * 100)));
-        while (marks.length && deepest >= marks[0]) track('scroll_depth', { percent: marks.shift() });
+        while (marks.length && deepest >= marks[0]) track('scroll_depth', { item: `${marks.shift()}%` });
       };
       addEventListener('scroll', measure, { passive: true });
+      for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll', 'wheel']) addEventListener(type, () => { touched = clock(); quiet = false; }, { passive: true, capture: true });
+      setInterval(() => {
+        if (document.hidden) return;
+        const still = clock() - touched;
+        if (still < 30000) active++;
+        else if (still > 45000 && !quiet) { quiet = true; track('went_quiet', { item: lastThing() }); }
+      }, 1000);
 
+      let taps: { x: number; y: number; at: number }[] = [];
       document.addEventListener('click', (e) => {
-        const target = (e.target as HTMLElement).closest<HTMLElement>('a, button');
-        if (!target || target.closest('.cookies')) return;
+        const spot = e.target as HTMLElement;
+        if (spot.closest('.cookies')) return;
+        const target = spot.closest<HTMLElement>('a, button');
+        const box = spot.closest('dialog, section, header, footer');
+        const area = spot.closest('header') ? 'menu' : spot.closest('footer') ? 'footer' : clip(box?.getAttribute('aria-label') || box?.querySelector('h1, h2, h3')?.textContent) || 'page';
+        const x = Math.round((e.clientX / innerWidth) * 100);
+        const y = Math.round((e.clientY / innerHeight) * 100);
+        if (!spot.closest('.view, .crate')) {
+          const now = clock();
+          taps = [...taps.filter((t) => now - t.at < 1200 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 30), { x: e.clientX, y: e.clientY, at: now }];
+          if (taps.length === 4) track('rage_click', { item: clip(target?.textContent) || spot.tagName.toLowerCase(), area });
+        }
+        if (!target) {
+          if (!spot.closest('.view')) track('click_other', { item: clip(spot.getAttribute('alt') || spot.getAttribute('aria-label')) || spot.tagName.toLowerCase(), area, x, y });
+          return;
+        }
         const href = target.getAttribute('href') ?? '';
-        const label = clip(target.getAttribute('aria-label') || target.textContent || target.querySelector('img')?.alt);
-        const area = target.closest('header') ? 'menu' : target.closest('footer') ? 'footer' : clip(target.closest('section')?.querySelector('h1, h2')?.textContent) || 'page';
-        track('press', { label, area, destination: clip(href) });
-        if (href.startsWith('mailto:') || href.includes('instagram.com')) track('contact', { label });
+        const item = plain(target.getAttribute('aria-label') || target.textContent || target.querySelector('img')?.alt || 'button');
+        track('press', { item, area, destination: clip(href), x, y });
+        if (href.startsWith('mailto:') || href.includes('instagram.com')) track('contact', { item });
       }, true);
 
-      const since = new Map<Element, number>();
+      const watched = new Map<Element, number>();
       const nameOf = (el: Element) => el.closest('a')?.getAttribute('href')?.match(/\/work\/([^/]+)\//)?.[1] ?? location.pathname.match(/\/work\/([^/]+)\//)?.[1] ?? clip(el.getAttribute('alt'));
       const report = (el: Element) => {
-        const seconds = Math.round((performance.now() - (since.get(el) ?? performance.now())) / 1000);
-        since.delete(el);
-        if (seconds >= 1) track('artwork_looked_at', { artwork: nameOf(el), seconds });
+        const seconds = Math.round((clock() - (watched.get(el) ?? clock())) / 1000);
+        watched.delete(el);
+        if (seconds >= 1) track('artwork_looked_at', { item: nameOf(el), seconds });
       };
+      const inSight = new Set<Element>();
       const eyes = new IntersectionObserver((entries) => {
-        for (const { target, isIntersecting } of entries) {
-          if (isIntersecting) since.set(target, performance.now());
-          else if (since.has(target)) report(target);
+        for (const { target, intersectionRatio } of entries) {
+          if (intersectionRatio >= 0.6) { inSight.add(target); if (!watched.has(target)) watched.set(target, clock()); }
+          else { inSight.delete(target); if (watched.has(target)) report(target); }
         }
       }, { threshold: 0.6 });
       document.querySelectorAll('main img[alt]:not([alt=""])').forEach((img) => eyes.observe(img));
 
+      const broken = new Set<string>();
+      const fault = (what: string) => { if (broken.size < 5 && !broken.has(what)) { broken.add(what); track('page_error', { item: what }); } };
+      addEventListener('error', (e) => fault(`${e.error?.name ?? 'Error'} line ${e.lineno}:${e.colno}`));
+      addEventListener('unhandledrejection', (e) => fault(`Promise ${e.reason?.name ?? 'Error'}`));
+
       const leave = () => {
-        if (left) return;
-        left = true;
-        [...since.keys()].forEach(report);
-        track('page_left', { seconds: Math.round((performance.now() - opened) / 1000), scrolled: deepest });
+        if (gone) return;
+        gone = true;
+        const item = lastThing();
+        [...watched.keys()].forEach(report);
+        track('page_left', { item, seconds: Math.round((clock() - since) / 1000), active_seconds: active, scrolled: deepest });
       };
       addEventListener('pagehide', leave);
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') leave();
-      });
+      const back = () => { if (gone) { gone = false; since = touched = clock(); active = 0; inSight.forEach((el) => watched.set(el, since)); } };
+      document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back()));
+      addEventListener('pageshow', back);
     };
 
+    if (answer === 'no') declined();
+    else watch();
     if (answer === 'yes') start();
     else if (!answer) bar.hidden = false;
     bar.addEventListener('click', (e) => {
@@ -103,7 +140,7 @@ const on = Boolean(google || clarity);
       try { localStorage.setItem('cookies', say); } catch {}
       bar.hidden = true;
       if (say === 'yes') start();
-      else if (started) location.reload();
+      else { declined(); if (started) location.reload(); }
     });
     document.querySelector('[data-cookies]')?.addEventListener('click', () => (bar.hidden = false));
   }

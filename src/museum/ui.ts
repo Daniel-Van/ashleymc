@@ -134,7 +134,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
         return part;
       });
       const { name } = ITEMS[makes];
-      return row(makes, name, [make('div', { className: 'parts' }, ...parts)], press('Cook', life.canCook(needs), () => { if (life.cook(makes)) { play('cook'); track('house_cooked', { dish: name }); } }, name));
+      return row(makes, name, [make('div', { className: 'parts' }, ...parts)], press('Cook', life.canCook(needs), () => { if (life.cook(makes)) { play('cook'); track('house_cooked', { item: name }); } }, name));
     }))],
     shop: () => {
       const buys = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].kind === 'seed').map((id) => {
@@ -229,7 +229,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     order: () => {
       const { farm } = life;
       const { crop, n, pay } = farm.order;
-      const button = press('Fill', farm.ready >= n, () => { const coins = farm.fillOrder(); if (coins) { play('gold'); track('house_order', { crop }); } }, ITEMS[crop].name);
+      const button = press('Fill', farm.ready >= n, () => { const coins = farm.fillOrder(); if (coins) { play('gold'); track('house_order', { item: crop }); } }, ITEMS[crop].name);
       const other = make('button', { type: 'button', className: 'wide', textContent: 'Different order', onclick: () => { farm.swapOrder(); play('page'); } });
       return [list(row(crop, `${n} ${ITEMS[crop].name.toLowerCase()}`, [make('small', { textContent: `${short(Math.min(n, farm.ready))} of ${n} ready` }), price(pay)], button)), other];
     },
@@ -299,7 +299,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     body.scrollTop = 0;
     if (!panel.open) panel.showModal();
     play(name === 'bag' ? 'soft' : 'door');
-    track('house_opened', { panel: name });
+    track('house_opened', { item: name });
   }
 
   panel.addEventListener('close', () => { open = null; pause(false); });

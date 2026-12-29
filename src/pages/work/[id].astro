@@ -65,7 +65,7 @@ const facts = [year, medium, size].filter(Boolean);
   document.querySelector('.art')!.addEventListener('click', () => {
     big.src ||= big.dataset.src!;
     dialog.showModal();
-    track('artwork_zoomed', { artwork: dialog.getAttribute('aria-label') ?? '' });
+    track('artwork_zoomed', { item: dialog.getAttribute('aria-label') ?? '' });
     pan.scrollTo((pan.scrollWidth - pan.clientWidth) / 2, (pan.scrollHeight - pan.clientHeight) / 2);
   });
   dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());
