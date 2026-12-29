@@ -50,14 +50,13 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     <div class="body"></div>
   </dialog>
 
-  <dialog class="piece" aria-labelledby="piece-title">
-    <div class="stage"><canvas></canvas><img alt="" /><p class="gold" aria-hidden="true"></p></div>
-    <div class="note">
+  <dialog class="piece" aria-labelledby="piece-title" tabindex="-1" autofocus>
+    <div class="hang"><div class="stage hung"><canvas></canvas><img alt="" /></div></div>
+    <div class="label">
       <h2 id="piece-title"></h2>
       <p class="facts"></p>
-      <p class="count"></p>
       <div class="words"></div>
-      <div class="note-links"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
+      <div class="ways"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
     </div>
   </dialog>
   <MuseumData works={works} />
@@ -79,7 +78,6 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
   const act = $<HTMLButtonElement>('.act');
   const hint = $('.hint');
-  const count = $('.count');
   const banner = $('.banner');
   const say = $('#say');
   const talk = $('.talk');
@@ -90,7 +88,6 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   const stage = $('.stage');
   const pixels = stage.querySelector('canvas')!;
   const photo = stage.querySelector('img')!;
-  const gold = stage.querySelector<HTMLElement>('.gold')!;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const touch = matchMedia('(pointer: coarse)').matches;
   const seen = new Set<string>();
@@ -229,39 +226,6 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   let openPiece = '';
   let finished = false;
   let owed: { coins: number; all: boolean; spot: Spot } | null = null;
-  function pay() {
-    if (!owed) return;
-    const { coins, all } = owed;
-    owed = null;
-    play(all ? 'jackpot' : 'gold');
-    const total = Object.assign(document.createElement('b'), { textContent: `+${short(coins)}` });
-    gold.replaceChildren(total, ...(all ? [Object.assign(document.createElement('span'), { textContent: 'Every painting today' })] : []));
-    if (calm.matches) return;
-    stage.classList.remove('won');
-    void stage.offsetWidth;
-    stage.classList.add('won');
-    total.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
-    const from = performance.now();
-    const roll = (now: number) => {
-      const k = Math.min(1, (now - from) / (all ? 1500 : 850));
-      total.textContent = `+${short(Math.round(coins * (1 - (1 - k) ** 3)))}`;
-      if (k < 1 && total.isConnected) requestAnimationFrame(roll);
-    };
-    requestAnimationFrame(roll);
-    const { width, height } = stage.getBoundingClientRect();
-    for (let i = 0; i < (all ? 90 : 40); i++) {
-      const drop = document.createElement('i');
-      gold.append(drop);
-      const x = (Math.random() - 0.5) * width * 1.3;
-      const up = -height * (0.25 + Math.random() * 0.5);
-      const spin = () => `rotateY(${Math.round(Math.random() * 720)}deg)`;
-      drop.animate(
-        [{ transform: 'translate(0, 0) scale(.4)', opacity: 1, easing: 'cubic-bezier(.15,.7,.4,1)' }, { transform: `translate(${x * 0.7}px, ${up}px) ${spin()}`, opacity: 1, offset: 0.38, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${x}px, ${height * 0.75}px) ${spin()}`, opacity: 0 }],
-        { duration: 1000 + Math.random() * 700, delay: Math.random() * (all ? 900 : 260), fill: 'both' },
-      ).onfinish = () => drop.remove();
-    }
-  }
-
   async function showPiece(spot: Spot) {
     const piece = spot.piece!;
     const mine = ++run;
@@ -270,16 +234,14 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     seen.add(piece.id);
     const paid = life.look(piece.id);
     owed = paid.coins ? { ...paid, spot } : null;
-    gold.replaceChildren();
     openedAt = performance.now();
     openPiece = piece.title;
     track('museum_artwork_opened', { artwork: piece.title, seen: seen.size });
     if (seen.size === pieces.length && !finished) { finished = true; track('museum_all_seen', { seen: pieces.length }); }
-    count.textContent = `${life.pieces.length - life.unlooked.length} of ${life.pieces.length} today`;
     $('#piece-title').textContent = piece.title;
     dialog.querySelector('.facts')!.textContent = piece.facts.join(', ');
     dialog.querySelector('.words')!.replaceChildren(...piece.text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
-    dialog.querySelector<HTMLAnchorElement>('.note-links a')!.href = piece.href;
+    dialog.querySelector<HTMLAnchorElement>('.ways a')!.href = piece.href;
     stage.style.setProperty('--ratio', String(piece.ratio));
     photo.alt = piece.alt;
     photo.style.opacity = '0';
@@ -298,7 +260,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const [loaded] = await Promise.all([photo.decode().then(() => true, () => false), wait(calm.matches ? 0 : 420)]);
     if (mine !== run) return;
-    if (!loaded) return pay();
+    if (!loaded) return;
     if (!calm.matches) {
       for (const w of [72, 104, 152, 224, 340, 520]) {
         draw(photo, w);
@@ -307,17 +269,16 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       }
     }
     photo.style.opacity = '1';
-    pay();
   }
 
   dialog.addEventListener('close', () => {
     run++;
     game.paused = false;
-    if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, 34); game.tell(`+${short(coins)} coins`); }
+    if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, all ? 90 : 34); game.tell(`${all ? 'Every painting today! ' : ''}+${short(coins)} coins`); }
     track('museum_artwork_closed', { artwork: openPiece, seconds: Math.round((performance.now() - openedAt) / 1000) });
   });
   dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+  dialog.addEventListener('click', (e) => (e.target as HTMLElement).matches('.piece, .hang') && dialog.close());
 
   let lines: Line[] = [];
   let asks: Ask[] = [];
@@ -453,7 +414,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .goal[hidden] { display: none; }
   .toast { position: fixed; left: 50%; bottom: 13.4rem; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); opacity: 0; font: 400 1.4rem/1.25 var(--pixel); text-align: center; text-wrap: balance; padding: .6rem 1.2rem .8rem; pointer-events: none; }
 
-  .chip, .talk, .note, .bar, .panel, .toast, .goal, .banner { background: #f6ead7; color: #4d3048; border: 3px solid #4d3048; border-radius: 1.1rem; box-shadow: inset 0 -4px 0 #e3b1bf; }
+  .chip, .talk, .bar, .panel, .toast, .goal, .banner { background: #f6ead7; color: #4d3048; border: 3px solid #4d3048; border-radius: 1.1rem; box-shadow: inset 0 -4px 0 #e3b1bf; }
   .chip { display: inline-flex; align-items: center; gap: .7rem; min-height: 2.9rem; padding: .2rem .95rem; font: 400 1.15rem/1.2 var(--pixel); text-decoration: none; }
   .chip[hidden] { display: none; }
   a.chip:hover, button.chip:hover { background: #fbf3e6; }
@@ -481,8 +442,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .talk strong { font: 400 1.5rem var(--pixel); color: #9e1248; }
   .talk p { font: 400 1.4rem/1.35 var(--pixel); min-height: 4.1em; }
   .talk div { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .6rem; font: 400 1.15rem var(--pixel); }
-  .talk button, .back { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #4d3048; border-radius: .9rem; background: #b03a66; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
-  .talk button:hover, .back:hover { background: #7f1540; }
+  .talk button { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #4d3048; border-radius: .9rem; background: #b03a66; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
+  .talk button:hover { background: #7f1540; }
   .talk :global(.ask) { min-height: 2.75rem; padding: .3rem 1.1rem; border: 3px solid #4d3048; border-radius: .9rem; background: var(--butter); color: #4d3048; font: 400 1.2rem/1.2 var(--pixel); text-align: left; cursor: pointer; }
   .talk :global(.ask:hover) { background: #fbf3e6; }
 
@@ -543,39 +504,36 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .body :global(.dresses button[aria-pressed=true]) { border-color: #b03a66; }
   .body :global(.dresses i) { width: 2.6rem; height: 2.8rem; background: linear-gradient(var(--main) 82%, var(--shade) 0); clip-path: polygon(30% 0, 40% 10%, 60% 10%, 70% 0, 72% 40%, 100% 100%, 0 100%, 28% 40%); }
 
-  .piece { margin: auto; padding: 1.5rem; border: 0; background: none; color: inherit; max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; }
-  .piece[open] { display: grid; grid-template-columns: minmax(0, auto) minmax(17rem, 22rem); place-content: center; align-items: center; gap: 2rem; }
-  .piece::backdrop { background: rgb(20 13 24 / .86); }
-  .stage { position: relative; aspect-ratio: var(--ratio); width: min(calc(100vw - 30rem), calc((100dvh - 6rem) * var(--ratio))); border: 8px solid #d9a63a; outline: 3px solid #2c1a22; box-shadow: inset 0 0 0 3px #2c1a22; }
+  .piece { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: clamp(1.25rem, 4vw, 4rem); border: 0; overflow: hidden; background: #eeeeec; color: #22211f; }
+  .piece[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(15rem, 20rem); gap: clamp(1.5rem, 4vw, 4rem); animation: arrive .35s ease-out; }
+  @keyframes arrive { from { opacity: 0; } }
+  .hang { container-type: size; display: grid; place-items: center; }
+  .stage { position: relative; aspect-ratio: var(--ratio); width: min(100cqw, 100cqh * var(--ratio)); }
   .stage canvas, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stage canvas { image-rendering: pixelated; }
   .stage img { transition: opacity .35s; }
-  .stage::before { content: ''; position: absolute; inset: -45%; z-index: -1; opacity: 0; pointer-events: none; background: repeating-conic-gradient(rgb(255 205 90 / .55) 0 9deg, #0000 9deg 24deg); mask: radial-gradient(closest-side, #000 45%, #0000); }
-  .stage.won::before { animation: rays 2.6s ease-out; }
-  @keyframes rays { 0% { opacity: 0; transform: scale(.5) rotate(0); } 18% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; transform: scale(1.1) rotate(70deg); } }
-  .stage.won img { animation: flash .7s ease-out; }
-  @keyframes flash { 0% { filter: brightness(1.9) saturate(1.3); } 100% { filter: none; } }
-  .gold { position: absolute; inset: 0; margin: 0; max-width: none; display: grid; place-content: end center; justify-items: center; pointer-events: none; z-index: 2; }
-  .gold :global(b) { font: 400 clamp(3rem, 9vw, 5.5rem)/1 var(--pixel); color: #ffd95a; -webkit-text-stroke: .5rem #4d3048; paint-order: stroke fill; margin-bottom: -.35em; }
-  .gold :global(span) { order: -1; font: 400 1.7rem/1 var(--pixel); color: #fffdf4; -webkit-text-stroke: .4rem #4d3048; paint-order: stroke fill; margin-bottom: .4rem; }
-  .gold :global(i) { position: absolute; left: calc(50% - .7rem); top: 45%; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1ab 18%, #efc04a 20% 62%, #d39a2c 64%); border: 3px solid #4d3048; }
-  .note { padding: 1.5rem 1.5rem 1.3rem; display: grid; gap: .8rem; }
-  .note h2 { font: 400 2rem/1.1 var(--pixel); }
-  .facts { color: #77472c; }
-  .words { display: grid; gap: .8em; font-size: 1.1rem; }
-  .note-links { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; padding-top: .4rem; }
-  .note-links a { min-height: 2.75rem; display: inline-flex; align-items: center; font: 400 1.15rem var(--pixel); }
-
+  .label { align-self: end; display: grid; gap: .7rem; }
+  .label h2 { font-size: clamp(1.8rem, 2.6vw, 2.6rem); }
+  .facts { color: #5c5a55; }
+  .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden; }
+  .words :global(p + p) { margin-top: .7em; }
+  .ways { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+  .ways > * { min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 600 1rem var(--text); text-decoration: underline 1px; text-underline-offset: .3em; cursor: pointer; }
+  .ways > :hover { text-decoration-thickness: 2px; }
+  .piece:focus { outline: none; }
+  .piece :focus-visible { outline-color: #22211f; }
   @media (max-width: 52rem) {
     .powers { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); left: .6rem; }
     .wave { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); right: .6rem; }
     .toast, .hint { bottom: auto; top: 12rem; }
-    .piece { padding: 1rem; }
-    .piece[open] { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; justify-items: center; }
-    .stage { width: min(calc(100vw - 2rem), calc(54dvh * var(--ratio))); }
-    .note { width: 100%; padding: 1.1rem; }
+    .piece[open] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1.4rem; }
+    .words { -webkit-line-clamp: 4; }
     .chip { font-size: 1.05rem; padding-inline: .7rem; }
     .hud { flex-wrap: wrap; gap: .4rem; padding-inline: .6rem; }
     .goal { top: calc(max(.9rem, env(safe-area-inset-top)) + 6.8rem); right: auto; left: .8rem; font-size: 1.15rem; }
+  }
+  @media (max-height: 34rem) {
+    .piece[open] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(13rem, 18rem); }
+    .words { -webkit-line-clamp: 3; }
   }
 </style>
