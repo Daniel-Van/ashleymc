@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ashleymc-house",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "HOUSE", "class_name": "House" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["House"] }],
+  "vars": { "ORIGINS": "https://daniel-van.github.io https://ashleymc.ca https://www.ashleymc.ca" }
+}

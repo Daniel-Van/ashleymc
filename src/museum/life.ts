@@ -1,9 +1,10 @@
+import { RIPE, age, grow, tend, type Chore, type CropId, type Plot } from './garden';
+
 export type ItemId =
   | 'hoe' | 'can'
   | 'strawberry-seed' | 'carrot-seed' | 'tomato-seed' | 'pumpkin-seed' | 'tulip-seed'
   | 'strawberry' | 'carrot' | 'tomato' | 'pumpkin' | 'tulip' | 'apple' | 'egg' | 'milk'
   | 'cake' | 'soup' | 'eggs' | 'pie' | 'crumble';
-export type CropId = 'strawberry' | 'carrot' | 'tomato' | 'pumpkin' | 'tulip';
 
 export const ITEMS: Record<ItemId, { name: string; kind: 'tool' | 'seed' | 'good' | 'food'; sell?: number; buy?: number }> = {
   hoe: { name: 'Hoe', kind: 'tool' },
@@ -54,15 +55,11 @@ export const GOALS = [
   ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed'],
 ] as const;
 
-export const RIPE = 3;
 export const CAN = 12;
-const STAGE = 16;
 const DAWN = 7 * 60;
 const LATE = 23 * 60;
-const REGROWS: CropId[] = ['strawberry', 'tomato'];
 const KEY = 'ashleymc-home';
 
-export interface Plot { crop?: CropId; stage: number; left: number; wet: boolean }
 interface State {
   day: number; minute: number; coins: number; can: number;
   bag: Partial<Record<ItemId, number>>; held: ItemId;
@@ -86,10 +83,20 @@ function read(): State {
   } catch { return fresh(); }
 }
 
+export interface Shared {
+  plots: Record<string, Plot>;
+  lit: string[];
+  aged: number;
+  ready(): boolean;
+  send(at: string, kind: Chore, crop?: CropId): void;
+  flip(lamp: string, on: boolean): void;
+}
+
 export class Life {
   s = read();
   changed: () => void = () => {};
   private unsaved = 0;
+  shared: Shared | null = null;
 
   constructor(private keep = true) {}
 
@@ -112,6 +119,8 @@ export class Life {
   hold(id: ItemId) { if (this.count(id)) { this.s.held = id; this.touch(); } }
   get items() { return (Object.keys(ITEMS) as ItemId[]).filter((id) => this.count(id)); }
 
+  get plots() { return this.shared?.plots ?? this.s.plots; }
+
   finish(goal: string) { if (!this.s.done.includes(goal)) { this.s.done.push(goal); this.touch(); } }
   get goal() { return GOALS.find(([id]) => !this.s.done.includes(id))?.[1]; }
 
@@ -123,28 +132,36 @@ export class Life {
     return `${h % 12 || 12}:${String(at % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
   }
 
+  tickShared() {
+    if (!this.shared) return;
+    const { plots, aged } = this.shared;
+    const now = performance.now();
+    const dt = (now - aged) / 1000;
+    this.shared.aged = now;
+    for (const [at, plot] of Object.entries(plots)) {
+      const next = age(plot, dt);
+      if (next) plots[at] = next;
+      else delete plots[at];
+    }
+  }
+
   tick(dt: number) {
     const before = this.clock;
     this.s.minute = Math.min(LATE, this.s.minute + dt * 2);
     let grew = false;
-    for (const plot of Object.values(this.s.plots)) {
-      if (!plot.crop || !plot.wet || plot.stage >= RIPE) continue;
-      plot.left -= dt;
-      if (plot.left <= 0) { this.grow(plot); grew = true; }
+    for (const [at, plot] of Object.entries(this.s.plots)) {
+      if (!plot.wet) continue;
+      const next = age(plot, dt)!;
+      this.s.plots[at] = next;
+      if (!next.wet) grew = true;
     }
     this.unsaved += dt;
     if (before !== this.clock || grew) this.changed();
     if (grew || this.unsaved > 10) this.save();
   }
 
-  private grow(plot: Plot) {
-    plot.stage = Math.min(RIPE, plot.stage + 1);
-    plot.left = STAGE;
-    plot.wet = false;
-  }
-
   sleep() {
-    for (const plot of Object.values(this.s.plots)) if (plot.crop && plot.wet) this.grow(plot);
+    for (const [at, plot] of Object.entries(this.s.plots)) if (plot.wet) this.s.plots[at] = grow(plot);
     this.s.day++;
     this.s.minute = DAWN;
     this.s.picked = [];
@@ -165,8 +182,9 @@ export class Life {
     return this.items.find((id) => ITEMS[id].kind === 'seed');
   }
 
-  job(at: string): { kind: 'dig' | 'plant' | 'water' | 'dry' | 'pick'; label: string } | null {
-    const plot = this.s.plots[at];
+  job(at: string): { kind: Chore | 'dry'; label: string } | null {
+    if (this.shared && !this.shared.ready()) return null;
+    const plot = this.plots[at];
     if (!plot) return { kind: 'dig', label: 'Dig' };
     if (!plot.crop) return this.seed ? { kind: 'plant', label: `Plant ${ITEMS[this.seed].name.toLowerCase()}` } : null;
     if (plot.stage >= RIPE) return { kind: 'pick', label: `Pick ${ITEMS[plot.crop].name.toLowerCase()}` };
@@ -176,28 +194,31 @@ export class Life {
 
   work(at: string): CropId | undefined {
     const job = this.job(at);
-    const plot = this.s.plots[at];
     if (!job || job.kind === 'dry') return;
-    if (job.kind === 'dig') { this.s.plots[at] = { stage: 0, left: STAGE, wet: false }; this.s.held = 'hoe'; this.finish('dig'); }
-    if (job.kind === 'plant') {
-      const seed = this.seed!;
-      this.s.held = seed;
-      plot.crop = seed.replace('-seed', '') as CropId;
-      plot.stage = 0; plot.left = STAGE; plot.wet = false;
-      this.take(seed);
-      this.finish('plant');
-    }
-    if (job.kind === 'water') { plot.wet = true; this.s.can--; this.s.held = 'can'; this.finish('water'); }
-    if (job.kind === 'pick') {
-      const crop = plot.crop!;
-      this.give(crop);
-      if (REGROWS.includes(crop)) { plot.stage = RIPE - 1; plot.left = STAGE; plot.wet = false; }
-      else this.s.plots[at] = { stage: 0, left: STAGE, wet: false };
-      this.finish('pick');
-      this.touch();
-      return crop;
+    const { kind } = job;
+    const before = this.plots[at];
+    const seed = kind === 'plant' ? this.seed! : undefined;
+    const crop = seed ? (seed.replace('-seed', '') as CropId) : before?.crop;
+    this.plots[at] = tend(before, kind, crop)!;
+    if (kind === 'dig') this.s.held = 'hoe';
+    if (seed) { this.s.held = seed; this.take(seed); }
+    if (kind === 'water') { this.s.can--; this.s.held = 'can'; }
+    if (kind === 'pick') this.give(crop!);
+    // Other people may have done the earlier steps in the shared garden.
+    for (const step of ['dig', 'plant', 'water', 'pick']) {
+      if (step === 'water' && kind === 'pick') this.finish('fill');
+      this.finish(step);
+      if (step === kind) break;
     }
     this.touch();
+    this.shared?.send(at, kind, crop);
+    return kind === 'pick' ? crop : undefined;
+  }
+
+  undo(kind: Chore, crop?: CropId) {
+    if (kind === 'plant') this.give(`${crop!}-seed`);
+    if (kind === 'pick') this.take(crop!);
+    if (kind === 'water') { this.s.can = Math.min(CAN, this.s.can + 1); this.touch(); }
   }
 
   fill() { this.s.can = CAN; this.s.held = 'can'; this.finish('fill'); this.touch(); }
@@ -236,12 +257,14 @@ export class Life {
   }
 
   flip(lamp: string) {
-    const lit = this.s.lit.includes(lamp);
-    this.s.lit = lit ? this.s.lit.filter((l) => l !== lamp) : [...this.s.lit, lamp];
+    const home = this.shared ?? this.s;
+    const on = !home.lit.includes(lamp);
+    home.lit = on ? [...home.lit, lamp] : home.lit.filter((l) => l !== lamp);
     this.touch();
-    return !lit;
+    this.shared?.flip(lamp, on);
+    return on;
   }
-  lit(lamp: string) { return this.s.lit.includes(lamp); }
+  lit(lamp: string) { return (this.shared ?? this.s).lit.includes(lamp); }
   wear(i: number) { this.s.dress = i; this.touch(); }
   setVase() { if (this.take('tulip')) { this.s.vase = true; this.touch(); return true; } return false; }
 }

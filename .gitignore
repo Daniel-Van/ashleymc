@@ -3,3 +3,6 @@ dist/
 .astro/
 .DS_Store
 .impeccable/review/
+.wrangler/
+.dev.vars
+worker-configuration.d.ts

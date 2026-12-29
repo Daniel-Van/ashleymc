@@ -2,8 +2,10 @@
 import Page from '../layouts/Page.astro';
 import MuseumData from '../components/MuseumData.astro';
 import { allWorks, link } from '../lib/works';
+import site from '../site.json';
 
 const works = await allWorks();
+const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 ---
 
 <Page title="House" description="A tiny pixel house with a garden, where every piece hangs on the walls" wall="green" bare>
@@ -18,12 +20,13 @@ const works = await allWorks();
     setTimeout(() => document.querySelector('.loading a')?.removeAttribute('hidden'), 9000);
   </script>
   <h1 class="hidden">House</h1>
-  <div class="view"><canvas aria-label="A pixel-art house and garden where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
+  <div class="view" data-live={live}><canvas aria-label="A pixel-art house and garden where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
   <p class="loading">Opening the door<a href={link('/museum/')} hidden>Try again</a></p>
   <div class="hud">
     <a class="chip" href={link('/')}>Leave</a>
     <a class="chip" href={link('/work/')}>View as a list</a>
     <button class="chip sound" type="button" hidden></button>
+    <p class="chip here" hidden></p>
     <p class="chip day" hidden><span></span><b class="coins"></b></p>
   </div>
   <p class="goal" hidden></p>
@@ -32,6 +35,7 @@ const works = await allWorks();
   <p class="toast" role="status"></p>
   <p class="chip hint" hidden></p>
   <button class="chip act" type="button" hidden></button>
+  <div class="wave" hidden><button class="chip" type="button" value="hi">Say hi</button><button class="chip" type="button" value="heart">Heart</button></div>
   <div class="bar" role="toolbar" aria-label="Items" hidden></div>
 
   <div class="talk" role="dialog" aria-labelledby="talk-who" hidden>
@@ -63,6 +67,7 @@ const works = await allWorks();
   import { track } from '../lib/track';
   import type { Dir } from '../museum/art';
   import type { Spot } from '../museum/kit';
+  import type { Emote } from '../museum/wire';
   import { setSound, soundOn, stopTune, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
 
@@ -87,6 +92,8 @@ const works = await allWorks();
   const toast = $('.toast');
   const goal = $('.goal');
   const day = $('.day');
+  const here = $('.here');
+  const wave = $('.wave');
   const sound = $<HTMLButtonElement>('.sound');
   hint.textContent = touch ? 'Tap or hold to walk' : 'Arrow keys, WASD or click to walk';
 
@@ -124,8 +131,14 @@ const works = await allWorks();
         shout(title);
       },
       moved: () => (hint.hidden = true),
+      company(others, live) {
+        here.hidden = !live;
+        here.textContent = `${others + 1} here`;
+        wave.hidden = !others;
+      },
     },
     new URLSearchParams(location.search).get('at'),
+    $('.view').dataset.live,
   );
   $('.loading').remove();
   hint.hidden = false;
@@ -237,6 +250,14 @@ const works = await allWorks();
   }
   talkNext.addEventListener('click', () => (lines.length ? sayLine() : endTalk()));
 
+  wave.addEventListener('click', (e) => {
+    const button = (e.target as HTMLElement).closest('button');
+    if (!button) return;
+    game.emote(button.value as Emote);
+    track('house_emote', { what: button.value });
+    button.blur();
+  });
+
   const letGo = () => { game.holding = false; };
   act.addEventListener('pointerdown', (e) => { e.preventDefault(); game.act(); game.holding = true; });
   act.addEventListener('click', (e) => { if (!e.detail) game.act(); act.blur(); });
@@ -282,7 +303,12 @@ const works = await allWorks();
   .loading a[hidden] { display: none; }
   .hud { position: fixed; inset: 0 0 auto; display: flex; gap: .6rem; padding: max(.9rem, env(safe-area-inset-top)) 1rem 0; pointer-events: none; }
   .hud > * { pointer-events: auto; }
-  .hud .day { margin-left: auto; gap: .9rem; }
+  .hud .here { margin-left: auto; }
+  .hud .day { gap: .9rem; }
+  .hud .here[hidden] + .day { margin-left: auto; }
+  .wave { position: fixed; right: 1rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); display: grid; gap: .5rem; }
+  .wave[hidden] { display: none; }
+  .wave button { justify-content: center; cursor: pointer; touch-action: manipulation; }
   .coins { display: inline-flex; align-items: center; gap: .35rem; font-weight: 400; }
   .coins::before { content: ''; width: .95rem; height: .95rem; border-radius: 50%; background: #efc04a; border: 2px solid #4d3048; box-shadow: inset -2px -2px 0 #d39a2c; }
   .coins[hidden] { display: none; }
@@ -368,6 +394,7 @@ const works = await allWorks();
   .note-links a { min-height: 2.75rem; display: inline-flex; align-items: center; font: 400 1.15rem var(--pixel); }
 
   @media (max-width: 52rem) {
+    .wave { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); right: .6rem; }
     .piece { padding: 1rem; }
     .piece[open] { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; justify-items: center; }
     .stage { width: min(calc(100vw - 2rem), calc(54dvh * var(--ratio))); }

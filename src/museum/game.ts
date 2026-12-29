@@ -1,16 +1,17 @@
-import { px, type Dir } from './art';
+import { pixelText, px, type Dir } from './art';
 import { LINE, drawArtist, drawCritter } from './critters';
+import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
+import type { Chore } from './garden';
 import { buildHome } from './home';
 import { icon } from './items';
-import { T, loadPixels, type MuseumData, type Panel, type Player, type Pose, type Spot, type World } from './kit';
+import { T, loadPixels, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
 import { DRESSES, ITEMS, Life } from './life';
+import { Link, myLook } from './link';
 import { play } from './sound';
+import type { Emote, Stance, Style } from './wire';
 import { buildYard } from './yard';
 
 const SPEED = 98;
-const HOP = 20;
-const LEASH = 30;
-const SWING = 0.24;
 const REACH = 27;
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 const glide = (t: number) => 1 - (1 - t) ** 3;
@@ -26,10 +27,13 @@ export interface Hooks {
   panel?(name: Panel): void;
   day?(): void;
   did?(what: string): void;
+  company?(others: number, live: boolean): void;
 }
 
 interface Offer { label: string; marker: [number, number]; run(): void; cell?: string; kind?: string }
 type Burst = Parameters<Player['burst']>[0];
+const TOOLS: Partial<Record<Chore, string>> = { dig: 'hoe', water: 'can' };
+const PUFFS: Record<Chore, Burst> = { dig: 'dirt', plant: 'dirt', water: 'water', pick: 'leaf' };
 const SPARKS: Record<Burst, { colors: string[]; up: number; fall: number; size: number }> = {
   dirt: { colors: ['#a57352', '#c99f75', '#8d5f45'], up: 60, fall: 260, size: 2 },
   water: { colors: ['#b6e3e2', '#8acad2', '#e2f5f5'], up: 55, fall: 240, size: 2 },
@@ -53,7 +57,12 @@ class Game implements Player {
   private offered: Offer | null = null;
   private pose: Pose | null = null;
   private night: { t: number; slept: boolean } | null = null;
-  private swing: { t: number; tool: string; dir: Dir } | null = null;
+  private swing: Swing | null = null;
+  private said: Said | null = null;
+  private look = 0;
+  private link: Link | null = null;
+  private crowd = new Crowd();
+  private pending = new Map<string, number>();
   private pops: { item: string; from: [number, number]; t: number }[] = [];
   private bits: { x: number; y: number; vx: number; vy: number; fall: number; t: number; color: string; size: number }[] = [];
   private queue: string[] = [];
@@ -66,8 +75,7 @@ class Game implements Player {
   private zone = '';
   private leaving = false;
   private passage: { t: number; from: [number, number]; to: [number, number]; enter: () => [number, number]; inside: boolean } | null = null;
-  private frog = { x: 0, y: 0, dir: 'down' as Dir, walked: 0, still: 0 };
-  private trail: [number, number][] = [];
+  private frog = newPet(0, 0, 'down');
   private cam: [number, number] | null = null;
   private last = 0;
   private time = 0;
@@ -106,12 +114,16 @@ class Game implements Player {
     this.last = performance.now();
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.life.tickShared();
       this.last = now;
       this.time += dt;
       if (!this.paused) this.life.tick(dt);
       this.update(dt);
       this.fly(dt);
-      this.follows(dt);
+      followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 ? 2 : 1.35, dt);
+      this.crowd.update(dt, now / 1000, SPEED);
+      this.link?.stand(this.stance());
+      this.link?.dress(this.style);
       this.pan(dt);
       this.render();
       this.frame = requestAnimationFrame(loop);
@@ -155,40 +167,7 @@ class Game implements Player {
   }
 
   private callFrog(dx: number, dy: number) {
-    this.frog = { x: this.x + dx, y: this.y + dy, dir: this.dir, walked: 0, still: 0 };
-    this.trail = [[this.x, this.y]];
-  }
-
-  private follows(dt: number) {
-    const { frog, trail } = this;
-    const [lx, ly] = trail[trail.length - 1];
-    if (Math.hypot(this.x - lx, this.y - ly) > 2) trail.push([this.x, this.y]);
-    let slack = -LEASH;
-    let from: [number, number] = [frog.x, frog.y];
-    for (const at of trail) { slack += Math.hypot(at[0] - from[0], at[1] - from[1]); from = at; }
-    let move = Math.min(slack, SPEED * (this.zoomies > 0 ? 2 : 1.35) * dt);
-    if (move > 0.05) {
-      frog.still = 0;
-      frog.walked += move;
-      while (move > 0 && trail.length) {
-        const dx = trail[0][0] - frog.x;
-        const dy = trail[0][1] - frog.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 0.5) frog.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-        if (dist > move) { frog.x += (dx / dist) * move; frog.y += (dy / dist) * move; break; }
-        [frog.x, frog.y] = trail[0];
-        move -= dist;
-        if (trail.length === 1) break;
-        trail.shift();
-      }
-      return;
-    }
-    if (frog.walked % HOP) {
-      const next = frog.walked + SPEED * dt;
-      frog.walked = Math.floor(next / HOP) > Math.floor(frog.walked / HOP) ? 0 : next;
-    }
-    frog.still += dt;
-    if (frog.still > 0.8) frog.dir = 'down';
+    this.frog = newPet(this.x, this.y, this.dir, dx, dy);
   }
 
   private pass(dt: number) {
@@ -252,8 +231,13 @@ class Game implements Player {
     if (pose) { this.x = pose.x; this.y = pose.y; this.dir = pose.dir; }
   }
 
-  rest(pose: Pose) { this.setPose(pose); this.hooks.did?.(this.world.zones.length ? 'rest' : 'rest_outside'); }
-  sleep(pose: Pose) { this.setPose(pose); this.night = { t: 0, slept: false }; play('soft'); }
+  private taken({ x, y }: Pose) {
+    const taken = this.crowd.in(this.place).some((g) => g.seated && Math.hypot(g.x - x, g.y - y) < 4);
+    if (taken) this.tell('Taken');
+    return taken;
+  }
+  rest(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); this.hooks.did?.(this.world.zones.length ? 'rest' : 'rest_outside'); }
+  sleep(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); this.night = { t: 0, slept: false }; play('soft'); }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
   pop(item: string, from: [number, number]) { this.pops.push({ item, from, t: 0 }); }
@@ -271,6 +255,7 @@ class Game implements Player {
     this.hop = Math.max(0, this.hop - dt);
     this.zoomies = Math.max(0, this.zoomies - dt);
     if (this.swing && (this.swing.t += dt) > SWING) this.swing = null;
+    if (this.said && (this.said.t += dt) > 2.4) this.said = null;
     if (!this.night) return;
     this.night.t += dt;
     if (this.night.t > 1.5 && !this.night.slept) { this.night.slept = true; this.life.sleep(); }
@@ -316,9 +301,9 @@ class Game implements Player {
     if (Math.hypot(dx, dy) > 7) this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
     const crop = this.life.work(cell);
     this.chore = job.kind;
-    this.swing = { t: 0, tool: job.kind === 'dig' ? 'hoe' : job.kind === 'water' ? 'can' : '', dir: this.dir };
+    this.swing = { t: 0, tool: TOOLS[job.kind] ?? '', dir: this.dir };
     play(job.kind);
-    this.burst(({ dig: 'dirt', plant: 'dirt', water: 'water', pick: 'leaf' } as const)[job.kind], x, y, job.kind === 'plant' ? 3 : 7);
+    this.burst(PUFFS[job.kind], x, y, job.kind === 'plant' ? 3 : 7);
     if (crop) this.pop(crop, [x, y - 8]);
     this.hooks.did?.(job.kind);
   }
@@ -533,6 +518,80 @@ class Game implements Player {
     }
   }
 
+  get style(): Style { return { look: this.look, dress: this.life.s.dress, bow: this.life.s.owned.includes('bow') }; }
+
+  private stance(): Stance {
+    const tenth = (v: number) => Math.round(v * 10) / 10;
+    const { pose } = this;
+    return {
+      place: this.place, x: tenth(this.x), y: tenth(this.y), z: tenth(pose?.z ?? 0), dir: this.dir,
+      walking: this.walking || Boolean(this.passage), cut: pose?.cut ?? 0, asleep: Boolean(pose?.asleep),
+    };
+  }
+
+  emote(what: Emote) {
+    if (this.said && this.said.t < 0.6) return;
+    this.said = { what, t: 0 };
+    if (what === 'heart') this.burst('heart', this.x, this.y - 40, 4);
+    play('soft');
+    this.link?.emote(what);
+  }
+
+  private scatter() {
+    const [x, y] = [this.x, this.y];
+    for (let i = 0; i < 20; i++) {
+      const [nx, ny] = [x + (Math.random() - 0.5) * 90, y + (Math.random() - 0.5) * 40];
+      if (!this.fits(nx, ny) || this.cellAt(nx, ny)) continue;
+      [this.x, this.y] = [nx, ny];
+      break;
+    }
+    this.callFrog(-17, 13);
+  }
+
+  join(url: string, spread: boolean) {
+    if (spread) this.scatter();
+    this.look = myLook();
+    const { crowd, life, hooks } = this;
+    const count = () => hooks.company?.(crowd.size, link.open);
+    const link = new Link(url, {
+      arrive: (visitors, plots, lit) => {
+        this.pending.clear();
+        this.queue = [];
+        crowd.fill(visitors);
+        life.shared = {
+          plots, lit, aged: performance.now(), ready: () => link.open, flip: (lamp, on) => link.lamp(lamp, on),
+          send: (cell, chore, crop) => { this.pending.set(cell, (this.pending.get(cell) ?? 0) + 1); link.tend(cell, chore, crop); },
+        };
+        count();
+      },
+      join: (visitor) => { crowd.add(visitor); count(); },
+      leave: (id) => { crowd.remove(id); count(); },
+      move: (id, at) => crowd.get(id)?.hear(at, performance.now() / 1000),
+      style: (id, style) => { const guest = crowd.get(id); if (guest) guest.style = style; },
+      emote: (id, what) => {
+        const guest = crowd.get(id);
+        if (!guest) return;
+        guest.said = { what, t: 0 };
+        if (what === 'heart' && guest.place === this.place) this.burst('heart', guest.x, guest.y - 40, 4);
+      },
+      lamp: (id, on) => { const { shared } = life; if (shared) shared.lit = [...shared.lit.filter((l) => l !== id), ...(on ? [id] : [])]; },
+      tend: ({ by, ok, cell, chore, crop, plot }, mine) => {
+        life.tickShared();
+        const waiting = (this.pending.get(cell) ?? 0) - (mine ? 1 : 0);
+        if (mine) this.pending.set(cell, waiting);
+        if (life.shared && waiting <= 0) { if (plot) life.shared.plots[cell] = plot; else delete life.shared.plots[cell]; }
+        if (!ok) { life.undo(chore, crop); this.tell('Someone got there first'); return; }
+        const guest = mine ? null : crowd.get(by);
+        if (!guest) return;
+        guest.swing = { t: 0, tool: TOOLS[chore] ?? '', dir: guest.dir };
+        if (this.place === 'garden') this.burst(PUFFS[chore], ...this.middle(cell), 5);
+      },
+      alone: () => { crowd.clear(); life.shared = null; count(); },
+    });
+    this.link = link;
+    link.begin(this.style, this.stance());
+  }
+
   private lookAround(): Offer | null {
     if (this.pose) return { label: 'Get up', marker: [this.x, -99], run: () => this.setPose(null) };
     const [fx, fy] = AHEAD[this.dir];
@@ -593,33 +652,13 @@ class Game implements Player {
     ctx.drawImage(world.base, 0, 0);
     world.under.forEach((draw) => draw(ctx, time));
     if (this.offered?.cell) this.corners(...this.middle(this.offered.cell));
-    const { frog } = this;
-    const beat = (frog.walked % HOP) / HOP;
-    const lift = calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((this.hop / 0.5) * Math.PI * 2)) * 7);
-    const squash = !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
-    const step = this.walking || this.passage ? Math.floor(this.walked / 9) % 4 : 0;
     const { pose, life } = this;
-    const dress = DRESSES[life.s.dress] ?? DRESSES[0];
-    const her = {
-      y: pose?.z ?? this.y,
-      draw: () => {
-        const behind = this.swing?.dir === 'up';
-        if (behind) this.tool(ctx);
-        drawArtist(ctx, this.snap(this.x), this.snap(this.y), this.dir, this.swing ? 1 : step, Boolean(pose?.asleep) || time % 4.1 < 0.13, dress, pose?.cut);
-        if (!behind) this.tool(ctx);
-      },
+    const me: Body = {
+      x: this.x, y: this.y, z: pose?.z, dir: this.dir, step: this.walking || this.passage ? Math.floor(this.walked / 9) % 4 : 0,
+      cut: pose?.cut, asleep: Boolean(pose?.asleep), blink: 0, style: this.style, swing: this.swing, frog: this.frog, hop: this.hop, said: this.said,
     };
-    const pet = {
-      y: frog.y,
-      draw: () => {
-        drawCritter(ctx, 'frog', this.snap(frog.x), this.snap(frog.y), frog.dir, squash, lift, time % 3.4 < 0.13);
-        if (!life.s.owned.includes('bow')) return;
-        const [bx, by] = [this.snap(frog.x), this.snap(frog.y) - 20 - lift - squash * 2];
-        for (const side of [-1, 1]) { px(ctx, LINE, bx + (side < 0 ? -6 : 1), by - 3, 6, 7); px(ctx, '#f2849e', bx + (side < 0 ? -5 : 2), by - 2, 4, 5); }
-        px(ctx, LINE, bx - 2, by - 2, 4, 5); px(ctx, '#f9b7c1', bx - 1, by - 1, 2, 3);
-      },
-    };
-    [...world.things, her, pet].sort((a, b) => a.y - b.y).forEach((t) => t.draw(ctx, time));
+    const everyone = [...this.crowd.in(world.name), me];
+    [...world.things, ...everyone.flatMap((body) => this.figures(body))].sort((a, b) => a.y - b.y).forEach((t) => t.draw(ctx, time));
     const [vw, vh] = [canvas.width / scale + 2, canvas.height / scale + 2];
     const inside = world.name === 'inside' ? 0.6 : 1;
     if (life.dusk) px(ctx, `rgb(255 130 90 / ${life.dusk * 0.14 * inside})`, cx - 1, cy - 1, vw, vh);
@@ -650,28 +689,16 @@ class Game implements Player {
       const y = from[1] + (this.y - 52 - from[1]) * k - Math.sin(k * Math.PI) * 14;
       ctx.drawImage(icon(item), this.snap(x - 8), this.snap(y - 8));
     }
-    if (pose?.asleep) for (let i = 0; i < 3; i++) {
+    for (const body of everyone) if (body.asleep) for (let i = 0; i < 3; i++) {
       const k = (time * 0.6 + i / 3) % 1;
-      const [x, y] = [Math.round(this.x + 14 + k * 10), Math.round(this.y - 34 - k * 18)];
+      const [x, y] = [Math.round(body.x + 14 + k * 10), Math.round(body.y - 34 - k * 18)];
       const s = 3 + i;
       px(ctx, '#fffaf0', x, y, s, 1); px(ctx, '#fffaf0', x, y + s - 1, s, 1); for (let j = 1; j < s - 1; j++) px(ctx, '#fffaf0', x + s - 1 - j, y + j);
     }
+    for (const body of everyone) if (body.said) this.bubble(body.x, body.y - 47 - (calm.matches ? 0 : 4 * (1 - glide(Math.min(1, body.said.t / 0.2)))), body.said.what);
     if (this.offered && !this.offered.cell && this.offered.marker[1] > -99) {
       const [mx, my] = this.offered.marker;
-      const y = Math.max(cy + 9, my - 8) + this.snap(Math.sin(time * 4) * 1.5);
-      ctx.save();
-      ctx.translate(Math.round(mx), y);
-      px(ctx, LINE, -7, -7, 15, 12);
-      px(ctx, LINE, -6, -8, 13, 14);
-      px(ctx, '#fffaf0', -6, -7, 13, 12);
-      px(ctx, LINE, -1, 6, 3, 2);
-      px(ctx, '#ff7fa3', -3, -4, 3, 3);
-      px(ctx, '#ff7fa3', 1, -4, 3, 3);
-      px(ctx, '#ff7fa3', -3, -2, 7, 1);
-      px(ctx, '#ff7fa3', -2, -1, 5, 1);
-      px(ctx, '#ff7fa3', -1, 0, 3, 1);
-      px(ctx, '#ff7fa3', 0, 1);
-      ctx.restore();
+      this.bubble(mx, Math.max(cy + 9, my - 8) + this.snap(Math.sin(time * 4) * 1.5), 'heart');
     }
     if (this.night) {
       const t = this.night.t;
@@ -681,14 +708,60 @@ class Game implements Player {
     this.curtain();
   }
 
-  private tool(ctx: CanvasRenderingContext2D) {
-    if (!this.swing?.tool) return;
-    const { t, tool, dir } = this.swing;
+  private figures({ x, y, z, dir, step, cut, asleep, blink, style, swing, frog, hop }: Body): Thing[] {
+    const beat = (frog.walked % HOP) / HOP;
+    const lift = calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((hop / 0.5) * Math.PI * 2)) * 7);
+    const squash = !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
+    return [
+      {
+        y: z ?? y,
+        draw: (ctx, time) => {
+          const behind = swing?.dir === 'up';
+          if (swing && behind) this.tool(ctx, swing, x, y);
+          drawArtist(ctx, this.snap(x), this.snap(y), dir, swing ? 1 : step, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, style.look);
+          if (swing && !behind) this.tool(ctx, swing, x, y);
+        },
+      },
+      {
+        y: frog.y,
+        draw: (ctx, time) => {
+          drawCritter(ctx, 'frog', this.snap(frog.x), this.snap(frog.y), frog.dir, squash, lift, (time + blink) % 3.4 < 0.13);
+          if (!style.bow) return;
+          const [bx, by] = [this.snap(frog.x), this.snap(frog.y) - 20 - lift - squash * 2];
+          for (const side of [-1, 1]) { px(ctx, LINE, bx + (side < 0 ? -6 : 1), by - 3, 6, 7); px(ctx, '#f2849e', bx + (side < 0 ? -5 : 2), by - 2, 4, 5); }
+          px(ctx, LINE, bx - 2, by - 2, 4, 5); px(ctx, '#f9b7c1', bx - 1, by - 1, 2, 3);
+        },
+      },
+    ];
+  }
+
+  private bubble(x: number, y: number, what: Emote) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(this.snap(x), this.snap(y));
+    px(ctx, LINE, -7, -7, 15, 12);
+    px(ctx, LINE, -6, -8, 13, 14);
+    px(ctx, '#fffaf0', -6, -7, 13, 12);
+    px(ctx, LINE, -1, 6, 3, 2);
+    if (what === 'hi') pixelText(ctx, 'HI', 0, -3, '#b03a66');
+    else {
+      px(ctx, '#ff7fa3', -3, -4, 3, 3);
+      px(ctx, '#ff7fa3', 1, -4, 3, 3);
+      px(ctx, '#ff7fa3', -3, -2, 7, 1);
+      px(ctx, '#ff7fa3', -2, -1, 5, 1);
+      px(ctx, '#ff7fa3', -1, 0, 3, 1);
+      px(ctx, '#ff7fa3', 0, 1);
+    }
+    ctx.restore();
+  }
+
+  private tool(ctx: CanvasRenderingContext2D, { t, tool, dir }: Swing, x: number, y: number) {
+    if (!tool) return;
     const k = calm.matches ? 0.5 : Math.min(1, t / SWING);
     const [fx, fy] = AHEAD[dir];
     const flip = dir === 'left' ? -1 : 1;
     ctx.save();
-    ctx.translate(this.snap(this.x + fx * 11 + (fx ? 0 : 7)), this.snap(this.y - 13 + fy * 5));
+    ctx.translate(this.snap(x + fx * 11 + (fx ? 0 : 7)), this.snap(y - 13 + fy * 5));
     ctx.scale(flip, 1);
     ctx.rotate(tool === 'hoe' ? -1 + ease(k) * 1.9 : Math.sin(k * Math.PI) * 0.7);
     ctx.drawImage(icon(tool), -5, -13);
@@ -735,7 +808,7 @@ export async function startPreview(canvas: HTMLCanvasElement) {
   }).observe(canvas);
 }
 
-export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: string | null) {
+export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: string | null, live = '') {
   const data = readData();
   const life = new Life();
   const inside = buildHome(data, await loadPixels(data.pieces), life);
@@ -752,6 +825,7 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
     if (indoors) game.enter(inside, [gate, 10.1 * T], [hall, inside.rows * T - 3], inside.start, 'up');
     else game.enter(garden, [hall, inside.rows * T + 4], [gate, 10.3 * T], [gate, 12.7 * T], 'down');
   };
+  if (live) game.join(live, !wanted);
   game.start();
   addEventListener('pagehide', () => life.save());
   return { game, life, total: data.pieces.length };

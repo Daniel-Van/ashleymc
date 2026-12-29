@@ -1,0 +1,14 @@
+{
+  "name": "ashleymc-house",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --var ORIGINS:http://localhost:4321",
+    "check": "wrangler types && tsc",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
+  }
+}

@@ -10,6 +10,7 @@
   "instagram": "",
   "exhibitions": [],
   "hiddenFromSearch": true,
+  "liveHouse": "",
   "analytics": { "google": "", "clarity": "", "searchConsole": "" },
   "series": [
     { "id": "faces", "title": "Faces", "wall": "indigo" },

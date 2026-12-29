@@ -1,6 +1,7 @@
 import { px, sheet, type Ctx } from './art';
 import { LINE, blob, blobs } from './critters';
-import { RIPE, type CropId, type ItemId, type Plot } from './life';
+import { RIPE, type CropId, type Plot } from './garden';
+import type { ItemId } from './life';
 
 const LEAF = '#6fae6b';
 const LEAF_LIGHT = '#9ad089';

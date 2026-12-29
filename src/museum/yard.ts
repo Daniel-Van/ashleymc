@@ -2,12 +2,12 @@ import { gardenTree, px, random, sheet } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { drawCrop, icon } from './items';
 import { T, bench, box, heart, shadow, sign, sprite, stand, type MuseumData, type Player, type World } from './kit';
+import { SOIL } from './garden';
 import type { Life } from './life';
 import { play } from './sound';
 
 const COLS = 44;
 const ROWS = 27;
-const SOIL = { cx: 4, cy: 14, w: 8, h: 4 };
 const TREES: [x: number, y: number, seed: number, apples: boolean][] = [
   [9.5, 11.6, 4, true], [2.5, 12.4, 9, false], [34.5, 11.6, 15, true], [41.2, 12.6, 22, false],
   [2.6, 23.2, 41, false], [14.5, 24.6, 12, true], [41, 23.6, 33, false],
@@ -77,7 +77,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   for (let i = 0; i < 130; i++) px(ctx, rand() > 0.5 ? '#c59a70' : '#e2bd93', sx + rand() * (sw - 3), sy + rand() * (sh - 2), 3, 1);
   for (let x = sx - 6; x < sx + sw + 4; x += 11) for (const y of [sy - 8, sy + sh + 1]) { px(ctx, LINE, x, y, 9, 7); px(ctx, '#cdbfca', x + 1, y + 1, 7, 5); px(ctx, '#e5d9e1', x + 1, y + 1, 7, 2); }
   world.under.push((c) => {
-    for (const [at, plot] of Object.entries(life.s.plots)) {
+    for (const [at, plot] of Object.entries(life.plots)) {
       const [cx, cy] = at.split(',').map(Number);
       const [x, y] = [cx * T, cy * T];
       px(c, plot.wet ? '#6f4a42' : '#a57352', x + 1, y + 1, 14, 14); px(c, plot.wet ? '#6f4a42' : '#a57352', x, y + 2, 16, 12);
@@ -90,7 +90,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     world.things.push({
       y,
       draw(c, t) {
-        const plot = life.s.plots[at];
+        const plot = life.plots[at];
         if (!plot?.crop) return;
         const close = Math.abs(walker.x - cx * T - 8) < 11 && Math.abs(walker.y - y) < 9;
         const lean = close ? (walker.x < cx * T + 8 ? 2 : -2) : Math.sin(t * 1.3 + cx * 1.9 + cy) > 0.7 ? 1 : 0;
