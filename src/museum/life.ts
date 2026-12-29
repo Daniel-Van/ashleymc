@@ -400,15 +400,16 @@ export class Life {
   // One day of looking pays about a tenth of everything ever sold, and the last painting doubles it.
   get lookPay() { return Math.ceil((LOOK_POT + this.s.made * 0.1) / Math.max(1, this.pieces.length)); }
   look(piece: string) {
-    if (!this.shines(piece)) return { coins: 0, all: false };
+    if (!this.shines(piece)) return { coins: 0, all: false, streak: 0 };
     this.s.looked.push(piece);
     if (!this.s.seen.includes(piece)) this.s.seen.push(piece);
     if (this.pieces.every((id) => this.s.seen.includes(id))) this.finish('look');
     const all = !this.unlooked.length;
-    const coins = this.lookPay * (all ? 1 + this.pieces.length : 1);
+    const streak = this.pieces.length - this.unlooked.length;
+    const coins = Math.round(this.lookPay * (0.9 + Math.min(streak, 20) * 0.1)) + (all ? this.lookPay * this.pieces.length : 0);
     this.earn(coins);
     if (this.pieces.every((id) => this.s.seen.includes(id))) this.secret('paintings');
-    return { coins, all };
+    return { coins, all, streak };
   }
 
   buy(id: ItemId, n = 1) {

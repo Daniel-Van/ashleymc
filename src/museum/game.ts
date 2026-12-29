@@ -12,7 +12,7 @@ import { icon } from './items';
 import { T, loadPixels, view, type Door, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
 import { DRESSES, DRINKS, ITEMS, KEY, Life, short } from './life';
 import { Link } from './link';
-import { play } from './sound';
+import { cafeMusic, play } from './sound';
 import { EMOTES, drawFrogWear, drawWear } from './wear';
 import type { Emote, Place, Stance, Style } from './wire';
 import { buildYard } from './yard';
@@ -194,6 +194,7 @@ class Game implements Player {
     this.world = world;
     this.life.onFarm = world.name === 'farm';
     this.life.inCafe = world.name === 'cafe';
+    cafeMusic(this.life.inCafe);
     if (this.hooks.day) this.life.changed();
     if (world.name === 'farm') this.life.finish('farm');
     this.zone = '';

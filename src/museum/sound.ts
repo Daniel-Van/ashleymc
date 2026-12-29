@@ -27,7 +27,7 @@ export function wake() {
   if (audio.state === 'suspended') audio.resume();
 }
 
-function note(freq: number, at = 0, long = 0.12, loud = 0.16, shape: OscillatorType = 'triangle', slide = 1) {
+function note(freq: number, at = 0, long = 0.12, loud = 0.16, shape: OscillatorType = 'triangle', slide = 1, to = out) {
   const t = audio!.currentTime + at;
   const osc = audio!.createOscillator();
   const gain = audio!.createGain();
@@ -37,12 +37,12 @@ function note(freq: number, at = 0, long = 0.12, loud = 0.16, shape: OscillatorT
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(loud, t + 0.008);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
-  osc.connect(gain).connect(out);
+  osc.connect(gain).connect(to);
   osc.start(t);
   osc.stop(t + long + 0.02);
 }
 
-function noise(freq: number, at = 0, long = 0.08, loud = 0.12, q = 1) {
+function noise(freq: number, at = 0, long = 0.08, loud = 0.12, q = 1, to = out) {
   const t = audio!.currentTime + at;
   const source = audio!.createBufferSource();
   const filter = audio!.createBiquadFilter();
@@ -53,7 +53,7 @@ function noise(freq: number, at = 0, long = 0.08, loud = 0.12, q = 1) {
   filter.Q.value = q;
   gain.gain.setValueAtTime(loud, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
-  source.connect(filter).connect(gain).connect(out);
+  source.connect(filter).connect(gain).connect(to);
   source.start(t, Math.random() * 0.5, long + 0.02);
 }
 
@@ -88,6 +88,16 @@ export function play(name: Name) {
   SOUNDS[name]();
 }
 
+export function prize(streak: number, all: boolean) {
+  if (!audio || !on || audio.state !== 'running') return;
+  const up = 2 ** (Math.min(streak - 1, 12) / 12);
+  note(90, 0, 0.35, 0.25, 'sine', 0.5);
+  [523, 659, 784, 1047].forEach((f, i) => { note(f * up, i * 0.065, 0.45, 0.1); note(f * up * 2, i * 0.065, 0.2, 0.025, 'square'); });
+  for (let i = 0; i < 20; i++) note((1500 + i * 45 + Math.random() * 500) * up, 0.28 + i * 0.045, 0.09, 0.035, 'square');
+  note(2093 * up, 1.2, 0.7, 0.07, 'sine');
+  if (all) play('jackpot');
+}
+
 export function chime(step: number) {
   if (audio && on && audio.state === 'running') note([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568][step % 9], 0, 0.3, 0.1);
 }
@@ -106,4 +116,61 @@ export function toggleTune() {
     if (beat % 4 === 0) for (const step of [[0, 4], [-3, 0], [5, 9], [-5, 2]][Math.floor(beat / 4) % 4]) note(key(step - 12), 0, 1.7, 0.045);
     beat++;
   }, 430);
+}
+
+// Semitones from F. Each bar is 16 steps.
+const CAFE = {
+  roots: [5, 4, 9, 7, 5, 4, 2, 7],
+  chords: [[9, 12, 16], [7, 11, 14], [12, 16, 19], [11, 14, 17], [9, 12, 16], [7, 11, 14], [9, 12, 17], [11, 14, 17]],
+  lead: [
+    [[0, 12], [3, 9], [6, 12], [8, 14], [11, 12], [14, 9]], [[0, 7], [3, 9], [6, 7], [10, 4]],
+    [[0, 9], [3, 12], [6, 9], [8, 16], [11, 14], [14, 12]], [[2, 14], [4, 12], [6, 11], [8, 7]],
+    [[0, 12], [3, 9], [6, 12], [8, 17], [11, 16], [14, 12]], [[0, 16], [4, 14], [7, 12], [10, 11]],
+    [[0, 9], [3, 12], [6, 14], [8, 12], [11, 9], [14, 5]], [[0, 7], [3, 11], [6, 14], [10, 19], [12, 17], [14, 14]],
+  ],
+  bass: [[0, 0], [3, 0], [6, 12], [8, 0], [10, 12], [13, 7], [14, 12]],
+};
+const STEP = 60 / 108 / 4;
+let band: { timer: number; bus: GainNode } | null = null;
+
+export function cafeMusic(want: boolean) {
+  if (!want) {
+    if (!band || !audio) return;
+    clearInterval(band.timer);
+    band.bus.gain.setTargetAtTime(0, audio.currentTime, 0.15);
+    band = null;
+    return;
+  }
+  if (band) return;
+  wake();
+  if (!audio) return;
+  stopTune();
+  const bus = audio.createGain();
+  bus.gain.value = 1.4;
+  bus.connect(out);
+  let step = 0;
+  let due = 0;
+  const pitch = (n: number) => 349.2 * 2 ** (n / 12);
+  const strike = (at: number) => {
+    const s = step % 16;
+    const bar = Math.floor(step / 16) % 8;
+    const lap = Math.floor(step / 128);
+    if (s % 4 === 0) note(120, at, 0.13, 0.22, 'sine', 0.4, bus);
+    if (s % 8 === 4) noise(1700, at, 0.11, 0.11, 0.8, bus);
+    if (s % 2 === 0) noise(7000, at, s % 4 === 2 ? 0.09 : 0.03, s % 4 === 2 ? 0.05 : 0.025, 1, bus);
+    for (const [on, up] of CAFE.bass) if (on === s) note(pitch(CAFE.roots[bar] + up - 36), at, 0.2, 0.17, 'triangle', 1, bus);
+    if ([2, 6, 11].includes(s)) for (const n of CAFE.chords[bar]) note(pitch(n - 12), at, 0.14, 0.035, 'square', 1, bus);
+    if (lap % 4 === 3 && bar < 4) return;
+    for (const [on, n] of CAFE.lead[bar]) if (on === s) {
+      note(pitch(n), at, 0.32, 0.085, 'triangle', 1, bus);
+      if (lap % 2) note(pitch(n + 12), at, 0.16, 0.022, 'sine', 1, bus);
+    }
+  };
+  const timer = window.setInterval(() => {
+    if (!audio || audio.state !== 'running' || document.hidden) return;
+    const now = audio.currentTime;
+    if (due < now) due = now + 0.06;
+    for (; due < now + 0.3; step++, due += STEP) strike(due - now + (step % 2 ? STEP * 0.16 : 0));
+  }, 60);
+  band = { timer, bus };
 }

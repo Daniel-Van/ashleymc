@@ -50,12 +50,13 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     <div class="body"></div>
   </dialog>
 
-  <dialog class="piece" aria-labelledby="piece-title" tabindex="-1" autofocus>
-    <div class="hang"><div class="stage hung"><canvas></canvas><img alt="" /></div></div>
+  <dialog class="piece" aria-labelledby="piece-title" tabindex="-1">
+    <div class="hang"><div class="stage"><canvas></canvas><img alt="" /><p class="gold" aria-hidden="true"></p></div></div>
     <div class="label">
       <h2 id="piece-title"></h2>
       <p class="facts"></p>
       <div class="words"></div>
+      <div class="today"><span></span><i aria-hidden="true"><b></b></i></div>
       <div class="ways"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
     </div>
   </dialog>
@@ -72,7 +73,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import { iconUrl } from '../museum/items';
   import { playEntrance } from '../museum/entrance';
   import { short } from '../museum/life';
-  import { play, setSound, soundOn, stopTune, wake } from '../museum/sound';
+  import { play, prize, setSound, soundOn, stopTune, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
 
   const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
@@ -88,6 +89,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   const stage = $('.stage');
   const pixels = stage.querySelector('canvas')!;
   const photo = stage.querySelector('img')!;
+  const gold = stage.querySelector<HTMLElement>('.gold')!;
+  const today = $('.today');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const touch = matchMedia('(pointer: coarse)').matches;
   const seen = new Set<string>();
@@ -225,7 +228,48 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   let openedAt = 0;
   let openPiece = '';
   let finished = false;
-  let owed: { coins: number; all: boolean; spot: Spot } | null = null;
+  let owed: { coins: number; all: boolean; streak: number; spot: Spot } | null = null;
+  function tally(n: number) {
+    today.querySelector('span')!.textContent = `${n} of ${life.pieces.length} today`;
+    today.querySelector('b')!.style.scale = `${n / life.pieces.length} 1`;
+  }
+  function pay() {
+    if (!owed) return;
+    const { coins, all, streak } = owed;
+    owed = null;
+    prize(streak, all);
+    tally(streak);
+    const total = Object.assign(document.createElement('b'), { textContent: `+${short(coins)}` });
+    const cheer = all ? 'Every painting today!' : streak > 1 ? `${streak} in a row` : '';
+    gold.replaceChildren(total, ...(cheer ? [Object.assign(document.createElement('span'), { textContent: cheer })] : []));
+    if (calm.matches) return;
+    dialog.classList.toggle('all', all);
+    dialog.classList.add('won');
+    total.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.5) rotate(-4deg)', opacity: 1, offset: 0.45 }, { transform: 'scale(.92) rotate(1deg)', offset: 0.75 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
+    const from = performance.now();
+    const roll = (now: number) => {
+      const k = Math.min(1, (now - from) / (all ? 2200 : 1100));
+      total.textContent = `+${short(Math.round(coins * (1 - (1 - k) ** 3)))}`;
+      if (k < 1 && total.isConnected) requestAnimationFrame(roll);
+    };
+    requestAnimationFrame(roll);
+    const { width, height } = stage.getBoundingClientRect();
+    const reach = Math.max(width, 320);
+    const waves = all ? 4 : 2;
+    for (let i = 0; i < waves * 34; i++) {
+      const drop = document.createElement('i');
+      if (i % 4 === 3) drop.className = 'spark';
+      gold.append(drop);
+      const x = (Math.random() - 0.5) * reach * 1.9;
+      const up = -height * (0.25 + Math.random() * 0.6);
+      const spin = () => `rotateY(${Math.round(Math.random() * 900)}deg)`;
+      drop.animate(
+        [{ transform: 'translate(0, 0) scale(.3)', opacity: 1, easing: 'cubic-bezier(.15,.7,.4,1)' }, { transform: `translate(${x * 0.7}px, ${up}px) scale(1.15) ${spin()}`, opacity: 1, offset: 0.38, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${x}px, ${height * 0.8}px) ${spin()}`, opacity: 0 }],
+        { duration: 1100 + Math.random() * 800, delay: (i % waves) * 380 + Math.random() * 160, fill: 'both' },
+      ).onfinish = () => drop.remove();
+    }
+  }
+
   async function showPiece(spot: Spot) {
     const piece = spot.piece!;
     const mine = ++run;
@@ -234,6 +278,9 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     seen.add(piece.id);
     const paid = life.look(piece.id);
     owed = paid.coins ? { ...paid, spot } : null;
+    gold.replaceChildren();
+    dialog.classList.remove('won', 'all');
+    tally(life.pieces.length - life.unlooked.length - (owed ? 1 : 0));
     openedAt = performance.now();
     openPiece = piece.title;
     track('museum_artwork_opened', { artwork: piece.title, seen: seen.size });
@@ -256,11 +303,12 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     };
     draw(small, small.width);
     dialog.showModal();
+    dialog.focus();
     photo.src = piece.full;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const [loaded] = await Promise.all([photo.decode().then(() => true, () => false), wait(calm.matches ? 0 : 420)]);
     if (mine !== run) return;
-    if (!loaded) return;
+    if (!loaded) return pay();
     if (!calm.matches) {
       for (const w of [72, 104, 152, 224, 340, 520]) {
         draw(photo, w);
@@ -269,6 +317,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       }
     }
     photo.style.opacity = '1';
+    pay();
   }
 
   dialog.addEventListener('close', () => {
@@ -504,24 +553,48 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .body :global(.dresses button[aria-pressed=true]) { border-color: #b03a66; }
   .body :global(.dresses i) { width: 2.6rem; height: 2.8rem; background: linear-gradient(var(--main) 82%, var(--shade) 0); clip-path: polygon(30% 0, 40% 10%, 60% 10%, 70% 0, 72% 40%, 100% 100%, 0 100%, 28% 40%); }
 
-  .piece { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: clamp(1.25rem, 4vw, 4rem); border: 0; overflow: hidden; background: #eeeeec; color: #22211f; }
+  .piece { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: clamp(1.25rem, 4vw, 4rem); border: 0; overflow: hidden; background: radial-gradient(circle at 40% 45%, #4b3340, #1c121d 72%); color: #fbf4e6; }
   .piece[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(15rem, 20rem); gap: clamp(1.5rem, 4vw, 4rem); animation: arrive .35s ease-out; }
   @keyframes arrive { from { opacity: 0; } }
-  .hang { container-type: size; display: grid; place-items: center; }
-  .stage { position: relative; aspect-ratio: var(--ratio); width: min(100cqw, 100cqh * var(--ratio)); }
+  .hang { container-type: size; display: grid; place-items: center; margin: 11px; }
+  .stage { position: relative; aspect-ratio: var(--ratio); width: min(100cqw, 100cqh * var(--ratio)); box-shadow: 0 0 0 2px #2c1a22, 0 0 0 9px #d9a63a, 0 0 0 11px #2c1a22, 0 1.6rem 3rem rgb(0 0 0 / .5); }
   .stage canvas, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stage canvas { image-rendering: pixelated; }
   .stage img { transition: opacity .35s; }
+  .stage::before, .stage::after { content: ''; position: absolute; left: 50%; top: 50%; width: 170vmax; aspect-ratio: 1; margin: -85vmax; z-index: -1; opacity: 0; pointer-events: none; mask: radial-gradient(closest-side, #000 25%, #0000 85%); }
+  .stage::before { background: repeating-conic-gradient(rgb(255 200 70 / .6) 0 8deg, #0000 8deg 22.5deg); }
+  .stage::after { background: repeating-conic-gradient(rgb(255 240 170 / .4) 0 4deg, #0000 4deg 18deg); }
+  .won .stage::before { animation: rays 3.2s ease-out; }
+  .won .stage::after { animation: back 3.2s ease-out; }
+  .won .stage { animation: thump .6s ease-out, glow 3.2s ease-out; }
+  .won .stage img { animation: flash .8s ease-out; }
+  .all .stage::before, .all .stage::after { animation-duration: 5.5s; }
+  @keyframes rays { 0% { opacity: 0; transform: scale(.3); } 14% { opacity: 1; } 65% { opacity: .85; } 100% { opacity: 0; transform: rotate(80deg); } }
+  @keyframes back { 0% { opacity: 0; transform: scale(.3); } 14% { opacity: 1; } 65% { opacity: .85; } 100% { opacity: 0; transform: rotate(-60deg); } }
+  @keyframes thump { 0% { transform: none; } 25% { transform: scale(1.035) rotate(-.5deg); } 55% { transform: scale(.99) rotate(.3deg); } 100% { transform: none; } }
+  @keyframes glow { 12% { box-shadow: 0 0 0 2px #2c1a22, 0 0 0 9px #ffe58a, 0 0 0 11px #2c1a22, 0 0 5rem 1.6rem rgb(255 205 80 / .9); } }
+  @keyframes flash { 0% { filter: brightness(2) saturate(1.3); } 100% { filter: none; } }
+  .gold { position: absolute; inset: 0; max-width: none; display: grid; place-content: end center; justify-items: center; pointer-events: none; z-index: 2; }
+  .gold :global(b) { font: 400 clamp(3.6rem, 10vw, 7rem)/1 var(--pixel); color: #ffd95a; -webkit-text-stroke: .5rem #4d3048; paint-order: stroke fill; margin-bottom: -.35em; }
+  .gold :global(span) { order: -1; font: 400 clamp(1.7rem, 3vw, 2.4rem)/1 var(--pixel); color: #fffdf4; -webkit-text-stroke: .4rem #4d3048; paint-order: stroke fill; margin-bottom: .4rem; white-space: nowrap; }
+  .won .gold :global(:is(b, span)) { animation: leave .5s 2.8s forwards; }
+  .all .gold :global(:is(b, span)) { animation-delay: 5s; }
+  @keyframes leave { to { opacity: 0; } }
+  .gold :global(i) { position: absolute; left: calc(50% - .8rem); top: 45%; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1ab 18%, #efc04a 20% 62%, #d39a2c 64%); border: 3px solid #4d3048; }
+  .gold :global(.spark) { border: 0; border-radius: 0; background: #fff3b0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+  .today { display: grid; gap: .45rem; font-weight: 600; }
+  .today i { height: .55rem; border-radius: 1rem; background: rgb(255 255 255 / .16); overflow: hidden; }
+  .today b { display: block; height: 100%; border-radius: 1rem; background: #ffd95a; transform-origin: left; transition: scale .7s cubic-bezier(.16, 1, .3, 1); }
   .label { align-self: end; display: grid; gap: .7rem; }
   .label h2 { font-size: clamp(1.8rem, 2.6vw, 2.6rem); }
-  .facts { color: #5c5a55; }
+  .facts { color: #d3c5b6; }
   .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden; }
   .words :global(p + p) { margin-top: .7em; }
   .ways { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
   .ways > * { min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 600 1rem var(--text); text-decoration: underline 1px; text-underline-offset: .3em; cursor: pointer; }
   .ways > :hover { text-decoration-thickness: 2px; }
   .piece:focus { outline: none; }
-  .piece :focus-visible { outline-color: #22211f; }
+  .piece :focus-visible { outline-color: #ffd95a; }
   @media (max-width: 52rem) {
     .powers { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); left: .6rem; }
     .wave { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); right: .6rem; }
@@ -532,6 +605,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     .hud { flex-wrap: wrap; gap: .4rem; padding-inline: .6rem; }
     .goal { top: calc(max(.9rem, env(safe-area-inset-top)) + 6.8rem); right: auto; left: .8rem; font-size: 1.15rem; }
   }
+  @media (max-width: 52rem) and (max-height: 42rem) { .words { -webkit-line-clamp: 2; } .piece[open] { gap: .8rem; } }
   @media (max-height: 34rem) {
     .piece[open] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(13rem, 18rem); }
     .words { -webkit-line-clamp: 3; }
