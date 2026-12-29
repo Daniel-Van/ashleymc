@@ -63,7 +63,7 @@ export async function loadPixels(pieces: Piece[]): Promise<Map<string, HTMLCanva
       const image = new Image();
       image.src = p.small;
       try {
-        await image.decode();
+        await Promise.race([image.decode(), new Promise((_, fail) => setTimeout(fail, 5000))]);
         out.set(p.id, pixelate(image, w, h));
       } catch {
         const [blank, ctx] = sheet(w, h);

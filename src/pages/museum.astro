@@ -7,9 +7,19 @@ const works = await allWorks();
 ---
 
 <Page title="Museum" description="A tiny pixel museum you can walk around" wall="green" bare>
+  <script is:inline>
+    // Browsers keep this page for a few minutes, so after an update it can ask for a script that is gone.
+    addEventListener('error', (e) => {
+      const url = new URL(location.href);
+      if (e.target?.tagName !== 'SCRIPT' || url.searchParams.has('fresh')) return;
+      url.searchParams.set('fresh', Date.now());
+      location.replace(url);
+    }, true);
+    setTimeout(() => document.querySelector('.loading a')?.removeAttribute('hidden'), 9000);
+  </script>
   <h1 class="hidden">Museum</h1>
   <div class="view"><canvas aria-label="A pixel-art museum where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
-  <p class="loading">Opening the doors</p>
+  <p class="loading">Opening the doors<a href={link('/museum/')} hidden>Try again</a></p>
   <div class="hud">
     <a class="chip" href={link('/')}>Leave</a>
     <span class="chip count" hidden></span>
@@ -195,7 +205,9 @@ const works = await allWorks();
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .view { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; cursor: pointer; }
   .view canvas { image-rendering: pixelated; }
-  .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; font: 400 1.5rem var(--pixel); background: #6bb07a; color: #193a21; }
+  .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; justify-items: center; gap: 1rem; font: 400 1.5rem var(--pixel); background: #6bb07a; color: #193a21; }
+  .loading a { color: inherit; padding: .6rem; }
+  .loading a[hidden] { display: none; }
   .hud { position: fixed; inset: 0 0 auto; display: flex; gap: .6rem; padding: max(.9rem, env(safe-area-inset-top)) 1rem 0; pointer-events: none; }
   .hud > * { pointer-events: auto; }
   .hud .count { margin-inline: auto 0; }
