@@ -37,7 +37,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   <p class="chip hint" hidden></p>
   <button class="chip act" type="button" hidden></button>
   <div class="powers"><button class="chip fly" type="button" hidden><span>Fly</span></button><button class="chip jump" type="button" hidden><span>Teleport</span></button></div>
-  <div class="wave" role="group" aria-label="Say something" hidden></div>
+  <div class="wave" hidden><div class="says" id="says" role="group" aria-label="Say something"></div><button type="button" class="chat" aria-label="Say something" aria-controls="says" aria-expanded="false"></button></div>
   <div class="bar" role="toolbar" aria-label="Items" hidden></div>
 
   <div class="talk" role="dialog" aria-labelledby="talk-who" hidden>
@@ -110,6 +110,11 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   const day = $('.day');
   const here = $('.here');
   const wave = $('.wave');
+  const says = $('.says');
+  const chat = $<HTMLButtonElement>('.chat');
+  chat.append(Object.assign(document.createElement('img'), { src: iconUrl('chat'), alt: '', width: 34, height: 34, draggable: false }));
+  chat.addEventListener('click', () => { chat.ariaExpanded = String(chat.ariaExpanded === 'false'); play('soft'); chat.blur(); });
+  $('.view').addEventListener('pointerdown', () => { chat.ariaExpanded = 'false'; });
   const sound = $<HTMLButtonElement>('.sound');
   hint.textContent = touch ? 'Tap or hold to walk' : 'Arrow keys, WASD or click to walk';
 
@@ -120,7 +125,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     wave.hidden = !words.length;
     if (words.join() === spoken) return;
     spoken = words.join();
-    wave.replaceChildren(...words.map((word) => {
+    says.replaceChildren(...words.map((word) => {
       const name = word === 'hi' ? 'Say hi' : word === 'heart' ? 'Heart' : STICKERS.find(({ id }) => id === word)!.name;
       const button = Object.assign(document.createElement('button'), { type: 'button', value: word, title: name });
       button.setAttribute('aria-label', name);
@@ -466,7 +471,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   }
   talkNext.addEventListener('click', () => (lines.length ? sayLine() : endTalk()));
 
-  wave.addEventListener('click', (e) => {
+  says.addEventListener('click', (e) => {
     const button = (e.target as HTMLElement).closest('button');
     if (!button) return;
     game.emote(button.value as Emote);
@@ -532,7 +537,12 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 
   .hud .day { gap: .9rem; }
   .hud .here[hidden] + .day { margin-left: auto; }
-  .wave { position: fixed; right: 1rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); display: grid; grid-template-columns: repeat(2, auto); gap: .4rem; }
+  .wave { position: fixed; right: 1rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); display: grid; justify-items: end; gap: .8rem; pointer-events: none; }
+  .wave > * { pointer-events: auto; }
+  .says { position: relative; display: grid; grid-template-columns: repeat(3, auto); gap: .3rem; padding: .5rem; border: 3px solid #4d3048; border-radius: 1.1rem; background: #fffaf4; transform-origin: calc(100% - 1.5rem) 100%; animation: say .18s ease-out; }
+  .says::after { content: ''; position: absolute; right: 1.1rem; bottom: -.55rem; width: .8rem; height: .8rem; border: solid #4d3048; border-width: 0 3px 3px 0; background: #fffaf4; transform: rotate(45deg); }
+  .says:has(+ [aria-expanded='false']) { display: none; }
+  @keyframes say { from { transform: scale(.5); opacity: 0; } }
   .powers { position: fixed; left: 1rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); display: grid; gap: .5rem; justify-items: start; }
   .powers :global(img) { image-rendering: pixelated; }
   .powers button { cursor: pointer; touch-action: manipulation; }
@@ -723,6 +733,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   }
   @media (max-width: 52rem) and (max-height: 42rem) { .words { -webkit-line-clamp: 2; } .piece[open] { gap: .8rem; } }
   @media (max-height: 34rem) {
+    .wave { grid-auto-flow: column; align-items: end; }
+    .says::after { right: -.55rem; bottom: 1rem; border-width: 3px 3px 0 0; }
     .hint, .hint:has(+ .act:not([hidden])), .toast, .toast:has(~ .powers .chip:not([hidden]), ~ .wave:not([hidden])) { bottom: auto; top: calc(max(.6rem, env(safe-area-inset-top)) + 3.8rem); }
     .piece[open] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(13rem, 18rem); }
     .words { -webkit-line-clamp: 3; }
