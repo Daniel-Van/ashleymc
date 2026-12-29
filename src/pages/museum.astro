@@ -8,7 +8,7 @@ const works = await allWorks();
 
 <Page title="Museum" description="A tiny pixel museum you can walk around" wall="green" bare>
   <h1 class="hidden">Museum</h1>
-  <div class="view"><canvas aria-label="A pixel-art museum with a character you can walk around. Every piece is also on the Work page."></canvas></div>
+  <div class="view"><canvas aria-label="A pixel-art museum where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
   <p class="loading">Opening the doors</p>
   <div class="hud">
     <a class="chip" href={link('/')}>Leave</a>
@@ -191,34 +191,34 @@ const works = await allWorks();
 </script>
 
 <style>
-  :global(body) { overflow: hidden; background: #140d18; font-family: var(--text); }
+  :global(body) { overflow: hidden; background: #6bb07a; font-family: var(--text); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .view { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; cursor: pointer; }
   .view canvas { image-rendering: pixelated; }
-  .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; font: 400 1.5rem var(--pixel); background: #140d18; color: var(--butter); }
+  .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; font: 400 1.5rem var(--pixel); background: #6bb07a; color: #193a21; }
   .hud { position: fixed; inset: 0 0 auto; display: flex; gap: .6rem; padding: max(.9rem, env(safe-area-inset-top)) 1rem 0; pointer-events: none; }
   .hud > * { pointer-events: auto; }
   .hud .count { margin-inline: auto 0; }
   .hud a:last-child { margin-left: auto; }
   .hud .count:not([hidden]) + a { margin-left: 0; }
 
-  .chip, .talk, .note { background: #f6e3b4; color: #3a2126; border: 4px solid #8a5636; box-shadow: inset 0 0 0 2px #e0b26d, 0 0 0 2px #2c1a22; }
+  .chip, .talk, .note { background: #f6ead7; color: #4d3048; border: 3px solid #4d3048; border-radius: 1.1rem; box-shadow: inset 0 -4px 0 #e3b1bf; }
   .chip { display: inline-flex; align-items: center; gap: .7rem; min-height: 2.9rem; padding: .2rem .95rem; font: 400 1.15rem/1.2 var(--pixel); text-decoration: none; }
   .chip[hidden] { display: none; }
-  a.chip:hover, button.chip:hover { background: #fff3cf; }
+  a.chip:hover, button.chip:hover { background: #fbf3e6; }
   .hint, .act { position: fixed; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); }
   .hint { bottom: 7.2rem; }
   .act { cursor: pointer; background: var(--butter); font-size: 1.3rem; min-height: 3.3rem; }
   .act.away { visibility: hidden; }
-  .act :global(kbd) { font: inherit; background: #3a2126; color: #f6e3b4; padding: .05rem .5rem; }
-  .banner { position: fixed; top: 17%; left: 50%; opacity: 0; transform: translateX(-50%); font: 400 clamp(2.2rem, 6vw, 4rem)/1 var(--pixel); color: #fffdf4; text-shadow: 0 3px 0 #2c1a22, 0 -2px 0 #2c1a22, 3px 0 0 #2c1a22, -3px 0 0 #2c1a22; pointer-events: none; white-space: nowrap; }
+  .act :global(kbd) { font: inherit; background: #4d3048; color: #f6ead7; padding: .05rem .5rem; border-radius: .5rem; }
+  .banner { position: fixed; top: 17%; left: 50%; opacity: 0; transform: translateX(-50%); font: 400 clamp(2.2rem, 6vw, 4rem)/1 var(--pixel); color: #fffdf4; text-shadow: 0 3px 0 #4d3048, 0 -2px 0 #4d3048, 3px 0 0 #4d3048, -3px 0 0 #4d3048; pointer-events: none; white-space: nowrap; }
 
   .talk { position: fixed; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); padding: 1.2rem 1.4rem 1rem; display: grid; gap: .5rem; }
   .talk[hidden] { display: none; }
   .talk strong { font: 600 1.35rem var(--pixel); color: #9e1248; }
   .talk p { font: 400 1.4rem/1.35 var(--pixel); min-height: 4.1em; }
   .talk div { display: flex; justify-content: flex-end; align-items: center; gap: 1.4rem; font: 400 1.15rem var(--pixel); }
-  .talk button, .back { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #2c1a22; background: #9e1248; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
+  .talk button, .back { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #4d3048; border-radius: .9rem; background: #b03a66; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
   .talk button:hover, .back:hover { background: #7f1540; }
 
   dialog { margin: auto; padding: 1.5rem; border: 0; background: none; color: inherit; max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; }
