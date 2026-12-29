@@ -23,7 +23,7 @@ const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]
     </div>
     <div class="ways">
       <a class="button" href={link('/work/')}>See the work</a>
-      <a class="button quiet" href={link('/museum/')}>Enter the museum</a>
+      <a class="button quiet" href={link('/museum/')}>Come inside</a>
     </div>
   </section>
 
@@ -40,13 +40,13 @@ const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]
       </section>
       {r === 0 && (
         <section class="door wall-green">
-          <a class="screen" href={link('/museum/')} aria-label="Enter the museum">
+          <a class="screen" href={link('/museum/')} aria-label="Come inside">
             <canvas data-museum="preview"></canvas>
           </a>
           <div class="door-text">
             <h2>Walk around inside</h2>
-            <p>Every piece here also hangs in a tiny pixel museum. Walk up to one and it turns back into the real thing.</p>
-            <a class="button" href={link('/museum/')}>Enter the museum</a>
+            <p>Every piece here also hangs in a tiny pixel house, with a garden to look after. Walk up to one and it turns back into the real thing.</p>
+            <a class="button" href={link('/museum/')}>Come inside</a>
           </div>
         </section>
       )}

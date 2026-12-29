@@ -1,0 +1,305 @@
+import { gardenTree, px, random, sheet } from './art';
+import { LINE, blob, blobs, drawCritter } from './critters';
+import { drawCrop, icon } from './items';
+import { T, bench, box, heart, shadow, sign, sprite, stand, type MuseumData, type Player, type World } from './kit';
+import type { Life } from './life';
+import { play } from './sound';
+
+const COLS = 44;
+const ROWS = 27;
+const SOIL = { cx: 4, cy: 14, w: 8, h: 4 };
+const TREES: [x: number, y: number, seed: number, apples: boolean][] = [
+  [9.5, 11.6, 4, true], [2.5, 12.4, 9, false], [34.5, 11.6, 15, true], [41.2, 12.6, 22, false],
+  [2.6, 23.2, 41, false], [14.5, 24.6, 12, true], [41, 23.6, 33, false],
+];
+
+export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
+  const wide = COLS * T;
+  const mid = wide / 2;
+  const foot = 11 * T;
+  const [base, ctx] = sheet(wide, ROWS * T);
+  const rand = random(8);
+  const world: World = {
+    name: 'garden', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS), base, under: [], things: [], spots: [], over: [], glow: [], zones: [],
+    start: [mid, 14.4 * T],
+    door: { x: mid, y: foot, open: 0 },
+    exits: [{ x: mid - 12, y: foot - 6, w: 24, h: 8 }],
+    soil: SOIL,
+  };
+  const block = (cx: number, cy: number, w = 1, h = 1) => {
+    for (let y = Math.floor(cy); y < cy + h; y++) for (let x = Math.floor(cx); x < cx + w; x++) world.solid[y * COLS + x] = 1;
+  };
+
+  px(ctx, '#9dca86', 0, 0, wide, ROWS * T);
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * wide;
+    const y = rand() * ROWS * T;
+    const c = rand() > 0.5 ? '#add692' : '#8ebd7c';
+    px(ctx, c, x, y, 1, 3); px(ctx, c, x + 2, y + 1, 1, 2);
+  }
+  const path = (inside: (x: number, y: number, grow: number) => boolean) => {
+    for (const [grow, color] of [[1.5, '#cb9d7b'], [0, '#eeca95']] as const)
+      for (let y = foot - 8; y < ROWS * T; y++) for (let x = 0; x < wide; x++) if (inside(x, y, grow)) px(ctx, color, x, y);
+  };
+  const wave = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
+  const cross = 20.6 * T;
+  const paved = (x: number, y: number, g: number) =>
+    (Math.abs(x - mid) < 21 + wave(y) + g && y < cross + 12) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g);
+  path(paved);
+  for (let i = 0; i < 260; i++) {
+    const x = rand() * wide;
+    const y = foot + rand() * 12 * T;
+    if (paved(x, y, -5)) px(ctx, rand() > 0.5 ? '#e0b684' : '#f6d8a3', x, y, 3, 2);
+  }
+
+  const pond = [36 * T, 17 * T];
+  const wobble = (y: number) => Math.sin(y / 4) * 2;
+  for (let y = -32; y <= 32; y++) px(ctx, '#e8cd92', pond[0] - 65 * Math.sqrt(1 - (y / 33) ** 2) - wobble(y), pond[1] + y, 130 * Math.sqrt(1 - (y / 33) ** 2) + wobble(y) * 2);
+  for (let y = -28; y <= 28; y++) px(ctx, y < -21 ? '#78b6c5' : '#8acad2', pond[0] - 60 * Math.sqrt(1 - (y / 29) ** 2) - wobble(y), pond[1] + y, 120 * Math.sqrt(1 - (y / 29) ** 2) + wobble(y) * 2);
+  for (const [x, y] of [[-30, 6], [16, 13], [30, -10]]) {
+    px(ctx, '#669e70', pond[0] + x, pond[1] + y, 13, 7); px(ctx, '#86bc7c', pond[0] + x + 1, pond[1] + y, 11, 5);
+  }
+  block(33, 15, 6, 4); block(32, 16, 8, 2);
+  world.under.push((c, t) => {
+    for (let i = 0; i < 7; i++) if (Math.sin(t * 1.4 + i * 1.7) > 0) px(c, '#b6e3e2', pond[0] - 42 + ((i * 29) % 80), pond[1] - 16 + ((i * 17) % 34), 7, 1);
+    const swim = Math.sin(t * 0.35) * 26;
+    c.save(); c.beginPath(); c.rect(pond[0] - 60, pond[1] - 50, 120, 52); c.clip();
+    drawCritter(c, 'duck', Math.round(pond[0] + swim), Math.round(pond[1] + 8 + Math.sin(t * 2)), Math.cos(t * 0.35) > 0 ? 'right' : 'left', 0, 0, t % 3.7 < 0.13);
+    c.restore();
+    px(c, '#b6e3e2', pond[0] + swim - 11, pond[1] + 2, 22, 1); px(c, '#d5f0ee', pond[0] + swim - 8, pond[1] + 1, 16, 1);
+  });
+  const dip = (p: Player, x: number, y: number) => { life.fill(); play('fill'); p.burst('water', x, y, 10); p.pop('can', [x, y]); };
+  for (const [x, y, dx, dy] of [[31.3, 17, 14, 0], [40.7, 17, -14, 0], [36, 19.7, 0, -16], [36, 14.6, 0, 14]])
+    world.spots.push({ x: x * T, y: y * T, hit: [pond[0] - 62, pond[1] - 28, 124, 56], label: 'Fill the can', marker: [x * T + dx, y * T + dy - 10], reach: 30, use: (p) => dip(p, x * T + dx, y * T + dy) });
+
+  const [sx, sy, sw, sh] = [SOIL.cx * T, SOIL.cy * T, SOIL.w * T, SOIL.h * T];
+  px(ctx, '#7f9f63', sx - 4, sy - 4, sw + 8, sh + 8); px(ctx, '#c99f75', sx - 2, sy - 2, sw + 4, sh + 4); px(ctx, '#d6ae82', sx, sy, sw, sh);
+  for (let i = 0; i < 130; i++) px(ctx, rand() > 0.5 ? '#c59a70' : '#e2bd93', sx + rand() * (sw - 3), sy + rand() * (sh - 2), 3, 1);
+  for (let x = sx - 6; x < sx + sw + 4; x += 11) for (const y of [sy - 8, sy + sh + 1]) { px(ctx, LINE, x, y, 9, 7); px(ctx, '#cdbfca', x + 1, y + 1, 7, 5); px(ctx, '#e5d9e1', x + 1, y + 1, 7, 2); }
+  world.under.push((c) => {
+    for (const [at, plot] of Object.entries(life.s.plots)) {
+      const [cx, cy] = at.split(',').map(Number);
+      const [x, y] = [cx * T, cy * T];
+      px(c, plot.wet ? '#6f4a42' : '#a57352', x + 1, y + 1, 14, 14); px(c, plot.wet ? '#6f4a42' : '#a57352', x, y + 2, 16, 12);
+      for (let v = 3; v < 14; v += 4) { px(c, plot.wet ? '#85594c' : '#bd8a65', x + 1, y + v, 14, 1); px(c, plot.wet ? '#5b3a37' : '#8d5f45', x + 1, y + v + 1, 14, 1); }
+    }
+  });
+  for (let cy = SOIL.cy; cy < SOIL.cy + SOIL.h; cy++) for (let cx = SOIL.cx; cx < SOIL.cx + SOIL.w; cx++) {
+    const at = `${cx},${cy}`;
+    const y = (cy + 1) * T - 3;
+    world.things.push({
+      y,
+      draw(c, t) {
+        const plot = life.s.plots[at];
+        if (!plot?.crop) return;
+        const close = Math.abs(walker.x - cx * T - 8) < 11 && Math.abs(walker.y - y) < 9;
+        const lean = close ? (walker.x < cx * T + 8 ? 2 : -2) : Math.sin(t * 1.3 + cx * 1.9 + cy) > 0.7 ? 1 : 0;
+        drawCrop(c, plot, cx * T, y, lean);
+        if (plot.stage === 3 && Math.sin(t * 3 + cx * 2 + cy) > 0.86) { px(c, '#fffaf0', cx * T + 13, y - 19, 1, 5); px(c, '#fffaf0', cx * T + 11, y - 17, 5, 1); }
+      },
+    });
+  }
+  const scarecrow = sprite(34, 46, (c) => {
+    px(c, LINE, 15, 18, 4, 28); px(c, '#c48f63', 16, 18, 2, 27); px(c, LINE, 2, 21, 30, 4); px(c, '#c48f63', 3, 22, 28, 2);
+    box(c, 7, 19, 20, 15, '#8d9cd6'); for (const [x, y] of [[10, 23], [19, 28]]) box(c, x, y, 6, 5, '#f392a4');
+    for (const x of [3, 28]) px(c, '#efd069', x, 20, 3, 6);
+    blobs(c, [[17, 12, 7, 6, '#f7e0b2']]); px(c, LINE, 13, 11, 2, 3); px(c, LINE, 19, 11, 2, 3); px(c, '#f28497', 11, 14, 2, 1); px(c, '#f28497', 21, 14, 2, 1); px(c, LINE, 16, 15, 3, 1);
+    px(c, LINE, 6, 5, 23, 4); px(c, '#dba878', 7, 6, 21, 2); px(c, LINE, 11, 0, 13, 6); px(c, '#dba878', 12, 1, 11, 5); px(c, '#e8606a', 12, 4, 11, 1);
+  });
+  world.things.push(stand(12.9 * T, 14.4 * T, scarecrow, 14));
+  block(12, 13);
+
+  const left = mid - 136;
+  const right = mid + 136;
+  for (let x = 4; x < wide; x += 25) {
+    blobs(ctx, [[x + 10, 5.4 * T, 13, 11, '#74ad74']]); blob(ctx, x + 8, 5.4 * T - 4, 8, 5, '#8fc488'); px(ctx, '#b6dd90', x + 4, 5.4 * T - 7, 4, 1);
+  }
+  px(ctx, '#74ad74', 0, 0, wide, 5 * T);
+  for (let i = 0; i < 260; i++) { const x = rand() * wide; px(ctx, rand() > 0.5 ? '#8fc488' : '#669e70', x, rand() * 5 * T, 4, 2); }
+
+  px(ctx, LINE, left - 1, 84, 274, foot - 84);
+  px(ctx, '#f8e6c6', left, 85, 272, foot - 86);
+  for (let y = 98; y < foot - 12; y += 11) px(ctx, '#ecd3ac', left, y, 272, 1);
+  px(ctx, '#cdbfca', left, foot - 13, 272, 12);
+  for (let x = left; x < right; x += 17) { px(ctx, '#e5d9e1', x + 1, foot - 12, 15, 4); px(ctx, '#a998ab', x + 16, foot - 13, 1, 12); }
+  for (const x of [left, right - 7]) { px(ctx, LINE, x - 1, 84, 9, foot - 84); px(ctx, '#e8b981', x, 85, 7, foot - 86); px(ctx, '#f6d3a0', x + 1, 85, 2, foot - 86); }
+
+  for (let y = 12; y < 100; y++) {
+    const half = 104 + (y - 12) * 0.5;
+    px(ctx, LINE, mid - half - 1, y, half * 2 + 2);
+    px(ctx, '#e58ca2', mid - half, y, half * 2);
+  }
+  for (let row = 0; row < 11; row++) {
+    const y = 13 + row * 8;
+    const half = 103 + row * 4;
+    for (let x = -half + (row % 2 ? 0 : 7); x < half - 13; x += 14) {
+      px(ctx, '#f0a5b6', mid + x + 1, y, 11, 5); px(ctx, '#f7bcc8', mid + x + 2, y, 8, 1); px(ctx, '#c96f88', mid + x, y + 6, 13, 1); px(ctx, '#c96f88', mid + x + 12, y, 1, 6);
+    }
+  }
+  px(ctx, LINE, mid - 107, 9, 214, 6); px(ctx, '#f6dea9', mid - 106, 10, 212, 4);
+  px(ctx, LINE, left + 58, 3, 26, 34); px(ctx, '#e49078', left + 59, 6, 24, 30); px(ctx, LINE, left + 55, 1, 32, 8); px(ctx, '#f6dea9', left + 56, 2, 30, 6);
+  for (let y = 12; y < 34; y += 7) for (let x = y % 14 > 6 ? 0 : 6; x < 22; x += 12) px(ctx, '#f3a489', left + 60 + x, y, Math.min(9, 22 - x), 5);
+  px(ctx, LINE, mid - 150, 99, 300, 7); px(ctx, '#f6dea9', mid - 149, 100, 298, 4); px(ctx, '#d6b898', mid - 149, 104, 298, 1);
+
+  for (const wx of [mid - 72, mid + 72]) {
+    for (let y = 0; y < 22; y++) px(ctx, LINE, wx - 4 - y, 30 + y, 9 + y * 2);
+    for (let y = 2; y < 21; y++) px(ctx, '#f6dea9', wx - 2 - y, 31 + y, 5 + y * 2);
+    px(ctx, LINE, wx - 19, 52, 39, 28); px(ctx, '#f8e6c6', wx - 18, 52, 37, 27);
+    blob(ctx, wx, 62, 11, 11, LINE); blob(ctx, wx, 62, 9, 9, '#f2d285'); px(ctx, '#fffaf0', wx - 9, 62, 19, 1); px(ctx, '#fffaf0', wx, 53, 1, 19); px(ctx, '#fbe7ad', wx - 6, 56, 4, 4);
+    world.glow.push({ x: wx, y: 62, r: 30, on: () => true });
+  }
+  for (const wx of [mid - 100, mid - 56, mid + 56, mid + 100]) {
+    const wy = 116;
+    for (const x of [wx - 24, wx + 16]) { box(ctx, x, wy - 2, 9, 34, '#8fc99b'); for (let y = wy + 2; y < wy + 28; y += 5) px(ctx, '#6aa878', x + 2, y, 5, 1); }
+    px(ctx, LINE, wx - 16, wy - 2, 33, 34); px(ctx, '#fffaf0', wx - 15, wy - 1, 31, 32); px(ctx, '#f2d285', wx - 13, wy + 1, 27, 28); px(ctx, '#fbe7ad', wx - 13, wy + 1, 27, 8);
+    px(ctx, '#fffaf0', wx, wy, 1, 30); px(ctx, '#fffaf0', wx - 14, wy + 14, 29, 1);
+    for (let i = 0; i < 7; i++) { px(ctx, '#f9c8d1', wx - 13, wy + 1 + i, 9 - i, 1); px(ctx, '#f9c8d1', wx + 5 + i, wy + 1 + i, 9 - i, 1); }
+    box(ctx, wx - 19, wy + 33, 39, 9, '#c48f63');
+    for (let i = 0; i < 9; i++) { px(ctx, '#6fae6b', wx - 17 + i * 4, wy + 29, 3, 5); px(ctx, ['#f2849e', '#fff4d0', '#efd069'][i % 3], wx - 17 + i * 4, wy + 26 + (i % 2) * 2, 3, 3); }
+    world.glow.push({ x: wx, y: wy + 14, r: 34, on: () => true });
+  }
+
+  px(ctx, LINE, mid - 27, 106, 54, foot - 106); px(ctx, '#f6dea9', mid - 26, 107, 52, foot - 107);
+  px(ctx, LINE, mid - 18, 121, 36, foot - 121); px(ctx, '#f3dd90', mid - 17, 122, 34, foot - 122); px(ctx, '#deb284', mid - 17, foot - 14, 34, 14);
+  sign(ctx, data.name.length <= 12 ? data.name : 'HOME', mid, 107);
+  world.things.push({
+    y: 0,
+    draw(c) {
+      const leaf = Math.round(34 - world.door.open * 27);
+      px(c, LINE, mid - 17, 122, leaf, foot - 122); px(c, '#8fc99b', mid - 16, 122, leaf - 2, foot - 123);
+      if (leaf < 14) return;
+      px(c, '#b9e0b0', mid - 16, 122, 2, foot - 123); box(c, mid - 11, 126, leaf - 12, 16, '#f3dd90'); px(c, '#6aa878', mid - 11, 147, leaf - 12, 1); px(c, '#6aa878', mid - 11, 162, leaf - 12, 1);
+      heart(c, '#f2849e', mid - 17 + Math.floor(leaf / 2), 154); px(c, '#efd069', mid - 17 + leaf - 5, 150, 2, 4);
+    },
+  });
+  px(ctx, LINE, mid - 29, foot - 3, 58, 9); px(ctx, '#cdbfca', mid - 28, foot - 2, 56, 7); px(ctx, '#e5d9e1', mid - 28, foot - 2, 56, 3);
+  world.over.push((c, t) => {
+    for (let i = 0; i < 4; i++) {
+      const rise = (t * 7 + i * 9) % 36;
+      c.fillStyle = `rgb(255 255 255 / ${0.5 * (1 - rise / 36)})`;
+      const r = 3 + rise / 9;
+      c.fillRect(Math.round(left + 68 + Math.sin(t + i) * 3 + rise * 0.4), Math.round(-rise), Math.round(r * 2), Math.round(r * 1.5));
+    }
+    if (!life.s.owned.includes('lights')) return;
+    for (let i = 0; i < 25; i++) {
+      const x = Math.round(mid - 146 + i * 12.2);
+      if (Math.abs(x - mid) < 34) continue;
+      const y = 107 + Math.round(Math.abs(Math.sin((i / 24) * Math.PI * 4)) * 6);
+      px(c, LINE, x - 6, y - 1, 12, 1);
+      const bright = Math.sin(t * 2 + i * 2.1) > -0.3;
+      px(c, bright ? ['#ffd1da', '#fff1ab', '#cfe0ff'][i % 3] : '#c9a9ae', x, y, 3, 4);
+    }
+  });
+  for (let i = 0; i < 4; i++) world.glow.push({ x: mid - 108 + i * 72, y: 110, r: 26, on: () => life.s.owned.includes('lights') });
+  block(0, 0, COLS, 6); block(13, 0, 18, 11);
+  for (const x of [COLS / 2 - 1, COLS / 2]) world.solid[10 * COLS + x] = 0;
+
+  for (const [x, y] of [[left + 14, foot + 6], [mid - 42, foot + 8], [mid + 42, foot + 8], [right - 14, foot + 6]]) {
+    blobs(ctx, [[x, y, 15, 8, '#74ad74']]); blob(ctx, x - 2, y - 3, 10, 4, '#8fc488');
+    for (let i = 0; i < 7; i++) { const fx = x - 12 + rand() * 22; const fy = y - 6 + rand() * 9; px(ctx, ['#f2849e', '#fff4d0', '#c3b5ea'][i % 3], fx, fy, 3, 3); px(ctx, '#efd069', fx + 1, fy + 1); }
+    block(x / T - 0.7, 11, 1);
+  }
+  for (let i = 0; i < 120; i++) {
+    const x = rand() * wide;
+    const y = 11.6 * T + rand() * 14 * T;
+    if (paved(x, y, 6) || (x > sx - 14 && x < sx + sw + 14 && y > sy - 14 && y < sy + sh + 12) || Math.hypot((x - pond[0]) / 70, (y - pond[1]) / 38) < 1) continue;
+    const c = ['#f2849e', '#f8eab5', '#efd069', '#9399d8'][Math.floor(rand() * 4)];
+    px(ctx, '#7fb279', x + 1, y + 2, 1, 3); px(ctx, c, x, y, 3, 1); px(ctx, c, x + 1, y - 1, 1, 3); px(ctx, '#b78826', x + 1, y);
+  }
+
+  TREES.forEach(([tx, ty, seed, apples], i) => {
+    const [x, y] = [tx * T, ty * T];
+    const tree = gardenTree(seed);
+    let shaken = -9;
+    let now = 0;
+    world.things.push({
+      y,
+      draw(c, t) {
+        now = t;
+        const shake = t - shaken < 0.5 ? Math.round(Math.sin((t - shaken) * 40) * 1.6) : 0;
+        c.fillStyle = 'rgb(20 40 20 / .24)'; c.fillRect(x - 22, y - 5, 44, 8); c.fillRect(x - 16, y - 7, 32, 12);
+        c.drawImage(tree, x - 32 + shake, y - 78);
+        if (apples && life.daily(`tree${i}`)) for (const [ax, ay] of [[-16, -46], [6, -58], [15, -38]]) c.drawImage(icon('apple'), 0, 0, 17, 17, x + ax + shake, y + ay, 11, 11);
+      },
+    });
+    block(tx - 0.45, ty - 0.6);
+    if (!apples) return;
+    world.spots.push({
+      x, y: y + 12, hit: [x - 24, y - 74, 48, 76], label: 'Shake the tree', marker: [x, y - 80], reach: 26,
+      use(p) {
+        shaken = now; play('dig'); p.burst('leaf', x, y - 46, 10);
+        if (life.gather(`tree${i}`, 'apple')) { life.give('apple'); p.pop('apple', [x, y - 40]); } else p.tell('More apples tomorrow');
+      },
+    });
+  });
+
+  const [nestX, nestY] = [29.4 * T, 14 * T];
+  const nest = sprite(30, 16, (c) => { blobs(c, [[15, 9, 12, 5, '#e3bd74']]); blob(c, 15, 7, 9, 3, '#a97f4c'); for (let i = 0; i < 9; i++) px(c, '#f5dc9c', 3 + i * 3, 8 + (i % 3) * 2, 3, 1); });
+  world.things.push({ y: nestY, draw(c) { shadow(c, nestX - 13, nestY, 26); c.drawImage(nest, nestX - 15, nestY - 15); if (life.daily('egg')) c.drawImage(icon('egg'), 0, 0, 17, 17, nestX - 6, nestY - 17, 12, 12); } });
+  block(29, 13);
+  world.spots.push({
+    x: nestX, y: nestY + 11, hit: [nestX - 16, nestY - 18, 32, 22], label: () => (life.daily('egg') ? 'Take the egg' : 'Look in the nest'), marker: [nestX, nestY - 20],
+    use(p) { if (life.gather('egg', 'egg')) { p.pop('egg', [nestX, nestY - 8]); play('pick'); } else p.tell('More eggs tomorrow'); },
+  });
+
+  const [shopX, shopY] = [29.5 * T, 24.6 * T];
+  const stall = sprite(76, 60, (c) => {
+    for (const x of [3, 69]) { px(c, LINE, x, 14, 5, 46); px(c, '#c48f63', x + 1, 14, 3, 45); }
+    px(c, LINE, 2, 38, 72, 21); px(c, '#eac290', 3, 39, 70, 5); px(c, '#c48f63', 3, 44, 70, 14); for (let x = 12; x < 70; x += 12) px(c, '#a9744f', x, 45, 1, 13);
+    for (let i = 0; i < 6; i++) { px(c, LINE, i * 12.6, 2, 14, 17); px(c, i % 2 ? '#fffaf0' : '#f2849e', i * 12.6 + 1, 3, 12, 13); px(c, i % 2 ? '#fffaf0' : '#f2849e', i * 12.6 + 3, 15, 8, 3); }
+    px(c, LINE, 0, 0, 76, 4); px(c, '#f6dea9', 1, 1, 74, 2);
+    c.drawImage(icon('carrot'), 8, 28, 14, 14); c.drawImage(icon('strawberry'), 23, 29, 13, 13); c.drawImage(icon('tulip'), 50, 27, 14, 14);
+  });
+  world.things.push(
+    { y: shopY - 6, draw: (c, t) => drawCritter(c, 'bunny', shopX, shopY - 20, 'down', Math.sin(t * 2.2) > 0.75 ? -1 : 0, 0, t % 3.7 < 0.13) },
+    { y: shopY, draw(c) { shadow(c, shopX - 38, shopY, 76); c.drawImage(stall, shopX - 38, shopY - 60); } },
+  );
+  block(27, 23, 5, 1); block(27, 24, 5, 1);
+  world.spots.push({ x: shopX, y: shopY + 16, hit: [shopX - 38, shopY - 62, 76, 64], label: 'Shop', marker: [shopX, shopY - 64], reach: 34, use: (p) => p.panel('shop') });
+  world.spots.push({ x: shopX, y: shopY - 34, hit: [0, 0, 0, 0], label: 'Shop', marker: [shopX, shopY - 64], reach: 30, use: (p) => p.panel('shop') });
+
+  const [rugX, rugY] = [17 * T, 16.6 * T];
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) px(ctx, (x + y) % 2 ? '#fffaf0' : '#f6a7b4', rugX - 35 + x * 10, rugY - 22 + y * 9, 10, 9);
+  px(ctx, LINE, rugX - 36, rugY - 23, 72, 1); px(ctx, LINE, rugX - 36, rugY + 23, 72, 1); px(ctx, LINE, rugX - 36, rugY - 23, 1, 47); px(ctx, LINE, rugX + 35, rugY - 23, 1, 47);
+  const hamper = sprite(24, 26, (c) => { for (let i = 0; i < 18; i++) px(c, LINE, 3 + i, 9 - Math.round(Math.sin((i / 17) * Math.PI) * 8), 2, 3); box(c, 0, 10, 24, 16, '#dba878'); px(c, '#c48f63', 2, 17, 20, 1); px(c, '#fffaf0', 4, 8, 14, 5); px(c, '#e8606a', 6, 9, 3, 3); for (let x = 3; x < 22; x += 4) px(c, '#b98256', x, 20, 2, 3); });
+  world.things.push(stand(rugX + 22, rugY - 4, hamper));
+  block(18, 15);
+  world.spots.push({ x: rugX - 8, y: rugY + 18, hit: [rugX - 36, rugY - 23, 72, 46], label: 'Have a picnic', marker: [rugX - 8, rugY - 30], reach: 22, use(p) { p.rest({ x: rugX - 8, y: rugY + 6, z: rugY + 7, dir: 'down', cut: 36, off: [rugX - 8, rugY + 16] }); play('soft'); } });
+
+  const seat = [37.2 * T, 21.4 * T];
+  world.things.push(bench(seat[0] - 24, seat[1], '#9aca99'));
+  block(35.8, 20.6, 3, 0.4);
+  world.spots.push({ x: seat[0], y: seat[1] + 11, hit: [seat[0] - 24, seat[1] - 16, 48, 18], label: 'Sit by the pond', marker: [seat[0], seat[1] - 34], reach: 26, use: (p) => p.rest({ x: seat[0], y: seat[1] - 3, z: seat[1] + 1, dir: 'down', cut: 36, off: [seat[0], seat[1] + 12] }) });
+
+  const mail = [25.6 * T, 13 * T];
+  world.things.push({
+    y: mail[1],
+    draw(c) {
+      sign(c, 'Write to me', mail[0], mail[1] - 43);
+      px(c, LINE, mail[0] - 2, mail[1] - 14, 5, 15); px(c, '#b68868', mail[0] - 1, mail[1] - 14, 3, 14);
+      px(c, LINE, mail[0] - 9, mail[1] - 25, 19, 13); px(c, '#f2849e', mail[0] - 8, mail[1] - 24, 17, 11); px(c, '#f5a0b0', mail[0] - 8, mail[1] - 24, 17, 2); px(c, '#f8eab5', mail[0] - 5, mail[1] - 19, 8, 4);
+      px(c, '#7a83c7', mail[0] + 9, mail[1] - 28, 2, 9); px(c, '#7a83c7', mail[0] + 10, mail[1] - 28, 5, 4);
+    },
+  });
+  block(25, 12);
+  world.spots.push({ x: mail[0], y: mail[1] + 11, hit: [mail[0] - 27, mail[1] - 44, 54, 46], label: 'Write to me', marker: [mail[0], mail[1] - 44], href: `${data.about}#contact` });
+
+  for (let x = 0; x < COLS; x++) {
+    const y = (ROWS - 1) * T + 10;
+    px(ctx, LINE, x * T, y - 12, 16, 4); px(ctx, '#f8eab5', x * T, y - 11, 16, 2);
+    px(ctx, LINE, x * T + 5, y - 17, 6, 18); px(ctx, '#f8eab5', x * T + 6, y - 16, 4, 16); px(ctx, '#c1b698', x * T + 9, y - 16, 1, 16);
+  }
+  block(0, ROWS - 1, COLS); block(0, 6, 1, ROWS - 6); block(COLS - 1, 6, 1, ROWS - 6);
+
+  const flies = Array.from({ length: 16 }, () => [rand() * wide, 12 * T + rand() * 13 * T, rand() * 9]);
+  world.over.push((c, t) => {
+    if (life.night < 0.5) return;
+    for (const [x, y, k] of flies) {
+      if (Math.sin(t * 1.6 + k) < 0.1) continue;
+      const fx = x + Math.sin(t * 0.6 + k) * 14;
+      const fy = y + Math.cos(t * 0.8 + k * 2) * 9;
+      px(c, 'rgb(240 255 150 / .3)', fx - 1, fy - 1, 4, 4); px(c, '#f8ffb8', fx, fy, 2, 2);
+    }
+  });
+  return world;
+}

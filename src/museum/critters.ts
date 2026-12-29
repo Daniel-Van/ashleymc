@@ -146,16 +146,15 @@ export function drawCritter(ctx: Ctx, kind: Kind, x: number, y: number, dir: Dir
 const HAIR = '#4c3430';
 const HAIR_LIGHT = '#785448';
 const FACE = '#f3cbaa';
-const DRESS = '#fdf9f6';
-const DRESS_SHADE = '#dcd2de';
+type Dress = { main: string; shade: string };
 
 function strand(ctx: Ctx, x: number, y: number, flip: 1 | -1) {
   px(ctx, HAIR_LIGHT, x, y, 1, 7);
   px(ctx, HAIR_LIGHT, x - flip, y + 7, 1, 2);
 }
 
-function artist(dir: Dir, step: number, blink: boolean): HTMLCanvasElement {
-  const key = `artist${dir}${step}${blink}`;
+function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress): HTMLCanvasElement {
+  const key = `artist${dir}${step}${blink}${main}`;
   const known = cache.get(key);
   if (known) return known;
   const [canvas, ctx] = sheet(33, 42);
@@ -175,12 +174,12 @@ function artist(dir: Dir, step: number, blink: boolean): HTMLCanvasElement {
   ctx.translate(0, -(step % 2));
   const swing = step === 1 ? 1 : step === 3 ? -1 : 0;
   const dress = () => {
-    if (side) blobs(ctx, [[15, 29, 3, 3, DRESS], [15, 33, 5, 2, DRESS], [15 + swing * 2, 31, 1, 2, FACE], [15, 28, 1, 1, DRESS]]);
-    else blobs(ctx, [[10, 31 + swing, 1, 2, FACE], [22, 31 - swing, 1, 2, FACE], [16, 29, 4, 3, DRESS], [16, 33, 6, 2, DRESS], [11, 28, 1, 1, DRESS], [21, 28, 1, 1, DRESS]]);
+    if (side) blobs(ctx, [[15, 29, 3, 3, main], [15, 33, 5, 2, main], [15 + swing * 2, 31, 1, 2, FACE], [15, 28, 1, 1, main]]);
+    else blobs(ctx, [[10, 31 + swing, 1, 2, FACE], [22, 31 - swing, 1, 2, FACE], [16, 29, 4, 3, main], [16, 33, 6, 2, main], [11, 28, 1, 1, main], [21, 28, 1, 1, main]]);
     const [left, wide] = side ? [11, 9] : [11, 11];
-    px(ctx, DRESS_SHADE, left, 35, wide);
-    for (let x = left + 1; x < left + wide; x += 3) px(ctx, DRESS_SHADE, x, 33, 1, 2);
-    px(ctx, DRESS_SHADE, 12, 31, side ? 7 : 9);
+    px(ctx, shade, left, 35, wide);
+    for (let x = left + 1; x < left + wide; x += 3) px(ctx, shade, x, 33, 1, 2);
+    px(ctx, shade, 12, 31, side ? 7 : 9);
   };
 
   if (side) {
@@ -222,12 +221,14 @@ function artist(dir: Dir, step: number, blink: boolean): HTMLCanvasElement {
   return canvas;
 }
 
-export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: number, blink: boolean) {
+export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: number, blink: boolean, dress: Dress, cut = 42) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = 'rgb(70 30 70 / .22)';
-  ctx.fillRect(-8, -2, 16, 3);
-  ctx.fillRect(-6, -3, 12, 5);
-  ctx.drawImage(artist(dir, step, blink), -16, -40);
+  if (cut === 42) {
+    ctx.fillStyle = 'rgb(70 30 70 / .22)';
+    ctx.fillRect(-8, -2, 16, 3);
+    ctx.fillRect(-6, -3, 12, 5);
+  }
+  ctx.drawImage(artist(dir, step, blink, dress), 0, 0, 33, cut, -16, -40, 33, cut);
   ctx.restore();
 }

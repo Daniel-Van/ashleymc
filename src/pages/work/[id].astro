@@ -40,7 +40,7 @@ const facts = [year, medium, size].filter(Boolean);
       {facts.length > 0 && <ul>{facts.map((f) => <li>{f}</li>)}</ul>}
       <div class="words"><Content /></div>
       <div class="links">
-        <a href={link(`/museum/?at=${work.id}`)}>Find it in the museum</a>
+        <a href={link(`/museum/?at=${work.id}`)}>Find it in the house</a>
         <a href={link(`/work/#${series.id}`)}>More from {series.title}</a>
         {standIn && <a href={standIn.source}>Stand-in from the Cleveland Museum of Art</a>}
       </div>

@@ -91,11 +91,6 @@ export function gardenTree(seed: number): HTMLCanvasElement {
     px(ctx, color, lx, ly, 3);
     px(ctx, color, lx + 1, ly + 1);
   }
-  for (const [x, y] of [[14, 30], [44, 22], [30, 40], [52, 38], [27, 14]]) {
-    px(ctx, '#4d3048', x - 1, y - 1, 5, 5);
-    px(ctx, '#ef717b', x, y, 3, 3);
-    px(ctx, '#f5a4a5', x, y);
-  }
   return canvas;
 }
 

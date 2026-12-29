@@ -1,6 +1,6 @@
 # ASHLEYMC
 
-Ashley's art site, with a pixel museum you can walk around.
+Ashley's art site, with a pixel house and garden you can play in.
 
 ## Add a piece
 
@@ -23,13 +23,13 @@ size: "30 × 40 cm"
 Anything you want to say about it.
 ```
 
-It appears on the Home and Work pages, gets its own page, and is hung in the museum. The pixel version is made automatically. `year`, `medium`, `size`, `order` and `featured` are optional.
+It appears on the Home and Work pages, gets its own page, and is hung in the house. The pixel version is made automatically. `year`, `medium`, `size`, `order` and `featured` are optional.
 
 To remove a piece, delete both files. All 12 current pieces are stand-ins from the Cleveland Museum of Art's public-domain collection and have a `standIn` block. Delete them once the real work is in.
 
 ## Change the words
 
-`src/site.json` holds the name, bio, email, Instagram handle, exhibitions and series. Each series is a room in the museum. Its `wall` can be `indigo`, `butter`, `pink` or `green`.
+`src/site.json` holds the name, bio, email, Instagram handle, exhibitions and series. Each series is a section on the site. Its `wall` can be `indigo`, `butter`, `pink` or `green`.
 
 An exhibition looks like `{ "year": "2026", "title": "Show name", "place": "Gallery, City" }`.
 

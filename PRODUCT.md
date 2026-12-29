@@ -7,7 +7,7 @@
 web
 
 ## Stack
-Delegated: Astro static site (one file per artwork, no server, free hosting) with a hand-written canvas game for the museum.
+Delegated: Astro static site (one file per artwork, no server, free hosting) with a hand-written canvas game for the house.
 
 ## Users
 People who follow a link to Ashley's art: friends, other artists, curators. They want to see the work large, then learn who made it. Mostly on phones and tablets.
@@ -16,15 +16,15 @@ People who follow a link to Ashley's art: friends, other artists, curators. They
 Show Ashley's drawings and paintings properly, replacing an unfinished Wix draft. Success: a visitor looks at several works and remembers the site. She can add a work without touching code.
 
 ## Positioning
-The portfolio has a second way in: a pixel-art museum where you walk a character up to each piece and it resolves from pixels into the real artwork.
+The portfolio has a second way in: a pixel-art house where you walk a character up to each piece and it resolves from pixels into the real artwork. Outside there is a small garden game: dig, plant, water, cook, sleep.
 
 ## Operating Context
 Visitors mostly arrive from a shared link on a phone or tablet.
 
 ## Capabilities and Constraints
-- Pages: Home, Work, one page per artwork, Museum, About and contact, 404.
-- Every artwork in the museum must also be reachable without playing.
-- The museum building and furniture are drawn in code and contain nothing taken from her art. Showing pixel versions of her pieces needs her approval first. Stardew Valley is a reference for feel, and none of its assets are used.
+- Pages: Home, Work, one page per artwork, House (at /museum/), About and contact, 404.
+- Every artwork in the house must also be reachable without playing.
+- The house, garden and furniture are drawn in code and contain nothing taken from her art. Showing pixel versions of her pieces needs her approval first. Stardew Valley is a reference for feel, and none of its assets are used.
 - Undecided: domain, email, social links, exhibition history.
 
 ## Brand Commitments
@@ -43,4 +43,4 @@ Two photos of her Wix draft. Real artwork files will come later. Until then the 
 - Adding a piece is one image and one short text file.
 
 ## Accessibility & Inclusion
-Keyboard, touch and reduced-motion support. The museum has an ordinary list equivalent.
+Keyboard, touch and reduced-motion support. The house has an ordinary list equivalent.

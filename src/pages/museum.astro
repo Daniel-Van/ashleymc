@@ -6,7 +6,7 @@ import { allWorks, link } from '../lib/works';
 const works = await allWorks();
 ---
 
-<Page title="Museum" description="A tiny pixel museum you can walk around" wall="green" bare>
+<Page title="House" description="A tiny pixel house with a garden, where every piece hangs on the walls" wall="green" bare>
   <script is:inline>
     // Browsers keep this page for a few minutes, so after an update it can ask for a script that is gone.
     addEventListener('error', (e) => {
@@ -17,18 +17,22 @@ const works = await allWorks();
     }, true);
     setTimeout(() => document.querySelector('.loading a')?.removeAttribute('hidden'), 9000);
   </script>
-  <h1 class="hidden">Museum</h1>
-  <div class="view"><canvas aria-label="A pixel-art museum where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
-  <p class="loading">Opening the doors<a href={link('/museum/')} hidden>Try again</a></p>
+  <h1 class="hidden">House</h1>
+  <div class="view"><canvas aria-label="A pixel-art house and garden where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
+  <p class="loading">Opening the door<a href={link('/museum/')} hidden>Try again</a></p>
   <div class="hud">
     <a class="chip" href={link('/')}>Leave</a>
-    <span class="chip count" hidden></span>
     <a class="chip" href={link('/work/')}>View as a list</a>
+    <button class="chip sound" type="button" hidden></button>
+    <p class="chip day" hidden><span></span><b class="coins"></b></p>
   </div>
+  <p class="goal" hidden></p>
   <p class="banner" aria-hidden="true"></p>
   <p class="hidden" aria-live="polite" id="say"></p>
+  <p class="toast" role="status"></p>
   <p class="chip hint" hidden></p>
   <button class="chip act" type="button" hidden></button>
+  <div class="bar" role="toolbar" aria-label="Items" hidden></div>
 
   <div class="talk" role="dialog" aria-labelledby="talk-who" hidden>
     <strong id="talk-who"></strong>
@@ -36,11 +40,17 @@ const works = await allWorks();
     <div><button type="button">Next</button></div>
   </div>
 
-  <dialog aria-labelledby="piece-title">
+  <dialog class="panel" aria-labelledby="panel-title">
+    <header><h2 id="panel-title"></h2><b class="coins purse"></b><button type="button" class="close">Close</button></header>
+    <div class="body"></div>
+  </dialog>
+
+  <dialog class="piece" aria-labelledby="piece-title">
     <div class="stage"><canvas></canvas><img alt="" /></div>
     <div class="note">
       <h2 id="piece-title"></h2>
       <p class="facts"></p>
+      <p class="count"></p>
       <div class="words"></div>
       <div class="note-links"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
     </div>
@@ -52,7 +62,9 @@ const works = await allWorks();
   import { startMuseum } from '../museum/game';
   import { track } from '../lib/track';
   import type { Dir } from '../museum/art';
-  import type { Spot } from '../museum/world';
+  import type { Spot } from '../museum/kit';
+  import { setSound, soundOn, stopTune, wake } from '../museum/sound';
+  import { buildUi } from '../museum/ui';
 
   const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
   const act = $<HTMLButtonElement>('.act');
@@ -63,7 +75,7 @@ const works = await allWorks();
   const talk = $('.talk');
   const talkText = talk.querySelector('p')!;
   const talkNext = talk.querySelector('button')!;
-  const dialog = $<HTMLDialogElement>('dialog');
+  const dialog = $<HTMLDialogElement>('.piece');
   const stage = $('.stage');
   const pixels = stage.querySelector('canvas')!;
   const photo = stage.querySelector('img')!;
@@ -71,28 +83,45 @@ const works = await allWorks();
   const touch = matchMedia('(pointer: coarse)').matches;
   const seen = new Set<string>();
 
-  hint.textContent = touch ? 'Tap to walk' : 'Arrow keys, WASD or click to walk';
+  const bar = $('.bar');
+  const toast = $('.toast');
+  const goal = $('.goal');
+  const day = $('.day');
+  const sound = $<HTMLButtonElement>('.sound');
+  hint.textContent = touch ? 'Tap or hold to walk' : 'Arrow keys, WASD or click to walk';
 
-  const { game, total } = await startMuseum(
+  function shout(text: string) {
+    banner.textContent = text;
+    banner.getAnimations().forEach((a) => a.cancel());
+    banner.animate(
+      [{ opacity: 0, transform: 'translate(-50%, -12px)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 0)' }],
+      { duration: 2200, easing: 'ease-out' },
+    );
+  }
+
+  const { game, life, total } = await startMuseum(
     $<HTMLCanvasElement>('.view canvas'),
     {
-      near(spot) {
-        act.hidden = !spot;
-        if (!spot) return;
-        act.textContent = spot.label;
+      offer(label) {
+        act.hidden = !label;
+        if (!label) return;
+        act.textContent = label;
         if (!touch) act.append(Object.assign(document.createElement('kbd'), { textContent: 'E' }));
-        say.textContent = spot.label;
+        say.textContent = label;
       },
+      tell(text) {
+        toast.textContent = text;
+        toast.getAnimations().forEach((a) => a.cancel());
+        toast.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 1600 + text.length * 45 });
+      },
+      panel: (name) => ui.show(name),
+      day: () => shout(`Day ${life.s.day}`),
+      did: (what) => track('house_did', { what }),
       open: (spot) => (spot.piece ? showPiece(spot) : spot.talk ? startTalk(spot) : spot.href && (location.href = spot.href)),
       room(title) {
         say.textContent = title;
         track('museum_room', { room: title });
-        banner.textContent = title;
-        banner.getAnimations().forEach((a) => a.cancel());
-        banner.animate(
-          [{ opacity: 0, transform: 'translate(-50%, -12px)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 0)' }],
-          { duration: 2600, easing: 'ease-out' },
-        );
+        shout(title);
       },
       moved: () => (hint.hidden = true),
     },
@@ -100,6 +129,26 @@ const works = await allWorks();
   );
   $('.loading').remove();
   hint.hidden = false;
+  const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), (on) => { game.paused = on; if (on) game.keys.clear(); });
+  let aimed: string | undefined = life.goal;
+  life.changed = () => {
+    ui.refresh();
+    day.querySelector('span')!.textContent = `Day ${life.s.day}, ${life.clock}`;
+    day.querySelector('b')!.textContent = String(life.s.coins);
+    if (life.goal !== aimed) {
+      if (!calm.matches) goal.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 350, easing: 'ease-out' });
+      if (!life.goal) track('house_goals_done');
+      aimed = life.goal;
+    }
+    goal.hidden = !life.goal;
+    goal.textContent = life.goal ?? '';
+  };
+  life.changed();
+  for (const el of [bar, day, sound]) el.hidden = false;
+  const label = () => { sound.textContent = soundOn() ? 'Sound on' : 'Sound off'; };
+  label();
+  sound.addEventListener('click', () => { setSound(!soundOn()); if (!soundOn()) stopTune(); label(); sound.blur(); });
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true });
 
   let run = 0;
   let openedAt = 0;
@@ -115,7 +164,6 @@ const works = await allWorks();
     openPiece = piece.title;
     track('museum_artwork_opened', { artwork: piece.title, seen: seen.size });
     if (seen.size === total && !finished) { finished = true; track('museum_all_seen', { seen: total }); }
-    count.hidden = false;
     count.textContent = `${seen.size} of ${total} seen`;
     $('#piece-title').textContent = piece.title;
     dialog.querySelector('.facts')!.textContent = piece.facts.join(', ');
@@ -189,17 +237,25 @@ const works = await allWorks();
   }
   talkNext.addEventListener('click', () => (lines.length ? sayLine() : endTalk()));
 
-  act.addEventListener('click', () => { act.blur(); game.act(); });
-  $('.view').addEventListener('pointerdown', (e) => {
-    if (!talk.hidden) return;
-    game.tap(e.clientX, e.clientY);
+  const letGo = () => { game.holding = false; };
+  act.addEventListener('pointerdown', (e) => { e.preventDefault(); game.act(); game.holding = true; });
+  act.addEventListener('click', (e) => { if (!e.detail) game.act(); act.blur(); });
+  const view = $('.view');
+  view.addEventListener('pointerdown', (e) => {
+    if (!talk.hidden || !e.isPrimary) return;
+    view.setPointerCapture(e.pointerId);
+    game.press(e.clientX, e.clientY);
   });
+  view.addEventListener('pointermove', (e) => e.isPrimary && game.drag(e.clientX, e.clientY));
+  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, (e) => { if (e.isPrimary) { letGo(); game.release(); } });
+  view.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) ui.turn(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+  view.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const ways: Record<string, Dir> = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   };
   addEventListener('keydown', (e) => {
-    if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!talk.hidden) {
       if (e.code === 'Escape') endTalk();
       if (e.code === 'KeyE' && !e.repeat) talkNext.click();
@@ -207,37 +263,56 @@ const works = await allWorks();
     }
     const dir = ways[e.code];
     if (dir) { e.preventDefault(); game.keys.add(dir); return; }
+    if (!e.repeat && (e.code === 'KeyB' || e.code === 'KeyI')) { e.preventDefault(); ui.show('bag'); return; }
+    if (/^Digit[1-8]$/.test(e.code)) { ui.pick(Number(e.code.at(-1)) - 1); return; }
     const onControl = (e.target as HTMLElement).closest('a, button');
-    if (!e.repeat && (e.code === 'KeyE' || (!onControl && (e.code === 'Space' || e.code === 'Enter')))) { e.preventDefault(); game.act(); }
+    if (!e.repeat && (e.code === 'KeyE' || (!onControl && (e.code === 'Space' || e.code === 'Enter')))) { e.preventDefault(); game.act(); game.holding = true; }
   });
-  addEventListener('keyup', (e) => ways[e.code] && game.keys.delete(ways[e.code]));
-  addEventListener('blur', () => game.keys.clear());
+  addEventListener('keyup', (e) => { if (ways[e.code]) game.keys.delete(ways[e.code]); else letGo(); });
+  addEventListener('blur', () => { game.keys.clear(); letGo(); game.release(); });
 </script>
 
 <style>
   :global(body) { overflow: hidden; background: #6bb07a; font-family: var(--text); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .view { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; cursor: pointer; }
+  .view { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
   .view canvas { image-rendering: pixelated; }
   .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; justify-items: center; gap: 1rem; font: 400 1.5rem var(--pixel); background: #6bb07a; color: #193a21; }
   .loading a { color: inherit; padding: .6rem; }
   .loading a[hidden] { display: none; }
   .hud { position: fixed; inset: 0 0 auto; display: flex; gap: .6rem; padding: max(.9rem, env(safe-area-inset-top)) 1rem 0; pointer-events: none; }
   .hud > * { pointer-events: auto; }
-  .hud .count { margin-inline: auto 0; }
-  .hud a:last-child { margin-left: auto; }
-  .hud .count:not([hidden]) + a { margin-left: 0; }
+  .hud .day { margin-left: auto; gap: .9rem; }
+  .coins { display: inline-flex; align-items: center; gap: .35rem; font-weight: 400; }
+  .coins::before { content: ''; width: .95rem; height: .95rem; border-radius: 50%; background: #efc04a; border: 2px solid #4d3048; box-shadow: inset -2px -2px 0 #d39a2c; }
+  .coins[hidden] { display: none; }
+  .goal { position: fixed; top: calc(max(.9rem, env(safe-area-inset-top)) + 3.6rem); right: 1.1rem; font: 400 1.25rem/1.2 var(--pixel); color: #fffdf4; text-shadow: 0 2px 0 #4d3048, 0 -2px 0 #4d3048, 2px 0 0 #4d3048, -2px 0 0 #4d3048; pointer-events: none; transform-origin: right; }
+  .goal::before { content: ''; display: inline-block; width: .7rem; height: .7rem; margin-right: .5rem; background: var(--butter); border: 2px solid #4d3048; border-radius: .2rem; }
+  .goal[hidden] { display: none; }
+  .toast { position: fixed; left: 50%; bottom: 13.4rem; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); opacity: 0; font: 400 1.4rem/1.25 var(--pixel); text-align: center; text-wrap: balance; color: #fffdf4; text-shadow: 0 2px 0 #4d3048, 0 -2px 0 #4d3048, 2px 0 0 #4d3048, -2px 0 0 #4d3048, 2px 2px 0 #4d3048, -2px 2px 0 #4d3048; pointer-events: none; }
 
-  .chip, .talk, .note { background: #f6ead7; color: #4d3048; border: 3px solid #4d3048; border-radius: 1.1rem; box-shadow: inset 0 -4px 0 #e3b1bf; }
+  .chip, .talk, .note, .bar, .panel { background: #f6ead7; color: #4d3048; border: 3px solid #4d3048; border-radius: 1.1rem; box-shadow: inset 0 -4px 0 #e3b1bf; }
   .chip { display: inline-flex; align-items: center; gap: .7rem; min-height: 2.9rem; padding: .2rem .95rem; font: 400 1.15rem/1.2 var(--pixel); text-decoration: none; }
   .chip[hidden] { display: none; }
   a.chip:hover, button.chip:hover { background: #fbf3e6; }
   .hint, .act { position: fixed; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); }
-  .hint { bottom: 7.2rem; }
+  .hint { bottom: 9.8rem; }
+  .act { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); touch-action: none; user-select: none; -webkit-user-select: none; }
   .act { cursor: pointer; background: var(--butter); font-size: 1.3rem; min-height: 3.3rem; }
   .act.away { visibility: hidden; }
   .act :global(kbd) { font: inherit; background: #4d3048; color: #f6ead7; padding: .05rem .5rem; border-radius: .5rem; }
   .banner { position: fixed; top: 17%; left: 50%; opacity: 0; transform: translateX(-50%); font: 400 clamp(2.2rem, 6vw, 4rem)/1 var(--pixel); color: #fffdf4; text-shadow: 0 3px 0 #4d3048, 0 -2px 0 #4d3048, 3px 0 0 #4d3048, -3px 0 0 #4d3048; pointer-events: none; white-space: nowrap; }
+
+  .bar { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: .3rem; padding: .4rem .4rem .55rem; }
+  .bar[hidden] { display: none; }
+  .bar :global(.slot), .panel :global(.slot) { position: relative; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; padding: 0; border: 2px solid #c9a58c; border-radius: .7rem; background: #ead7bd; color: #4d3048; font: 400 1.05rem/1 var(--pixel); cursor: pointer; }
+  .bar :global(.slot[aria-pressed=true]), .panel :global(.slot[aria-pressed=true]) { border-color: #b03a66; background: #fffaf0; box-shadow: 0 0 0 2px #b03a66; }
+  .bar :global(.slot:hover), .panel :global(.slot:hover) { background: #fffaf0; }
+  .bar :global(img), .panel :global(img) { image-rendering: pixelated; display: block; }
+  .bar :global(b), .panel :global(.slot b) { position: absolute; right: .15rem; bottom: 0; font-weight: 400; color: #fffdf4; text-shadow: 0 2px 0 #4d3048, 0 -2px 0 #4d3048, 2px 0 0 #4d3048, -2px 0 0 #4d3048; }
+  .bar :global(.level), .panel :global(.level) { position: absolute; left: .35rem; right: .35rem; bottom: .2rem; height: .32rem; border-radius: .2rem; background: linear-gradient(90deg, #4f9fc4 calc(var(--level) * 100%), #bfa58f 0); }
+  .bar :global(.bag) { width: auto; padding-inline: .7rem; grid-auto-flow: column; gap: .45rem; background: var(--butter); }
+  .bar :global(kbd) { font: inherit; background: #4d3048; color: #f6ead7; padding: .1rem .4rem; border-radius: .4rem; }
 
   .talk { position: fixed; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); padding: 1.2rem 1.4rem 1rem; display: grid; gap: .5rem; }
   .talk[hidden] { display: none; }
@@ -247,9 +322,40 @@ const works = await allWorks();
   .talk button, .back { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #4d3048; border-radius: .9rem; background: #b03a66; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
   .talk button:hover, .back:hover { background: #7f1540; }
 
-  dialog { margin: auto; padding: 1.5rem; border: 0; background: none; color: inherit; max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; }
-  dialog[open] { display: grid; grid-template-columns: minmax(0, auto) minmax(17rem, 22rem); place-content: center; align-items: center; gap: 2rem; }
-  dialog::backdrop { background: rgb(20 13 24 / .86); }
+  .panel { margin: auto; padding: 0; width: min(34rem, calc(100vw - 1.5rem)); max-height: min(40rem, calc(100dvh - 1.5rem)); font: 400 1.2rem/1.2 var(--pixel); overflow: hidden; }
+  .panel[open] { display: flex; flex-direction: column; }
+  .panel::backdrop { background: rgb(40 24 44 / .45); }
+  .panel header { display: flex; align-items: center; gap: 1rem; padding: .8rem .9rem .7rem 1.2rem; }
+  .panel h2 { font: 400 1.8rem/1 var(--pixel); margin-right: auto; }
+  .panel .close, .panel :global(li button) { min-height: 2.75rem; padding: .2rem 1rem; border: 3px solid #4d3048; border-radius: .9rem; background: #b03a66; color: #fffdf4; font: 400 1.1rem var(--pixel); cursor: pointer; }
+  .panel .close { background: #f6ead7; color: #4d3048; }
+  .panel :global(li button:hover:enabled) { background: #7f1540; }
+  .panel :global(li button:disabled) { background: #e2cfb8; color: #77604f; border-color: #a98d7d; cursor: default; }
+  .body { overflow-y: auto; padding: .2rem 1.2rem 1.4rem; overscroll-behavior: contain; }
+  .body :global(h3) { font: 400 1.35rem/1 var(--pixel); color: #9e1248; margin: 1rem 0 .2rem; }
+  .body :global(ul) { list-style: none; margin: 0; padding: 0; }
+  .body :global(li) { display: flex; align-items: center; gap: .9rem; padding: .5rem 0; border-bottom: 2px solid #e6d2b8; }
+  .body :global(li:last-child) { border: 0; }
+  .body :global(li > span) { flex: 1; display: grid; gap: .25rem; }
+  .body :global(small) { font-size: 1.05rem; }
+  .body :global(.coins) { display: inline-flex; align-items: center; gap: .35rem; }
+  .body :global(.coins::before) { content: ''; width: .8rem; height: .8rem; border-radius: 50%; background: #efc04a; border: 2px solid #4d3048; }
+  .body :global(.parts) { display: flex; flex-wrap: wrap; gap: .2rem .8rem; }
+  .body :global(.parts small) { display: inline-flex; align-items: center; gap: .2rem; }
+  .body :global(.parts img) { width: 17px; height: 17px; }
+  .body :global(.lack) { color: #a8324a; }
+  .body :global(.grid) { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: .9rem .5rem; }
+  .body :global(.cell) { display: grid; justify-items: center; align-content: start; gap: .35rem; text-align: center; }
+  .body :global(.extra) { width: 34px; height: 34px; background: no-repeat center / 28px 14px linear-gradient(90deg, #f2849e 0 42%, #9e1248 42% 58%, #f2849e 58%); }
+  .body :global(.extra.lights) { background: radial-gradient(circle at 6px 18px, #f9b7c1 4px, #0000 5px), radial-gradient(circle at 17px 23px, #efc04a 4px, #0000 5px), radial-gradient(circle at 28px 18px, #8d9cd6 4px, #0000 5px), linear-gradient(#4d3048, #4d3048) 0 11px / 100% 2px no-repeat; }
+  .body :global(.dresses) { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: .7rem; }
+  .body :global(.dresses button) { display: grid; justify-items: center; gap: .5rem; padding: .8rem .4rem .6rem; border: 3px solid #c9a58c; border-radius: .9rem; background: #e6cdb4; color: inherit; font: 400 1.1rem var(--pixel); cursor: pointer; }
+  .body :global(.dresses button[aria-pressed=true]) { border-color: #b03a66; }
+  .body :global(.dresses i) { width: 2.6rem; height: 2.8rem; background: linear-gradient(var(--main) 82%, var(--shade) 0); clip-path: polygon(30% 0, 40% 10%, 60% 10%, 70% 0, 72% 40%, 100% 100%, 0 100%, 28% 40%); }
+
+  .piece { margin: auto; padding: 1.5rem; border: 0; background: none; color: inherit; max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; }
+  .piece[open] { display: grid; grid-template-columns: minmax(0, auto) minmax(17rem, 22rem); place-content: center; align-items: center; gap: 2rem; }
+  .piece::backdrop { background: rgb(20 13 24 / .86); }
   .stage { position: relative; aspect-ratio: var(--ratio); width: min(calc(100vw - 30rem), calc((100dvh - 6rem) * var(--ratio))); border: 8px solid #d9a63a; outline: 3px solid #2c1a22; box-shadow: inset 0 0 0 3px #2c1a22; }
   .stage canvas, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stage canvas { image-rendering: pixelated; }
@@ -262,10 +368,12 @@ const works = await allWorks();
   .note-links a { min-height: 2.75rem; display: inline-flex; align-items: center; font: 400 1.15rem var(--pixel); }
 
   @media (max-width: 52rem) {
-    dialog { padding: 1rem; }
-    dialog[open] { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; justify-items: center; }
+    .piece { padding: 1rem; }
+    .piece[open] { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; justify-items: center; }
     .stage { width: min(calc(100vw - 2rem), calc(54dvh * var(--ratio))); }
     .note { width: 100%; padding: 1.1rem; }
     .chip { font-size: 1.05rem; padding-inline: .7rem; }
+    .hud { flex-wrap: wrap; gap: .4rem; padding-inline: .6rem; }
+    .goal { top: calc(max(.9rem, env(safe-area-inset-top)) + 6.8rem); right: auto; left: .8rem; font-size: 1.15rem; }
   }
 </style>

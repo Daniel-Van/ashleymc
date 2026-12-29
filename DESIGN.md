@@ -16,12 +16,12 @@ typography:
 
 # Design
 
-The site is a small museum with painted walls. The pixel museum is the same building.
+The site is a small museum with painted walls. The pixel house is where the art lives at home.
 
-- **Walls:** every section or page owns one full wall colour through a `wall-*` class, which sets `--wall`, `--ink`, `--soft` and `--mark`. A series keeps the same colour on the site and in the museum.
+- **Walls:** every section or page owns one full wall colour through a `wall-*` class, which sets `--wall`, `--ink`, `--soft` and `--mark`. A series keeps the same colour across the site.
 - **Corners:** panels and buttons round two opposite corners only, taken from Ashley's own card.
-- **Type:** Belleza for names and headings, Albert Sans for reading, Pixelify Sans only inside the museum.
+- **Type:** Belleza for names and headings, Albert Sans for reading, Pixelify Sans only inside the house.
 - **Art:** never cropped, never covered.
 - **No drawn decoration:** the site carries no illustration. Ashley's art and its motifs are never generated or imitated.
 - **Motion:** the main moment is a painting resolving from pixels to the real image. It is skipped under reduced motion.
-- **Museum:** 16 px tiles, whole-number scaling, all art drawn in code in `src/museum/`.
+- **House:** soft pastels, dark plum outlines, 16 px tiles, whole-number scaling, all art drawn in code in `src/museum/`.
