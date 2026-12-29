@@ -5,7 +5,8 @@ import { box, heart, sprite } from './kit';
 export const TALL = 240;
 export const EDGE = 142;
 export const RAIN = ['#f58ba5', '#f5d778', '#9fe0ae', '#86c4ea', '#c39ae0'];
-export const FINISH = ['#fbf6ea', '#c3c8cf', '#dcab42', '#d3e9ee', '#a8e3ec', '#f0b9c4', '#fffaf0', '#8c3049', '#1b1719'];
+export const FOIL = ['#ff9be8', '#9ad8ff', '#a2ffdf', '#f7ffb0', '#c3abff', '#eef3ff'];
+export const FINISH = ['#fbf6ea', '#c3c8cf', '#dcab42', '#d3e9ee', '#a8e3ec', '#c3abff', '#f5b9c8', '#8c3049', '#1b1719'];
 export const GUESTS: { x: number; y: number; kind: Kind }[] = [
   { x: 30, y: 12, kind: 'duck' }, { x: -30, y: 12, kind: 'bunny' }, { x: 0, y: 17, kind: 'goldfrog' }, { x: 94, y: 1, kind: 'frog' },
   { x: -94, y: 1, kind: 'duck' }, { x: 126, y: 5, kind: 'bunny' }, { x: -126, y: 3, kind: 'frog' },
@@ -112,7 +113,8 @@ function tile(c: Ctx, tier: number, x: number, y: number, grow: number, t: numbe
   const [w, h] = [32 + grow, 44 + grow];
   const left = Math.round(x - w / 2);
   px(c, LINE, left - 1, y - 1, w + 2, h + 2); px(c, FINISH[tier], left, y, w, h);
-  if (tier === 5) for (let i = 0; i < 5; i++) px(c, RAIN[(i + Math.floor(t * 6)) % 5], left, y + Math.round((h / 5) * i), w, Math.ceil(h / 5));
+  if (tier === 5) for (let v = 0; v < h; v += 2) for (let u = 0; u < w; u += 2) px(c, FOIL[Math.floor((u + v * 0.6 + now * 26) / 6) % 6], left + u, y + v, Math.min(2, w - u), Math.min(2, h - v));
+  if (tier === 6) for (let i = 0; i < 5; i++) px(c, RAIN[(i + Math.floor(t * 6)) % 5], left, y + Math.round((h / 5) * i), w, Math.ceil(h / 5));
   if (tier) { px(c, 'rgb(255 255 255 / .55)', left, y, w, 2); px(c, 'rgb(255 255 255 / .4)', left, y, 2, h); px(c, 'rgb(40 10 20 / .25)', left, y + h - 2, w, 2); }
   if (tier === 4) for (let i = 0; i < 4; i++) { px(c, '#ffffff', left + 4 + i * 6, y + 3 + i * 9, 5, 5); px(c, '#7cc6d6', left + 5 + i * 6, y + 9 + i * 7, 4, 3); }
   if (tier === 6) { px(c, '#dcab42', left + 3, y + 3, w - 6, 1); px(c, '#dcab42', left + 3, y + h - 4, w - 6, 1); px(c, '#dcab42', left + 3, y + 3, 1, h - 7); px(c, '#dcab42', left + w - 4, y + 3, 1, h - 7); }

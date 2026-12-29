@@ -97,7 +97,7 @@ export const DRESSES = [
 ];
 
 export const GOALS = [
-  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open a crate next to your house'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
+  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open your free crate behind the gift shop'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
   ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed after 8 pm'],
   ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'],
   ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['land', 'Buy more land'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],

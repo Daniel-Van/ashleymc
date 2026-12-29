@@ -4,7 +4,7 @@ import { LINE, blob } from './critters';
 import { CALM, T, bench, box, downDoor, drawFloor, drawOpening, drawRug, drawStrip, drawTiles, drawWall, frontDoor, heart, inView, plant, shadow, shine, sign, sprite, stand, type MuseumData, type World } from './kit';
 import { short, type Life } from './life';
 import { play, tock } from './sound';
-import { FINISH, RAIN } from './table';
+import { FINISH, FOIL, RAIN } from './table';
 
 const HIGH = 8;
 const FOOT = HIGH * T;
@@ -48,7 +48,8 @@ export function frameCard(art: HTMLCanvasElement, tier: number) {
   return sprite(w + 10, h + 10, (c) => {
     px(c, LINE, 0, 1, w + 10, h + 8); px(c, LINE, 1, 0, w + 8, h + 10);
     px(c, FINISH[tier], 1, 1, w + 8, h + 8);
-    if (tier === 5) for (let i = 0; i < w + 8; i++) px(c, RAIN[Math.floor((i / (w + 8)) * 5)], 1 + i, 1, 1, h + 8);
+    if (tier === 5) for (let v = 0; v < h + 8; v++) for (let u = 0; u < w + 8; u++) px(c, FOIL[Math.floor((u + v * 0.6) / 5) % 6], 1 + u, 1 + v);
+    if (tier === 6) for (let i = 0; i < w + 8; i++) px(c, RAIN[Math.floor((i / (w + 8)) * 5)], 1 + i, 1, 1, h + 8);
     if (tier === 8) { px(c, '#dcab42', 1, 1, w + 8, 1); px(c, '#dcab42', 1, h + 8, w + 8, 1); px(c, '#dcab42', 1, 1, 1, h + 8); px(c, '#dcab42', w + 8, 1, 1, h + 8); }
     else { px(c, 'rgb(255 255 255 / .6)', 1, 1, w + 8, 1); px(c, 'rgb(40 10 20 / .25)', 1, h + 8, w + 8, 1); }
     if (tier === 6 || tier === 7) for (const [x, y] of [[2, 2], [w + 6, 2], [2, h + 6], [w + 6, h + 6]]) px(c, '#dcab42', x, y, 2, 2);
@@ -70,9 +71,9 @@ function glint(c: Ctx, rect: [number, number, number, number], tier: number, t: 
     }
     c.restore();
   }
-  if (tier === 5 || tier === ECLIPSE) {
-    c.save(); c.beginPath(); c.rect(x + 1, y + 1, w - 2, h - 2); c.clip(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = tier === 5 ? 0.22 : 0.12;
-    for (let v = -h; v < w + h; v += 4) { c.fillStyle = RAIN[(((Math.floor(v / 4 + time * 5)) % 5) + 5) % 5]; for (let q = 0; q < h; q += 2) c.fillRect(x + v - q + h / 2, y + q, 4, 2); }
+  if (tier === 5 || tier === 6 || tier === ECLIPSE) {
+    c.save(); c.beginPath(); c.rect(x + 1, y + 1, w - 2, h - 2); c.clip(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = tier === 5 ? 0.34 : tier === 6 ? 0.2 : 0.12;
+    for (let v = -h; v < w + h; v += 4) { c.fillStyle = (tier === 5 ? FOIL : RAIN)[(((Math.floor(v / 4 + time * 5)) % 5) + 5) % 5]; for (let q = 0; q < h; q += 2) c.fillRect(x + v - q + h / 2, y + q, 4, 2); }
     c.restore();
   }
   c.globalAlpha = tier < 4 ? 0.45 : 0.75;
@@ -90,7 +91,7 @@ export function buildDock(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   const mid = BELT.cx * T + (BELT.wide * T) / 2;
   const world: World = {
     name: 'dock', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS).fill(1), base, under: [], things: [], spots: [], over: [], glow: [], start: [mid, ROWS * T - 34],
-    zones: [], doors: [downDoor('garden', mid, ROWS)],
+    zones: [], doors: [downDoor('shop', mid, ROWS)],
   };
   const fill = (value: number, x: number, y: number, w: number, h: number) => {
     for (let cy = Math.floor(y / T); cy < Math.ceil((y + h) / T); cy++) for (let cx = Math.floor(x / T); cx < Math.ceil((x + w) / T); cx++) world.solid[cy * COLS + cx] = value;
