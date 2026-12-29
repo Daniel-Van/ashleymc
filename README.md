@@ -29,7 +29,7 @@ size: "30 × 40 cm"
 Anything you want to say about it.
 ```
 
-It appears on the Home and Work pages, gets its own page, and is hung in the house. The house adds rooms by itself as pieces are added. The pixel version is made automatically. `year`, `medium`, `size`, `order` and `featured` are optional.
+It appears on the Home and Work pages, gets its own page, and is hung in the house. The house adds rooms by itself as pieces are added, up to 200 pieces. The pixel version is made automatically. `year`, `medium`, `size`, `order` and `featured` are optional.
 
 To remove a piece, delete both files. All 12 current pieces are stand-ins from the Cleveland Museum of Art's public-domain collection and have a `standIn` block. Delete them once the real work is in.
 

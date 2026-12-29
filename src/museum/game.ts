@@ -655,7 +655,7 @@ class Game implements Player {
     const count = () => hooks.company?.(crowd.size, link.open);
     const link = new Link(url, {
       drawings: (all) => { if (life.shared) life.shared.drawings = all; },
-      drew: (how) => this.tell({ hung: 'It is on the wall', waiting: 'It will hang after a look', soon: 'Wait a minute, then hang another' }[how]),
+      drew: (how) => { if (how !== 'soon') { life.s.sketch = ''; life.save(); } this.tell({ hung: 'It is on the wall', waiting: 'It will hang after a look', soon: 'Wait a minute, then hang another' }[how]); },
       arrive: (visitors, plots, lit, drawings) => {
         this.pending.clear();
         this.queue = [];

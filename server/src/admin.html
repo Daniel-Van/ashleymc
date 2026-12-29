@@ -157,6 +157,7 @@
     $('p', bar).textContent = busy || news || 'Not published yet';
     $('.go', bar).hidden = $('.undo', bar).hidden = !dirty;
     $('.go', bar).disabled = $('.undo', bar).disabled = Boolean(busy);
+    $('main').inert = busy === 'Publishing';
   }
   const touch = () => { news = ''; status(); };
   const ask = (question, yes) => new Promise((done) => {

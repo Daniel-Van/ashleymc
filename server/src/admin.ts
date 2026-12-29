@@ -11,6 +11,13 @@ const json = (body: unknown, status = 200, headers = {}) => Response.json(body, 
 const key = (password: string) => crypto.subtle.importKey('raw', text.encode(password), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
+// One home or phone owns a whole IPv6 /64, so count tries for all of it together.
+function network(address: string) {
+  if (!address.includes(':')) return address;
+  const [left, right] = address.split('::').map((half) => half.split(':').filter(Boolean));
+  return [...left, ...Array(Math.max(0, 8 - left.length - (right?.length ?? 0))).fill('0'), ...(right ?? [])].slice(0, 4).join(':');
+}
+
 async function same(a: string, b: string) {
   const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest('SHA-256', text.encode(v))));
   return crypto.subtle.timingSafeEqual(x, y);
@@ -46,10 +53,11 @@ export async function admin(request: Request, env: Env): Promise<Response> {
   const wall = env.WALL.getByName('wall');
   try {
     if (what === 'POST /login') {
-      const address = request.headers.get('CF-Connecting-IP') ?? 'local';
-      if (!(await wall.mayTry(address))) throw new Problem('Too many tries. Wait 15 minutes', 429);
+      const address = network(request.headers.get('CF-Connecting-IP') ?? 'local');
+      if (!(await wall.attempt(address))) throw new Problem('Too many tries. Wait 15 minutes', 429);
       const { password: given } = await request.json<{ password: unknown }>();
-      if (typeof given !== 'string' || !(await same(given, password))) { await wall.missed(address); throw new Problem('Wrong password', 401); }
+      if (typeof given !== 'string' || !(await same(given, password))) throw new Problem('Wrong password', 401);
+      await wall.passed(address);
       const until = String(Date.now() + DAYS * 86_400_000);
       return json({}, 200, cookie(`${until}.${hex(await crypto.subtle.sign('HMAC', await key(password), text.encode(until)))}`, DAYS * 86_400));
     }

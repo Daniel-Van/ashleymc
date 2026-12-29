@@ -168,7 +168,11 @@ const PAINTS = sprite(48, 34, (c) => {
   px(c, LINE, 34, 7, 9, 11); px(c, '#9aca99', 35, 9, 7, 8); for (const [x, color] of [[35, '#e58ca2'], [38, '#c48f63'], [41, '#8d9cd6']] as const) { px(c, LINE, x, 0, 2, 9); px(c, color, x, 0, 2, 3); }
 });
 
-export function buildHome(data: MuseumData, pixels: Map<string, HTMLCanvasElement>, life: Life): World {
+// Old phones cannot draw a canvas taller than 4096 pixels.
+const MOST = 200;
+
+export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, HTMLCanvasElement>, life: Life): World {
+  const data = { ...rest, pieces: pieces.slice(0, MOST) };
   const plan = planRooms(data.pieces.length - HOME_PLACES);
   const floors = plan.length + 1;
   const back = floors * (WALL + BACK);

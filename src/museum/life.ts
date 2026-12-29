@@ -157,6 +157,7 @@ export class Life {
   hangUp(ink: string) {
     this.finish('draw');
     if (this.shared) { this.shared.hang(ink); return; }
+    this.s.sketch = '';
     this.s.drawings = [{ id: String(Date.now()), ink }, ...this.s.drawings].slice(0, DRAW.keep);
     this.touch();
   }

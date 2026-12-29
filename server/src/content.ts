@@ -12,6 +12,9 @@ export class Problem extends Error { constructor(message: string, readonly statu
 
 const WALLS = ['indigo', 'butter', 'pink', 'green'];
 const ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
+// Descriptions stay plain: pasted HTML or a missing picture would run on the site or stop it building.
+const plain = (text: string) => text.replaceAll('<', '&lt;').replaceAll('![', '!\\[');
+const typed = (text: string) => text.replaceAll('&lt;', '<').replaceAll('!\\[', '![');
 const value = (raw: string) => (raw.startsWith('"') ? String(JSON.parse(raw)) : raw.replace(/^'(.*)'$/, '$1'));
 
 export function readWork(id: string, file: string, image: string): Work {
@@ -24,7 +27,7 @@ export function readWork(id: string, file: string, image: string): Work {
   }
   return {
     id, image, title: facts.title ?? id, alt: facts.alt ?? '', series: facts.series ?? '', order: Number(facts.order ?? 99), featured: facts.featured === 'true',
-    year: facts.year ?? '', medium: facts.medium ?? '', size: facts.size ?? '', text: text.trim(),
+    year: facts.year ?? '', medium: facts.medium ?? '', size: facts.size ?? '', text: typed(text.trim()),
     ...(nested.artist && nested.source ? { standIn: { artist: nested.artist, source: nested.source } } : {}),
   };
 }
@@ -34,7 +37,7 @@ export function writeWork(work: Work) {
   const lines = [`title: ${quote(work.title)}`, `image: ./${work.id}.jpg`, `alt: ${quote(work.alt || work.title)}`, `series: ${work.series}`, `order: ${work.order}`, `featured: ${work.featured}`];
   for (const key of ['year', 'medium', 'size'] as const) if (work[key]) lines.push(`${key}: ${quote(work[key])}`);
   if (work.standIn) lines.push('standIn:', `  artist: ${quote(work.standIn.artist)}`, `  source: ${quote(work.standIn.source)}`);
-  return `---\n${lines.join('\n')}\n---\n\n${work.text}\n`;
+  return `---\n${lines.join('\n')}\n---\n\n${plain(work.text)}\n`;
 }
 
 const words = (raw: unknown, most: number, what: string) => {
@@ -55,11 +58,12 @@ export function checkSite(raw: Site, now: Site): Site {
     if (!ID.test(id) || !WALLS.includes(wall) || !words(title, 60, 'Group name')) throw new Problem('A group needs a name');
     return { id, title: title.trim(), wall };
   });
+  if (!Array.isArray(raw.exhibitions) || raw.exhibitions.length > 100) throw new Problem('Keep it to 100 exhibitions');
   return {
     name, signoff: line('signoff'), bioTitle: line('bioTitle'), email, instagram, series, hiddenFromSearch: raw.hiddenFromSearch !== false,
     bio: raw.bio.map((p) => words(p, 3000, 'The bio')).filter(Boolean),
     words: Object.fromEntries(Object.keys(now.words).map((key) => [key, words(raw.words[key], 600, 'Text') || now.words[key]])),
-    exhibitions: raw.exhibitions.slice(0, 100).map((s) => ({ year: words(s.year, 20, 'Year'), title: words(s.title, 200, 'Show name'), place: words(s.place, 200, 'Place') })).filter((s) => s.title),
+    exhibitions: raw.exhibitions.map((s) => ({ year: words(s.year, 20, 'Year'), title: words(s.title, 200, 'Show name'), place: words(s.place, 200, 'Place') })).filter((s) => s.title),
   };
 }
 

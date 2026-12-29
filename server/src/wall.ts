@@ -11,11 +11,14 @@ interface State { hung: Drawing[]; waiting: Drawing[]; check: boolean }
 export class Wall extends DurableObject<Env> {
   private state: State = { hung: [], waiting: [], check: false };
   private last = 0;
-  private wrong = new Map<string, { n: number; until: number }>();
+  private tries: Record<string, { n: number; until: number }> = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.blockConcurrencyWhile(async () => { this.state = (await ctx.storage.get<State>('wall')) ?? this.state; });
+    ctx.blockConcurrencyWhile(async () => {
+      this.state = (await ctx.storage.get<State>('wall')) ?? this.state;
+      this.tries = (await ctx.storage.get<typeof this.tries>('tries')) ?? {};
+    });
   }
 
   hung() { return this.state.hung; }
@@ -47,12 +50,16 @@ export class Wall extends DurableObject<Env> {
   }
   async setCheck(check: boolean) { this.state.check = check; await this.save(); }
 
-  mayTry(address: string) {
-    const past = this.wrong.get(address);
-    if (past && past.until < Date.now()) this.wrong.delete(address);
-    return (this.wrong.get(address)?.n ?? 0) < TRIES;
+  async attempt(address: string) {
+    const now = Date.now();
+    this.tries = Object.fromEntries(Object.entries(this.tries).filter(([, past]) => past.until > now));
+    const n = this.tries[address]?.n ?? 0;
+    if (n >= TRIES) return false;
+    this.tries[address] = { n: n + 1, until: now + LOCKED };
+    await this.ctx.storage.put('tries', this.tries);
+    return true;
   }
-  missed(address: string) { this.wrong.set(address, { n: (this.wrong.get(address)?.n ?? 0) + 1, until: Date.now() + LOCKED }); }
+  async passed(address: string) { delete this.tries[address]; await this.ctx.storage.put('tries', this.tries); }
 
   private save() { return this.ctx.storage.put('wall', this.state); }
   private async share() {

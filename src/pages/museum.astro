@@ -467,6 +467,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   @media (max-width: 52rem) {
     .powers { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); left: .6rem; }
     .wave { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.8rem); right: .6rem; }
+    .toast, .hint { bottom: auto; top: 12rem; }
     .piece { padding: 1rem; }
     .piece[open] { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; justify-items: center; }
     .stage { width: min(calc(100vw - 2rem), calc(54dvh * var(--ratio))); }

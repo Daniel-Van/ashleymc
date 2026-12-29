@@ -89,9 +89,8 @@ export function buildEasel(life: Life, hung: () => void): Node[] {
   const undo = make('Undo', () => { const before = past.pop(); if (before) art = [...before]; show(); keep(); });
   const clear = make('Clear', () => { remember(); art = [...blank]; show(); keep(); });
   const hang = make('Hang it up', () => {
+    keep();
     life.hangUp(art.join(''));
-    life.s.sketch = '';
-    life.save();
     play('pick');
     hung();
   }, { className: 'hang' });
