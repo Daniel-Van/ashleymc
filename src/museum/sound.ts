@@ -131,15 +131,16 @@ export function toggleTune() {
   }, 430);
 }
 
-// The record's slower sister: same key, same two voices. A null is a rest.
-const [C, AM, FA, GE] = [[0, 4], [-3, 0], [5, 9], [-5, 2]];
+// The record's cheerful sister: same key, same two voices. A null is a rest.
+const _ = null;
+const [C, FA, GE] = [[0, 4, 7], [5, 9, 12], [7, 11, 14]];
 const CAFE: [number[], (number | null)[]][] = [
-  [C, [7, 4, 0, 4]], [AM, [9, 7, 4, null]], [FA, [5, 9, 7, 5]], [GE, [2, 4, 2, null]],
-  [C, [7, 4, 0, 4]], [AM, [9, 12, 9, 7]], [GE, [2, 4, 7, 2]], [C, [0, null, null, null]],
-  [FA, [12, 9, 7, 9]], [C, [7, 4, 2, 4]], [FA, [5, 7, 9, 12]], [GE, [7, null, 2, null]],
-  [FA, [12, 9, 7, 9]], [C, [7, 4, 0, 2]], [GE, [2, 4, 7, 2]], [C, [0, null, 4, null]],
+  [C, [4, _, 7, _, 12, _, 7, 9]], [FA, [9, _, 12, _, 9, 7, 5, _]], [C, [4, _, 7, _, 12, _, 14, 12]], [GE, [14, _, 11, _, 7, _, _, _]],
+  [C, [4, _, 7, _, 12, _, 7, 9]], [FA, [9, _, 12, _, 14, _, 12, _]], [GE, [11, _, 14, _, 11, 9, 7, _]], [C, [12, _, _, 7, 12, _, _, _]],
+  [FA, [17, _, 16, 14, 12, _, 9, _]], [C, [16, _, 14, 12, 7, _, _, _]], [FA, [9, _, 12, _, 17, _, 16, 14]], [GE, [14, _, _, 11, 14, _, _, _]],
+  [FA, [17, _, 16, 14, 12, _, 9, _]], [C, [16, _, 14, 12, 7, _, 12, _]], [GE, [11, 12, 14, _, 11, _, 7, _]], [C, [12, _, 16, _, 12, _, _, _]],
 ];
-const SIP = 0.5;
+const SIP = 0.23;
 let band: { timer: number; bus: GainNode; record: boolean } | null = null;
 
 export function cafeMusic(want: boolean) {
@@ -164,14 +165,15 @@ export function cafeMusic(want: boolean) {
   let step = 0;
   let due = 0;
   const strike = (at: number) => {
-    const s = step % 4;
-    const [chord, tune] = CAFE[Math.floor(step / 4) % CAFE.length];
+    const s = step % 8;
+    const [chord, tune] = CAFE[Math.floor(step / 8) % CAFE.length];
     const n = tune[s];
-    if (n !== null) note(key(n + 12), at, 0.95, 0.05, 'sine', 1, bus);
-    if (s === 0) for (const low of chord) note(key(low - 12), at, 2.1, 0.045, 'triangle', 1, bus);
-    if (s === 2) note(key(chord[1]), at, 1, 0.018, 'sine', 1, bus);
+    if (n !== null) note(key(n + 12), at, 0.6, 0.05, 'sine', 1, bus);
+    if (s === 0) note(key(chord[0] - 12), at, 0.7, 0.06, 'triangle', 1, bus);
+    if (s === 4) note(key(chord[2] - 24), at, 0.7, 0.06, 'triangle', 1, bus);
+    if (s % 4 === 2) for (const mid of chord) note(key(mid), at, 0.28, 0.016, 'triangle', 1, bus);
     // Now and then a cup meets its saucer.
-    if (step % 32 === 30) { note(2960, at, 0.09, 0.008, 'sine', 1, bus); note(3730, at + 0.05, 0.14, 0.006, 'sine', 1, bus); }
+    if (step % 64 === 62) { note(2960, at, 0.09, 0.008, 'sine', 1, bus); note(3730, at + 0.05, 0.14, 0.006, 'sine', 1, bus); }
   };
   const timer = window.setInterval(() => {
     if (!audio || audio.state !== 'running' || document.hidden) return;
