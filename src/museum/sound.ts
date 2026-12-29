@@ -131,120 +131,53 @@ export function toggleTune() {
   }, 430);
 }
 
-// Note numbers where 69 is the A at 440 Hz. A chord is bass, second bass, middle, top. A tune note is [step, note].
-const [G, EM, C, D, AM] = [[43, 50, 55, 59], [40, 47, 55, 59], [48, 52, 55, 62], [50, 54, 57, 62], [45, 52, 57, 60]];
-const PICK = [0, 2, 3, 2, 1, 2, 3, 2];
-const CAFE: [number[], [number, number][]][] = [
-  [G, [[0, 74], [4, 71]]], [EM, [[0, 67], [4, 71]]], [C, [[0, 76], [4, 74]]], [D, [[0, 69]]],
-  [G, [[0, 74], [4, 71], [6, 74]]], [EM, [[0, 79]]], [C, [[0, 76], [4, 74], [6, 71]]], [D, [[0, 69]]],
-  [EM, [[0, 71], [2, 74], [4, 79]]], [C, [[0, 76], [4, 74]]], [G, [[0, 71], [4, 74]]], [D, [[0, 69], [4, 74]]],
-  [AM, [[0, 72], [4, 76]]], [C, [[0, 74], [4, 67]]], [G, [[0, 71]]], [G, []],
+// The record's slower sister: same key, same two voices. A null is a rest.
+const [C, AM, FA, GE] = [[0, 4], [-3, 0], [5, 9], [-5, 2]];
+const CAFE: [number[], (number | null)[]][] = [
+  [C, [7, 4, 0, 4]], [AM, [9, 7, 4, null]], [FA, [5, 9, 7, 5]], [GE, [2, 4, 2, null]],
+  [C, [7, 4, 0, 4]], [AM, [9, 12, 9, 7]], [GE, [2, 4, 7, 2]], [C, [0, null, null, null]],
+  [FA, [12, 9, 7, 9]], [C, [7, 4, 2, 4]], [FA, [5, 7, 9, 12]], [GE, [7, null, 2, null]],
+  [FA, [12, 9, 7, 9]], [C, [7, 4, 0, 2]], [GE, [2, 4, 7, 2]], [C, [0, null, 4, null]],
 ];
-const STEP = 60 / 76 / 2;
-let band: { timer: number; bus: GainNode } | null = null;
-
-const strings = new Map<number, { buffer: AudioBuffer; rate: number }>();
-// A burst of noise going round a short loop, losing its edge each time, sounds like a plucked nylon string.
-function string(n: number) {
-  const known = strings.get(n);
-  if (known) return known;
-  const rate = audio!.sampleRate;
-  const freq = 440 * 2 ** ((n - 69) / 12);
-  const size = Math.round(rate / freq - 0.5);
-  const buffer = audio!.createBuffer(1, Math.round(rate * 2.8), rate);
-  const data = buffer.getChannelData(0);
-  const edge = Math.min(0.26, 0.07 + (n - 40) * 0.009);
-  let soft = 0;
-  for (let i = 0; i < size; i++) data[i] = soft += (Math.random() * 2 - 1 - soft) * edge;
-  const mean = data.subarray(0, size).reduce((sum, v) => sum + v, 0) / size;
-  let peak = 0;
-  for (let i = 0; i < size; i++) { data[i] -= mean; peak = Math.max(peak, Math.abs(data[i])); }
-  for (let i = 0; i < size; i++) data[i] /= peak;
-  for (let i = size; i < data.length; i++) data[i] = (data[i - size] + data[Math.max(0, i - size - 1)]) * 0.4985;
-  const made = { buffer, rate: freq / (rate / (size + 0.5)) };
-  strings.set(n, made);
-  return made;
-}
-
-function pluck(n: number, at: number, loud: number, to: GainNode) {
-  const t = audio!.currentTime + at;
-  const source = audio!.createBufferSource();
-  const gain = audio!.createGain();
-  const { buffer, rate } = string(n);
-  source.buffer = buffer;
-  source.playbackRate.value = rate;
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(loud, t + 0.006);
-  gain.gain.setTargetAtTime(0, t + 1.4, 0.4);
-  source.connect(gain).connect(to);
-  source.start(t);
-}
-
-function hum(n: number, at: number, long: number, loud: number, to: GainNode) {
-  const t = audio!.currentTime + at;
-  const osc = audio!.createOscillator();
-  const gain = audio!.createGain();
-  osc.frequency.value = 440 * 2 ** ((n - 69) / 12);
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(loud, t + long * 0.4);
-  gain.gain.linearRampToValueAtTime(0, t + long);
-  osc.connect(gain).connect(to);
-  osc.start(t);
-  osc.stop(t + long);
-}
-
-function parlour() {
-  const [bus, warm, room, wet] = [audio!.createGain(), audio!.createBiquadFilter(), audio!.createConvolver(), audio!.createGain()];
-  const echo = audio!.createBuffer(2, audio!.sampleRate * 1.8, audio!.sampleRate);
-  for (const side of [0, 1]) { const data = echo.getChannelData(side); for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3.5; }
-  room.buffer = echo;
-  warm.type = 'lowpass';
-  warm.frequency.value = 2300;
-  warm.Q.value = 0.3;
-  wet.gain.value = 0.35;
-  bus.gain.setValueAtTime(0.0001, audio!.currentTime);
-  bus.gain.linearRampToValueAtTime(1.5, audio!.currentTime + 1.2);
-  bus.connect(warm).connect(out);
-  warm.connect(room).connect(wet).connect(out);
-  return bus;
-}
+const SIP = 0.5;
+let band: { timer: number; bus: GainNode; record: boolean } | null = null;
 
 export function cafeMusic(want: boolean) {
   if (!want) {
     if (!band || !audio) return;
     clearInterval(band.timer);
-    band.bus.gain.cancelScheduledValues(audio.currentTime);
-    band.bus.gain.setTargetAtTime(0, audio.currentTime, 0.25);
+    band.bus.gain.setTargetAtTime(0, audio.currentTime, 0.2);
+    const { record } = band;
     band = null;
+    if (record && on) toggleTune();
     return;
   }
   if (band) return;
   wake();
   if (!audio) return;
+  const record = playing();
   stopTune();
-  const bus = parlour();
+  const bus = audio.createGain();
+  bus.gain.value = 1.15;
+  bus.connect(out);
+  const key = (step: number) => 261.6 * 2 ** (step / 12);
   let step = 0;
   let due = 0;
-  const bell = (n: number, at: number) => {
-    const freq = 440 * 2 ** ((n - 69) / 12);
-    note(freq, at, 1.9, 0.07, 'sine', 1, bus);
-    note(freq * 2, at, 0.7, 0.012, 'sine', 1, bus);
-  };
   const strike = (at: number) => {
-    const s = step % 8;
-    const bar = Math.floor(step / 8) % CAFE.length;
-    const lap = Math.floor(step / 8 / CAFE.length);
-    const [chord, tune] = CAFE[bar];
-    pluck(chord[PICK[s]], at, (s === 0 ? 0.17 : s === 4 ? 0.13 : 0.1) * (0.9 + Math.random() * 0.2), bus);
-    if (s === 0) for (const n of chord.slice(1)) hum(n + 12, at, STEP * 10, 0.013, bus);
-    if (lap % 2 && bar < 4) return;
-    for (const [on, n] of tune) if (on === s) bell(n, at + 0.01);
+    const s = step % 4;
+    const [chord, tune] = CAFE[Math.floor(step / 4) % CAFE.length];
+    const n = tune[s];
+    if (n !== null) note(key(n + 12), at, 0.95, 0.05, 'sine', 1, bus);
+    if (s === 0) for (const low of chord) note(key(low - 12), at, 2.1, 0.045, 'triangle', 1, bus);
+    if (s === 2) note(key(chord[1]), at, 1, 0.018, 'sine', 1, bus);
+    // Now and then a cup meets its saucer.
+    if (step % 32 === 30) { note(2960, at, 0.09, 0.008, 'sine', 1, bus); note(3730, at + 0.05, 0.14, 0.006, 'sine', 1, bus); }
   };
   const timer = window.setInterval(() => {
     if (!audio || audio.state !== 'running' || document.hidden) return;
     const now = audio.currentTime;
     if (due < now) due = now + 0.06;
-    for (; due < now + 0.3; step++, due += STEP) strike(due - now + Math.random() * 0.01);
+    for (; due < now + 0.3; step++, due += SIP) strike(due - now);
   }, 60);
-  band = { timer, bus };
+  band = { timer, bus, record };
 }
