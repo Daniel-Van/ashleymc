@@ -82,18 +82,13 @@ function drawCafe(ctx: Ctx, x: number, foot: number) {
   }
 }
 
-const cambodia = () => sprite(50, 34, (c) => {
-  px(c, LINE, 0, 0, 50, 34); px(c, '#032ea1', 1, 1, 48, 32); px(c, '#e00025', 1, 9, 48, 16);
-  const temple = (x: number, y: number, w: number, h: number) => { px(c, LINE, 25 - w / 2 + x - 1, y - 1, w + 2, h + 2); };
-  const stone = (x: number, y: number, w: number, h: number) => px(c, '#fff', 25 - w / 2 + x, y, w, h);
-  const parts: [number, number, number, number][] = [
-    [0, 10, 2, 2], [0, 12, 4, 2], [0, 14, 6, 5], [-9, 13, 2, 1], [-9, 14, 4, 5], [9, 13, 2, 1], [9, 14, 4, 5], [0, 18, 24, 2], [0, 20, 28, 2], [0, 22, 32, 2],
-  ];
-  for (const part of parts) temple(...part);
-  for (const part of parts) stone(...part);
-  for (const x of [-9, 0, 9]) px(c, LINE, 24 + x, 16, 2, 2);
-  px(c, LINE, 24, 20, 2, 4);
-  for (const [y, w] of [[20, 24], [22, 28]]) { px(c, '#b9bccb', 25 - w / 2, y, w / 2 - 2, 1); px(c, '#b9bccb', 27, y, w / 2 - 2, 1); }
+const cambodia = () => sprite(34, 24, (c) => {
+  px(c, LINE, 0, 0, 34, 24); px(c, '#032ea1', 1, 1, 32, 22); px(c, '#e00025', 1, 6, 32, 12);
+  const parts = [[16, 7, 2, 3], [15, 9, 4, 5], [10, 9, 2, 2], [9, 11, 4, 3], [22, 9, 2, 2], [21, 11, 4, 3], [8, 13, 18, 2], [6, 15, 22, 2]];
+  for (const [x, y, w, h] of parts) px(c, LINE, x - 1, y - 1, w + 2, h + 2);
+  for (const [x, y, w, h] of parts) px(c, '#fff', x, y, w, h);
+  for (const x of [10, 16, 22]) px(c, LINE, x, 12, 2, 2);
+  px(c, '#b9bccb', 8, 15, 8, 1); px(c, '#b9bccb', 18, 15, 8, 1);
 });
 
 export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
@@ -341,26 +336,26 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   block(18, 15);
   world.spots.push({ x: rugX - 8, y: rugY + 18, hit: [rugX - 36, rugY - 23, 72, 46], label: 'Have a picnic', marker: [rugX - 8, rugY - 30], reach: 22, use(p) { p.rest({ x: rugX - 8, y: rugY + 6, z: rugY + 7, dir: 'down', cut: 36, off: [rugX - 8, rugY + 16] }); play('soft'); } });
 
-  const seat = [37.2 * T, 21.4 * T];
-  world.things.push(bench(seat[0] - 24, seat[1], '#9aca99'));
-  block(35.8, 20.6, 3, 0.4);
-  world.spots.push({ x: seat[0], y: seat[1] + 11, hit: [seat[0] - 24, seat[1] - 16, 48, 18], label: 'Sit by the pond', marker: [seat[0], seat[1] - 34], reach: 26, use(p) { p.rest({ x: seat[0], y: seat[1] - 3, z: seat[1] + 1, dir: 'down', cut: 36, off: [seat[0], seat[1] + 12] }); if (life.night > 0.6) life.secret('fireflies'); } });
-
-  const [poleX, poleY] = [19.8 * T, 11.9 * T];
+  const [poleX, poleY] = [17.2 * T, 14.8 * T];
   const flag = cambodia();
   world.things.push({
     y: poleY,
     draw(c, t) {
       shadow(c, poleX - 7, poleY, 14);
-      px(c, LINE, poleX - 2, poleY - 82, 4, 82); px(c, '#fffaf0', poleX - 1, poleY - 81, 2, 80);
-      blob(c, poleX, poleY - 83, 3, 3, LINE); blob(c, poleX, poleY - 83, 2, 2, '#efc04a');
+      px(c, LINE, poleX - 2, poleY - 56, 4, 56); px(c, '#fffaf0', poleX - 1, poleY - 55, 2, 54);
+      blob(c, poleX, poleY - 57, 3, 3, LINE); blob(c, poleX, poleY - 57, 2, 2, '#efc04a');
       for (let i = 0; i < flag.width; i += 2) {
-        const lift = CALM.matches ? 0 : Math.round(Math.sin(t * 3 - i / 7) * (i / flag.width) * 2.4);
-        c.drawImage(flag, flag.width - 2 - i, 0, 2, flag.height, poleX - 4 - i, poleY - 78 + lift, 2, flag.height);
+        const lift = CALM.matches ? 0 : Math.round(Math.sin(t * 3 - i / 7) * (i / flag.width) * 2);
+        c.drawImage(flag, i, 0, 2, flag.height, poleX + 2 + i, poleY - 53 + lift, 2, flag.height);
       }
     },
   });
-  block(19, 11);
+  block(17, 14);
+
+  const seat = [37.2 * T, 21.4 * T];
+  world.things.push(bench(seat[0] - 24, seat[1], '#9aca99'));
+  block(35.8, 20.6, 3, 0.4);
+  world.spots.push({ x: seat[0], y: seat[1] + 11, hit: [seat[0] - 24, seat[1] - 16, 48, 18], label: 'Sit by the pond', marker: [seat[0], seat[1] - 34], reach: 26, use(p) { p.rest({ x: seat[0], y: seat[1] - 3, z: seat[1] + 1, dir: 'down', cut: 36, off: [seat[0], seat[1] + 12] }); if (life.night > 0.6) life.secret('fireflies'); } });
 
   const mail = [25.6 * T, 13 * T];
   world.things.push({
