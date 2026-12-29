@@ -3,7 +3,7 @@ import { LINE, blob, blobs, drawCritter } from './critters';
 import { GIFTS, RARE, PRINT_PRICE, STICKERS, STICKER_PRICE, giftById } from './gifts';
 import { icon } from './items';
 import {
-  CALM, T, WALL, bench, box, downDoor, drawDoorway, drawFloor, drawLintel, drawOpening, drawRug, drawStrip, drawTiles, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, sign, sprite, stand, stool,
+  CALM, T, WALL, bench, box, downDoor, drawDoorway, drawFloor, drawLintel, drawOpening, drawRug, drawStrip, drawTiles, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, sign, sprite, stand, stool, upDoor,
   type MuseumData, type Player, type World,
 } from './kit';
 import { DRESSES, short, type Life } from './life';
@@ -73,7 +73,7 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   const [base, ctx] = sheet(COLS * T, ROWS * T);
   const world: World = {
     name: 'shop', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS).fill(1), base, under: [], things: [], spots: [], over: [], glow: [], start: [mid, ROWS * T - 34],
-    zones: [], doors: [downDoor('garden', mid, ROWS)],
+    zones: [], doors: [downDoor('garden', mid, ROWS), upDoor('dock', mid - 80, (MIDDLE + WALL) * T)],
   };
   const fill = (value: number, x: number, y: number, w: number, h: number) => {
     for (let cy = Math.floor(y / T); cy < Math.ceil((y + h) / T); cy++) for (let cx = Math.floor(x / T); cx < Math.ceil((x + w) / T); cx++) world.solid[cy * COLS + cx] = value;
@@ -202,11 +202,21 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   world.things.push(stand(rail, hall.y + T, CLOSET));
   fill(1, rail - 26, hall.y, 52, T);
   closet(rail, hall.y + 28, [rail - 28, hall.y - 52, 56, 68], 'Open your closet');
-  const glass = mid - 88;
-  px(ctx, LINE, glass - 19, hall.wallTop + 14, 38, 64); px(ctx, '#efc04a', glass - 18, hall.wallTop + 15, 36, 62); px(ctx, '#fff1ab', glass - 18, hall.wallTop + 15, 36, 1); px(ctx, LINE, glass - 15, hall.wallTop + 18, 30, 57); px(ctx, '#cfe9ee', glass - 14, hall.wallTop + 19, 28, 55);
-  for (let i = 0; i < 30; i++) { px(ctx, '#f2fbfb', glass + 4 - i * 0.5, hall.wallTop + 24 + i, 5, 1); px(ctx, '#f2fbfb', glass + 11 - i * 0.5, hall.wallTop + 32 + i, 2, 1); }
-  heart(ctx, '#e8566d', glass, hall.wallTop + 11);
-  closet(glass, hall.y + 13, [glass - 19, hall.wallTop + 12, 38, 66], 'Try things on');
+  const gate = world.doors[1];
+  const [gx, gy] = [gate.x, gate.y];
+  box(ctx, gx - 23, gy - 54, 46, 54, '#f6dea9'); px(ctx, LINE, gx - 18, gy - 49, 36, 49); px(ctx, '#ffd98a', gx - 17, gy - 48, 34, 48); px(ctx, '#f3b45f', gx - 17, gy - 12, 34, 12);
+  sign(ctx, 'CRATES', gx, gy - 71, '#ffd95a');
+  fill(0, gx - 16, gy - T, 32, T);
+  world.things.push({
+    y: 0,
+    draw(out, t) {
+      const leaf = Math.round(17 - gate.open * 13);
+      for (const x of [gx - 17, gx + 17 - leaf]) { px(out, LINE, x, gy - 48, leaf, 48); px(out, '#d9a066', x + 1, gy - 47, leaf - 2, 47); if (leaf > 6) { px(out, '#ecbf88', x + 1, gy - 47, leaf - 2, 2); px(out, '#a87245', x + 1, gy - 25, leaf - 2, 2); px(out, '#a87245', x + 1, gy - 5, leaf - 2, 2); } }
+      if (leaf > 12) { px(out, '#efc04a', gx - 5, gy - 24, 3, 4); px(out, '#efc04a', gx + 2, gy - 24, 3, 4); }
+      for (let i = 0; i < 6; i++) px(out, CALM.matches || Math.sin(t * 3 + i * 2) > 0 ? '#fff6c9' : '#efa94c', gx - 20 + i * 8, gy - 53, 2, 2);
+    },
+  });
+  world.glow.push({ x: gx, y: gy - 24, r: 60, on: () => true });
 
   for (const x of [mid, mid - 138, mid + 138]) {
     if (x === mid) world.under.push((out, t) => {

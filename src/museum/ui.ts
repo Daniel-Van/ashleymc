@@ -1,5 +1,6 @@
 import { track } from '../lib/track';
 import { LOTS, RANK_BONUS, ROLES, TOP_FROG, rate } from './farm';
+import { TIERS } from './cards';
 import { CROPS } from './garden';
 import { iconUrl } from './items';
 import { drawArtist, drawCritter } from './critters';
@@ -12,7 +13,7 @@ import { play } from './sound';
 import { drawFrogWear, drawWear } from './wear';
 
 type Name = Panel | 'bag';
-const TITLES: Record<Name, string> = { bag: 'Bag', cook: 'Kitchen', shop: 'Shop', wardrobe: 'Closet', gifts: 'Gift shop', prints: 'Your prints', easel: 'Easel', visitors: 'Visitor paintings', teleport: 'Teleport', farm: 'Your farm', order: 'Orders', cafe: 'Café menu' };
+const TITLES: Record<Name, string> = { bag: 'Bag', cook: 'Kitchen', shop: 'Shop', wardrobe: 'Closet', gifts: 'Gift shop', prints: 'Your prints', easel: 'Easel', visitors: 'Visitor paintings', teleport: 'Teleport', farm: 'Your farm', order: 'Orders', cafe: 'Café menu', fuse: 'Fuse three' };
 const SLOTS: [string, Slot[]][] = [['Magic', ['magic', 'back']], ['Free gift', ['hand']], ['Hair', ['hair']], ['Jewelry', ['ears', 'neck', 'wrist']], ['Keychains', ['charm']], ['For the frog', ['frog']]];
 
 export interface Trips { title: string; art: string; go(): void }
@@ -26,7 +27,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
 const RACKS: [string, Slot[]][] = [['Hair', ['hair']], ['Earrings', ['ears']], ['Necklaces', ['neck']], ['Bracelets', ['wrist']], ['Keychains', ['charm']], ['In hand', ['hand']], ['Magic', ['back', 'magic']], ['Frog', ['frog']]];
 const picture = (id: string) => make('img', { src: iconUrl(id), alt: '', width: 34, height: 34, draggable: false });
 
-export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, pause: (on: boolean) => void, prints: Print[], trips: () => Trips[]) {
+export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, pause: (on: boolean) => void, prints: Print[], trips: () => Trips[], fuse: (piece: string, tier: number) => void) {
   let open: Name | null = null;
   const body = panel.querySelector<HTMLElement>('.body')!;
   const title = panel.querySelector('h2')!;
@@ -215,6 +216,15 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
         return row(id, name, [price(buy!)], costs(buy!, press('Buy', life.s.coins >= buy!, () => { if (life.buy(id)) { life.finish('cafe'); life.hold(id); bought(name); play('fill'); } }, name)));
       }));
       return [head('Drinks'), menu(DRINKS), head('Treats'), menu(TREATS)];
+    },
+    fuse: () => {
+      const { threes } = life.cards;
+      if (!threes.length) return [make('p', { textContent: 'You need three of the same card' })];
+      return [list(...threes.map(({ piece, tier, n }) => {
+        const print = prints.find(({ id }) => id === piece)!;
+        const about = `${TIERS[tier]} ${print.title}`;
+        return row(piece, print.title, [make('small', { textContent: `${TIERS[tier]} × ${n}` }), make('small', { textContent: `1 in 5 to win ${TIERS[tier + 1]}, or lose two` })], press('Spin', true, () => { panel.close(); fuse(piece, tier); }, about), photo(print));
+      }))];
     },
     order: () => {
       const { farm } = life;

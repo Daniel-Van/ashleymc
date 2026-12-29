@@ -1,6 +1,7 @@
 import { RIPE, TOP_PACE, age, grow, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
 import { Farm, RANK_BONUS, newAcre, type Acre } from './farm';
 import { Tale, newTale } from './tale';
+import { Cards, newDeck } from './cards';
 import { PRINT_PRICE, SECRETS, STICKER_PRICE, giftById } from './gifts';
 import { DRAW, type Drawing } from './wire';
 
@@ -96,7 +97,7 @@ export const DRESSES = [
 ];
 
 export const GOALS = [
-  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
+  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open your free crate behind the gift shop'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
   ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed after 8 pm'],
   ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'],
   ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['land', 'Buy more land'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
@@ -119,6 +120,7 @@ interface State {
   met: boolean; seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
   farm: Acre; looked: string[]; made: number; at: number;
   tale: ReturnType<typeof newTale>;
+  cards: ReturnType<typeof newDeck>;
 }
 
 const fresh = (): State => ({
@@ -128,6 +130,7 @@ const fresh = (): State => ({
   levels: {}, on: [], stickers: [], prints: [], print: 0, met: false, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
   farm: newAcre(), looked: [], made: 0, at: Date.now(),
   tale: newTale(),
+  cards: newDeck(),
 });
 
 function mend<S extends object>(base: S, saved: unknown): S {
@@ -145,7 +148,7 @@ function read(): State {
     if (!saved || typeof saved.day !== 'number' || !saved.bag || !saved.plots) return base;
     const on = saved.on ?? (saved.owned?.includes('bow') ? ['bow'] : []);
     const plots = Object.fromEntries(Object.entries(saved.plots).filter(([at]) => { const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
-    return mend(base, { ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm) });
+    return mend(base, { ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
   } catch { return fresh(); }
 }
 
@@ -172,6 +175,7 @@ export class Life {
   inCafe = false;
   farm = new Farm(this);
   tale = new Tale(this);
+  cards = new Cards(this);
   gossip: () => void = () => {};
   gave: (item: ItemId, at: [number, number]) => void = () => {};
   pieces: string[] = [];

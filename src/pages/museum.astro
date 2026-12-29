@@ -1,6 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import MuseumData from '../components/MuseumData.astro';
+import Crate from '../components/Crate.astro';
 import { allWorks, link } from '../lib/works';
 import site from '../site.json';
 
@@ -61,6 +62,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       <div class="ways"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
     </div>
   </dialog>
+  <Crate />
   <MuseumData works={works} />
 </Page>
 
@@ -76,6 +78,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import { short } from '../museum/life';
   import { climb, play, prize, setSound, soundOn, stopTune, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
+  import { buildCrates } from '../museum/crate';
+  import { TIERS } from '../museum/cards';
 
   const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
   const act = $<HTMLButtonElement>('.act');
@@ -162,7 +166,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   loading.querySelector('span')!.remove();
   loading.style.background = 'none';
 
-  const { game, life, begin, trips, greeting, pieces } = await startMuseum(
+  const { game, life, spin, begin, trips, greeting, pieces } = await startMuseum(
     $<HTMLCanvasElement>('.view canvas'),
     {
       loaded: (now) => (part = now * 0.999),
@@ -198,6 +202,9 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       },
       flight: () => power(),
       friends: () => shout('Best friends'),
+      place: (place) => document.body.classList.toggle('quiet', place === 'dock'),
+      crate: () => crates.open(),
+      card: (piece, tier) => crates.look(piece, tier),
       met() {
         document.body.classList.remove('scene');
         missions.ariaExpanded = 'true';
@@ -210,7 +217,17 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     new URLSearchParams(location.search).get('at'),
     $('.view').dataset.live,
   );
-  const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), (on) => { game.paused = on; if (on) game.keys.clear(); }, pieces, trips);
+  const pause = (on: boolean) => { game.paused = on; if (on) game.keys.clear(); };
+  const crates = buildCrates($<HTMLDialogElement>('.crate'), life, pieces, pause);
+  const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), pause, pieces, trips, async (piece, tier) => {
+    const won = life.cards.fuse(piece, tier);
+    if (won === null) return;
+    track('house_fused', { finish: TIERS[tier], won: String(won) });
+    await spin(won);
+    if (won && !game.paused && game.place === 'dock') crates.won(piece, tier + 1);
+    else if (won) { play('jackpot'); game.tell(`You won a ${TIERS[tier + 1]} card`); }
+    else { play('no'); game.tell('Lost two cards'); }
+  });
   let aimed: string | undefined = life.goal;
   life.found = ({ name, coins }) => {
     shout('Secret found');
@@ -220,9 +237,10 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   };
   life.cheer = (title, coins) => { shout(title); game.tell(`+${short(coins)} coins`); play('jackpot'); track('house_level', { title }); };
   life.gossip = () => game.tell('Something is happening at the café');
-  life.trickle = () => { ui.trickle(); day.querySelector('.coins')!.textContent = short(life.s.coins); };
+  life.trickle = () => { ui.trickle(); crates.refresh(); day.querySelector('.coins')!.textContent = short(life.s.coins); };
   life.changed = () => {
     ui.refresh();
+    crates.refresh();
     speak();
     power();
     day.querySelector('i')!.textContent = `Day ${life.s.day}, `;
@@ -526,6 +544,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   @keyframes late { from { opacity: 0; } }
   .hud, .goal, .bar, .wave, .powers { transition: opacity .5s; }
   :global(.scene) :is(.hud, .goal, .bar, .wave, .powers, .act) { opacity: 0; visibility: hidden; }
+  :global(.quiet) :is(.goal, .bar, .wave, .powers, .missions, .list, .hud > a, .here, .day > span) { display: none !important; }
   .loading ~ :is(.hud, .goal, .bar, .wave, .powers, .act) { opacity: 0; }
   .loading a { position: relative;  color: inherit; padding: .6rem; }
   .loading a[hidden] { display: none; }

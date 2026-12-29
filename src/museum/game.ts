@@ -6,6 +6,7 @@ import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type
 import { buildFarm } from './farmyard';
 import type { Chore } from './garden';
 import { GOLD_WORTH } from './farm';
+import { buildDock } from './dock';
 import { buildCafe } from './cafe';
 import { buildGiftShop } from './giftshop';
 import { buildHome } from './home';
@@ -56,6 +57,9 @@ export interface Hooks {
   loaded?(part: number): void;
   friends?(): void;
   met?(): void;
+  place?(place: Place): void;
+  crate?(): void;
+  card?(piece: string, tier: number): void;
 }
 
 interface Offer { label: string; marker: [number, number]; run(): void; cell?: string; kind?: string }
@@ -214,6 +218,7 @@ class Game implements Player {
     this.life.onFarm = world.name === 'farm';
     this.life.inCafe = world.name === 'cafe';
     cafeMusic(this.life.inCafe);
+    this.hooks.place?.(world.name);
     if (this.hooks.day) this.life.changed();
     if (world.name === 'farm') this.life.finish('farm');
     this.zone = '';
@@ -922,7 +927,7 @@ class Game implements Player {
     const h = this.canvas.height / this.scale;
     const along = (at: number, view: number, size: number) =>
       size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2));
-    return [along(this.x, w, this.world.cols * T), along(this.y - (outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
+    return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'dock' ? 74 : outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
   }
 
   private snap = (v: number) => Math.round(v * this.scale) / this.scale;
@@ -945,7 +950,7 @@ class Game implements Player {
     const [cx, cy] = this.camera();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    px(ctx, outdoors(world.name) ? '#9dca86' : world.name === 'shop' ? '#b48ad8' : world.name === 'cafe' ? '#c9566f' : '#71a677', 0, 0, canvas.width, canvas.height);
+    px(ctx, outdoors(world.name) ? '#9dca86' : world.name === 'shop' ? '#b48ad8' : world.name === 'cafe' ? '#c9566f' : world.name === 'dock' ? '#8c5a4a' : '#71a677', 0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, Math.round(-cx * scale), Math.round(-cy * scale));
     Object.assign(view, { x: cx, y: cy, w: canvas.width / scale + 1, h: canvas.height / scale + 1 });
     ctx.drawImage(world.base, 0, 0);
@@ -1141,10 +1146,11 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   const shop = buildGiftShop(data, pixels, life);
   const farm = buildFarm(life, walker);
   const cafe = buildCafe(life);
+  const { world: dock, spin } = buildDock(data, pixels, life, hooks);
   const wanted = inside.spots.find((s) => s.piece?.id === at);
   const game = new Game(canvas, wanted ? inside : garden, life, hooks, 1, wanted && [wanted.x, wanted.y]);
   Object.defineProperties(walker, { x: { get: () => game.at.x }, y: { get: () => game.at.y } });
-  game.places = { garden, inside, shop, farm, cafe };
+  game.places = { garden, inside, shop, farm, cafe, dock };
   const greeting = !wanted && game.introduce();
   life.gave = (item, at) => { game.burst('heart', at[0], at[1], 8); game.burst('spark', at[0], at[1], 8); play('pick'); game.hooks.did?.(`gave_${item}`); };
   life.farm.worked = (role, cells) => game.place === 'farm' && role !== 'sell' && cells.slice(0, 4).forEach((cell) => game.puff(role, cell));
@@ -1158,6 +1164,6 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   addEventListener('pagehide', () => life.save());
   addEventListener('storage', (e) => e.key === KEY && life.reload());
   addEventListener('pageshow', (e) => e.persisted && life.reload());
-  const trips = () => [garden, farm, shop, cafe, inside].flatMap((world) => world.zones.map(({ title, icon: art = 'frame', x, y, w, h }) => ({ title, art, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
-  return { game, life, begin, trips, greeting, pieces: data.pieces };
+  const trips = () => [garden, farm, shop, dock, cafe, inside].flatMap((world) => world.zones.map(({ title, icon: art = 'frame', x, y, w, h }) => ({ title, art, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
+  return { game, life, spin, begin, trips, greeting, pieces: data.pieces };
 }

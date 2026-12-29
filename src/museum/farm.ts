@@ -233,7 +233,7 @@ export class Farm {
     this.skipping = false;
     if (seconds > SAMPLE) {
       const times = (Math.min(seconds, LONGEST) - SAMPLE) / (SAMPLE / 2);
-      this.life.s.coins += Math.floor(Math.max(0, note().coins - half.coins) * times);
+      this.life.sold(Math.floor(Math.max(0, note().coins - half.coins) * times));
       for (const crop of CROPS) {
         const now = this.s.crate[crop] ?? 0;
         if (now > (half.crate[crop] ?? 0)) this.s.crate[crop] = now + Math.floor((now - (half.crate[crop] ?? 0)) * times);

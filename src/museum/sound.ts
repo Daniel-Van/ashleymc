@@ -88,6 +88,18 @@ export function play(name: Name) {
   SOUNDS[name]();
 }
 
+let bus: DynamicsCompressorNode | null = null;
+export function desk() {
+  if (!audio || !on || audio.state !== 'running') return null;
+  if (!bus) {
+    bus = audio.createDynamicsCompressor();
+    const lift = audio.createGain();
+    lift.gain.value = 1.6;
+    bus.connect(lift).connect(out);
+  }
+  return { audio, to: bus };
+}
+
 const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
 export function climb(step: number, streak: number, big: boolean) {
   if (!audio || !on || audio.state !== 'running') return;
@@ -109,6 +121,10 @@ export function prize(streak: number, all: boolean) {
   for (let i = 0; i < 20; i++) note((1500 + i * 45 + Math.random() * 500) * up, 0.28 + i * 0.045, 0.09, 0.035, 'square');
   note(2093 * up, 1.2, 0.7, 0.07, 'sine');
   if (all) play('jackpot');
+}
+
+export function tock() {
+  if (audio && on && audio.state === 'running') { note(980, 0, 0.04, 0.09, 'square'); noise(2400, 0, 0.03, 0.12); }
 }
 
 export function chime(step: number) {
