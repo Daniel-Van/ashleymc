@@ -90,7 +90,7 @@ export function buildDock(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   const mid = BELT.cx * T + (BELT.wide * T) / 2;
   const world: World = {
     name: 'dock', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS).fill(1), base, under: [], things: [], spots: [], over: [], glow: [], start: [mid, ROWS * T - 34],
-    zones: [], doors: [downDoor('shop', mid, ROWS)],
+    zones: [], doors: [downDoor('garden', mid, ROWS)],
   };
   const fill = (value: number, x: number, y: number, w: number, h: number) => {
     for (let cy = Math.floor(y / T); cy < Math.ceil((y + h) / T); cy++) for (let cx = Math.floor(x / T); cx < Math.ceil((x + w) / T); cx++) world.solid[cy * COLS + cx] = value;
@@ -128,8 +128,8 @@ export function buildDock(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   });
   world.under.push((c, t) => {
     if (!inView(belt.x, 0, belt.w, FOOT)) return;
-    const { price, sure } = cards;
-    c.save(); c.translate(till + 46, 58); c.scale(2, 2); pixelText(c, price ? short(price) : 'FREE', 0, 0, price ? '#ffd95a' : '#b6dd90'); c.restore();
+    const { price, sure, way } = cards;
+    c.save(); c.translate(till + 46, 58); c.scale(2, 2); pixelText(c, price ? short(price) : way === 'bar' ? '1 BAR' : 'FREE', 0, 0, way === 'free' || way === 'due' ? '#b6dd90' : '#ffd95a'); c.restore();
     if (sure) { pixelText(c, 'ECLIPSE', low + 46, 34, '#ffd95a'); pixelText(c, 'WITHIN', low + 46, 50, '#fff4d8'); c.save(); c.translate(low + 46, 62); c.scale(2, 2); pixelText(c, String(sure), 0, 0, '#ffd95a'); c.restore(); pixelText(c, sure > 1 ? 'CRATES' : 'CRATE', low + 46, 82, '#fff4d8'); }
     else { pixelText(c, 'ECLIPSES', low + 46, 40, '#ffd95a'); c.save(); c.translate(low + 46, 54); c.scale(2, 2); pixelText(c, String(cards.s.eclipses.length), 0, 0, '#fff4d8'); c.restore(); pixelText(c, `OF ${pieces.length}`, low + 46, 76, '#fff4d8'); }
     bulbs.forEach((x, i) => { px(c, LINE, x - 1, 9, 4, 5); px(c, CALM.matches || Math.sin(t * 3 + i * 2) > 0 ? '#ffe28a' : '#f0a94c', x, 10, 2, 3); });
@@ -160,12 +160,12 @@ export function buildDock(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     },
   });
   fill(1, belt.x, FOOT, belt.w, 3 * T);
-  const label = () => (cards.free ? 'Open your free crate' : `Open a crate, ${short(cards.price)}`);
+  const label = () => ({ due: 'Open your crate', free: 'Open your free crate', bar: 'Open a crate, 1 gold bar', gold: `Open a crate, ${short(cards.price)}` })[cards.way];
   for (const dx of [0, -40, 40, -80, 80, -120, 120]) world.spots.push({
     x: mid + dx, y: BELT_Y + 40, hit: [belt.x + 60, BELT_Y - 36, belt.w - 120, 62], label, marker: [mid, BELT_Y - 34], reach: 24,
     use(p) {
       const lack = cards.price - life.s.coins;
-      if (lack > 0) { play('no'); p.tell(`${short(lack)} more coins to go`); return; }
+      if (lack > 0) { play('no'); p.tell(life.unlooked.length ? 'Look at a painting for a gold bar' : `${short(lack)} more coins to go`); return; }
       hooks.crate?.();
     },
   });

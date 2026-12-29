@@ -85,6 +85,21 @@ const STEPS = [0, 4, 7, 9, 12, 16, 19, 21];
 export const chord = (i: number) => key(STEPS[i % 8]);
 export const knock = (at = 0) => { ring(150, at, 0.13, 0.22, 'sine'); rustle(at, 0.05, 0.3, 700); };
 export const paper = (at = 0) => rustle(at, 0.13, 0.4, 3600);
+// One tooth of the foil giving way. It gets higher and harder along the pack.
+export const pop = (k: number) => {
+  rustle(0, 0.035, 0.5 + k * 0.25, 3200 + k * 3600);
+  rustle(0.012, 0.11, 0.16 + k * 0.12, 6400);
+  ring(420 + k * 900, 0, 0.03, 0.05 + k * 0.03, 'square');
+  ring(110 + k * 50, 0, 0.06, 0.16, 'sine');
+};
+export const burst = () => {
+  thump(0, 0.95);
+  thump(0.05, 0.5);
+  rustle(0, 0.5, 0.65, 4800);
+  rustle(0, 0.28, 0.5, 900);
+  rustle(0.1, 0.9, 0.16, 8200);
+  for (let i = 0; i < 10; i++) ring(chord(i) * 2, 0.1 + i * 0.045, 0.9, 0.045);
+};
 export const ribbit = (at = 0) => { for (let i = 0; i < 5; i++) ring(210 + i * 14, at + i * 0.022, 0.04, 0.05, 'square'); };
 
 export function fanfare(tier: number) {

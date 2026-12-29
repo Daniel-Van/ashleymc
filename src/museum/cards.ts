@@ -11,8 +11,10 @@ const PER_DAY = 4;
 export const roll = () => { let k = Math.random(); for (let t = ECLIPSE; t > 0; t--) if ((k -= CHANCE[t]) < 0) return t; return 0; };
 
 export interface Card { piece: string; tier: number; fresh: boolean }
-export interface Deck { owned: Record<string, number>; opened: number; eclipses: string[]; free: number }
-export const newDeck = (): Deck => ({ owned: {}, opened: 0, eclipses: [], free: 0 });
+// A crate that is paid for but whose pack has not been chosen yet, so a reload never loses it.
+export interface Crate { packs: string[]; tier: number; sides: [string, number][] }
+export interface Deck { owned: Record<string, number>; opened: number; eclipses: string[]; free: number; bars: number; due: Crate | null }
+export const newDeck = (): Deck => ({ owned: {}, opened: 0, eclipses: [], free: 0, bars: 0, due: null });
 
 const any = <V>(from: V[]) => from[Math.floor(Math.random() * from.length)];
 const tidy = (n: number) => { const unit = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / unit) * unit; };
@@ -33,7 +35,8 @@ export class Cards {
     const day = this.life.pieces.reduce((sum, _, i) => sum + this.life.lookPay(i + 1), 0);
     return Math.max(100, tidy(day / PER_DAY));
   }
-  get price() { return this.free ? 0 : this.cost; }
+  get way() { return this.s.due ? 'due' : this.free ? 'free' : this.s.bars ? 'bar' : 'gold'; }
+  get price() { return this.way === 'gold' ? this.cost : 0; }
   get sure() { return this.s.eclipses.length ? 0 : Math.max(1, SURE - this.s.opened); }
 
   private add(piece: string, tier: number): Card {
@@ -43,16 +46,32 @@ export class Cards {
     return { piece, tier, fresh };
   }
 
-  open(): Card[] | null {
+  open(): Crate | null {
     const { pieces, s } = this.life;
     if (!pieces.length) return null;
-    if (this.free) this.s.free = s.day;
+    if (this.s.due) {
+      const spare = pieces.filter((id) => !this.s.due!.packs.includes(id));
+      const here = (id: string) => pieces.includes(id);
+      this.s.due.packs = this.s.due.packs.map((id) => here(id) ? id : spare.pop() ?? any(pieces));
+      this.s.due.sides = this.s.due.sides.map(([id, t]) => [here(id) ? id : any(pieces), t]);
+      return this.s.due;
+    }
+    const { way } = this;
+    if (way === 'free') this.s.free = s.day;
+    else if (way === 'bar') this.s.bars--;
     else if (!this.life.pay(this.cost)) return null;
     this.s.opened++;
     const tier = !this.s.eclipses.length && this.s.opened >= SURE ? ECLIPSE : roll();
-    const left = pieces.filter((id) => !this.s.eclipses.includes(id));
-    const cards = [this.add(any(pieces), 0), this.add(any(pieces), Math.random() < 1 / 3 ? 1 : 0), this.add(any(tier === ECLIPSE && left.length ? left : pieces), tier)];
+    const mixed = pieces.map((id) => ({ id, at: Math.random() + (tier === ECLIPSE && this.s.eclipses.includes(id) ? 1 : 0) })).sort((a, b) => a.at - b.at);
+    this.s.due = { packs: mixed.slice(0, 3).map(({ id }) => id), tier, sides: [[any(pieces), 0], [any(pieces), Math.random() < 1 / 3 ? 1 : 0]] };
     this.life.finish('crate');
+    this.life.touch();
+    return this.s.due;
+  }
+  pick(i: number): Card[] {
+    const { packs, tier, sides } = this.s.due!;
+    this.s.due = null;
+    const cards = [...sides, [packs[i], tier] as const].map(([piece, t]) => this.add(piece, t));
     this.life.touch();
     return cards;
   }

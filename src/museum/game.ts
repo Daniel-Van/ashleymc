@@ -927,7 +927,7 @@ class Game implements Player {
     const h = this.canvas.height / this.scale;
     const along = (at: number, view: number, size: number) =>
       size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2));
-    return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'dock' ? 74 : outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
+    return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'dock' ? 80 : outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
   }
 
   private snap = (v: number) => Math.round(v * this.scale) / this.scale;

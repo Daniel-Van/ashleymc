@@ -1,20 +1,23 @@
 import { track } from '../lib/track';
-import { sheet } from './art';
+import { pixelate, sheet } from './art';
+import { iconUrl } from './items';
 import { ECLIPSE, ODDS, TIERS, roll, type Card } from './cards';
 import { drawArtist, drawCritter } from './critters';
 import { CALM, type Piece } from './kit';
-import { chord, fanfare, key, knock, paper, ribbit, ring, rustle, thump } from './jingle';
+import { burst, chord, fanfare, key, knock, paper, pop, ribbit, ring, rustle, thump } from './jingle';
 import { DRESSES, short, type Life } from './life';
 import { play } from './sound';
 import {
-  EDGE, GAP, GUESTS, TALL, drawBit, drawCandle, drawCrate, drawGloom, drawLight, drawPack, drawReel, drawRing, drawRoom, drawSky, drawView,
+  COVER, CUT, EDGE, GAP, GUESTS, PW, TALL, TEETH, drawBit, drawCandle, drawCrate, drawCue, drawGloom, drawLeak, drawLight, drawPack, drawReel, drawRing, drawRoom, drawShock, drawSky, drawStack, drawStrip, drawView, makePack,
   type Bit, type Reel, type Rocket, type Room,
 } from './table';
 
-type Mode = 'crate' | 'pack' | 'cards' | 'wait' | 'end' | 'look';
+type Mode = 'crate' | 'pick' | 'pack' | 'cards' | 'wait' | 'end' | 'look';
 const STOP = 44;
 const JOLT = [0, 0, 1, 1, 2, 2, 3, 3, 4];
 const NEVER = -99;
+const PACK_TOP = 72;
+const HOLD = 0.13;
 const seconds = () => performance.now() / 1000;
 
 export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece[], pause: (on: boolean) => void) {
@@ -32,6 +35,9 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   let last = 0;
   let clock = 0;
   let cards: Card[] = [];
+  let packs: { id: string; title: string; foil: HTMLCanvasElement }[] = [];
+  let [focus, slide, chosen, pickedAt, kickAt, big] = [1, 1, -1, NEVER, NEVER, 2];
+  let settle = false;
   let [hits, tear, turn, tier, dark, moon, candle] = [0, 0, 0, -1, 0, -1.4, false];
   let [hitAt, openAt, tornAt, wonAt, cheerAt, roofAt] = Array<number>(6).fill(NEVER);
   let reel: Reel | null = null;
@@ -39,10 +45,14 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   let bits: Bit[] = [];
   let rockets: Rocket[] = [];
 
+  const gap = () => Math.min(100, Math.max(62, room.w / 2 - 6));
+  const wide = () => room.w / 2 >= gap() + PW / 2 - 6;
+
   function resize() {
     const { clientWidth: w, clientHeight: h } = dialog;
     if (!w || !h) return;
     const scale = h < TALL * 2 ? h / TALL : Math.max(2, Math.floor(h / TALL));
+    big = scale;
     const rows = Math.ceil(h / scale);
     const top = -Math.floor((rows - TALL) / 2);
     room = drawRoom(Math.ceil(w / scale), top, top + rows);
@@ -90,18 +100,22 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     row(false);
     drawArtist(c, m - spread, EDGE + 6 - hop(0, 10) - lean, gasp ? 'down' : 'right', 0, Math.floor(t * 2) % 9 === 4, DRESSES[life.s.dress] ?? DRESSES[0], 42, false);
     row(true);
-    if (!reel) drawCritter(c, 'frog', m + spread, EDGE + 1 - lean * 2 + (gasp ? 5 : 0), 'left', mode === 'pack' && tear > 0.1 ? 1 : 0, hop(1, 18), !gasp && Math.floor(t * 2) % 7 === 3);
+    if (!reel) drawCritter(c, 'frog', m + spread, EDGE + 1 - lean * 2 + (gasp ? 5 : 0), 'left', (mode === 'pack' && tear > 0.1) || mode === 'pick' ? 1 : 0, hop(1, 18), !gasp && Math.floor(t * 2) % 7 === 3);
     slab(EDGE, room.bottom);
 
     if (tier > 1) drawLight(c, room, m, tier, CALM.matches ? 1 : Math.min(1, Math.max(0, (t - wonAt) * 3)), now, roofAt > 0);
     if (reel) { c.fillStyle = `rgb(50 24 50 / ${Math.min(0.42, (now - reel.from) * 0.3) * (1 - dark)})`; c.fillRect(0, room.top, room.w, room.bottom - room.top); }
-    if (mode === 'crate' || mode === 'pack') drawCrate(c, m, 214, t, t - hitAt, hits, mode === 'pack');
-    if (mode === 'pack' || now - tornAt < 0.5) drawPack(c, m, now, now - openAt, tear, tornAt > 0 ? now - tornAt : 0);
+    const torn = tornAt > 0 ? now - tornAt : -1;
+    if (mode === 'crate' || mode === 'pick' || mode === 'pack' || (torn >= 0 && torn < 1.1)) drawCrate(c, m, 214, t, t - hitAt, hits, mode !== 'crate');
+    if (mode === 'pick' || mode === 'pack' || (torn >= 0 && torn < 1.2)) drawFoils(c, m, now, torn);
     if (candle) drawCandle(c, m + Math.min(58, m - 26), t);
     if (dark > 0) drawGloom(c, room, m, dark, candle);
     if (reel) {
       const { n, k } = drawReel(c, room.w, m, reel, t, now);
-      if (n !== reel.at) { reel.at = n; ring(640 + k * 520, 0, 0.05, 0.05 + k * 0.05, 'square'); if (k > 0.72) knock(); }
+      if (n !== reel.at) {
+        if (reel.tiles[n] > 5 && k > 0.55) { for (let i = 0; i < 4; i++) ring(chord(i + reel.tiles[n] - 5), i * 0.05, 0.5, 0.06); ribbit(); }
+        reel.at = n; ring(640 + k * 520, 0, 0.05, 0.05 + k * 0.05, 'square'); if (k > 0.72) knock();
+      }
       c.save(); c.translate(m, 218); c.scale(2, 2);
       drawCritter(c, 'frog', 0, 0, 'down', k > 0.8 && !reel.taken ? 1 + (Math.floor(t * 6) % 2) : 0, 0, false);
       c.restore();
@@ -110,10 +124,64 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     for (const bit of bits) drawBit(c, bit, tier, t, now);
   }
 
+  function drawFoils(c: CanvasRenderingContext2D, m: number, now: number, torn: number) {
+    const lit = !CALM.matches;
+    const rise = lit ? (1 - Math.min(1, (now - openAt) / 0.6)) ** 4 * 150 : 0;
+    const gone = lit ? Math.min(1, (now - pickedAt) / 0.4) : 1;
+    packs.forEach(({ foil }, i) => {
+      if (i === chosen || (chosen >= 0 && gone >= 1)) return;
+      const on = i === focus && chosen < 0;
+      const x = m + (i - (wide() ? (packs.length - 1) / 2 : slide)) * gap();
+      const bob = lit ? Math.sin(now * 2.4 + i * 1.3) * 2 : 0;
+      const top = PACK_TOP + rise * (1 + i * 0.3) + bob - (on ? 7 : -4) + (chosen >= 0 ? gone * gone * 190 : 0);
+      if (on) halo(c, x, top + 62, now);
+      drawPack(c, foil, x, top, now + i * 0.6, { dim: on ? 0 : 0.34, shine: on ? 1 : 0.4 });
+    });
+    if (mode === 'pick' && !wide() && packs[focus]) { const x = m + (focus - slide) * gap(); drawPack(c, packs[focus].foil, x, PACK_TOP + rise - 7 + (lit ? Math.sin(now * 2.4 + focus * 1.3) * 2 : 0), now + focus * 0.6); }
+    if (chosen < 0) return;
+    const { foil } = packs[chosen];
+    const ease = 1 - (1 - gone) ** 3;
+    const from = (chosen - (wide() ? (packs.length - 1) / 2 : slide)) * gap();
+    const kick = lit ? Math.max(0, 1 - (now - kickAt) / 0.11) : 0;
+    const strain = mode === 'pack' ? tear : 0;
+    const x = m + from * (1 - ease) + kick * (Math.round(tear * TEETH) % 2 ? 3 : -3) + (lit && strain > 0.6 ? Math.sin(now * 60) * (strain - 0.6) * 3 : 0);
+    const top = PACK_TOP - 4 - Math.sin(gone * Math.PI) * 12 + kick * 2;
+    if (torn < 0) {
+      if (gone >= 1) halo(c, x, top + 62, now);
+      drawLeak(c, x, top, tear, now, 0);
+      drawPack(c, foil, x, top, now, { tear });
+      if (!tear && gone >= 1 && lit) drawCue(c, x, top, now - pickedAt);
+      return;
+    }
+    if (!lit) return;
+    const after = Math.max(0, torn - HOLD);
+    const fall = Math.max(0, torn - 0.78);
+    const up = Math.min(1, after / 0.42);
+    const spring = after ? 1 + 2.2 * (up - 1) ** 3 + 1.2 * (up - 1) ** 2 : 0;
+    drawLeak(c, m, top + fall * fall * 700, 1, now, after ? Math.max(0, 1 - after / 0.8) : 0);
+    if (torn < 1.14) drawStack(c, m, top, spring);
+    drawPack(c, foil, m, top + fall * fall * 700, now, { tear: 1, open: after > 0 });
+    if (!after) return;
+    drawStrip(c, foil, m, top, after);
+    if (after < 0.55) drawShock(c, m, top + CUT, after / 0.55);
+    if (after < 0.3) { c.fillStyle = `rgb(255 244 208 / ${0.62 * (1 - after / 0.3)})`; c.fillRect(0, room.top, room.w, room.bottom - room.top); }
+  }
+  function halo(c: CanvasRenderingContext2D, x: number, y: number, now: number) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + (CALM.matches ? 0 : now * 0.35);
+      c.fillStyle = `rgb(255 216 120 / ${i % 2 ? 0.12 : 0.2})`;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 96, y + Math.sin(a) * 96); c.lineTo(x + Math.cos(a + 0.28) * 96, y + Math.sin(a + 0.28) * 96); c.fill();
+    }
+    c.restore();
+  }
+
   function tick(ms: number) {
     const now = ms / 1000;
     const dt = Math.min(0.05, now - last);
     last = now;
+    slide += (focus - slide) * Math.min(1, CALM.matches ? 1 : dt * 13);
+    if (reel && settle) reel.to += (STOP * GAP - reel.to) * Math.min(1, dt * 12);
     for (const b of bits) {
       if (b.still) continue;
       const leaf = b.kind === 'leaf';
@@ -182,6 +250,10 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     [hits, tear, turn, tier, dark, moon, candle] = [0, 0, 0, -1, 0, -1.4, false];
     hitAt = openAt = tornAt = wonAt = cheerAt = roofAt = NEVER;
     reel = null;
+    settle = false;
+    packs = [];
+    [focus, slide, chosen, pickedAt, kickAt] = [1, 1, -1, NEVER, NEVER];
+    dialog.classList.remove('choose');
     guests = [];
     bits = [];
     rockets = [];
@@ -195,16 +267,18 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   }
 
   const label = () => {
-    table.ariaLabel = { crate: 'Open the crate', pack: 'Rip the pack', cards: 'Next card', wait: 'Opening', end: 'Your card', look: 'Your card' }[mode];
-    table.style.cursor = mode === 'crate' || mode === 'pack' || mode === 'cards' ? 'pointer' : 'default';
+    table.ariaLabel = { crate: 'Open the crate', pick: `Choose a pack, ${packs[focus]?.title}`, pack: 'Rip the pack', cards: 'Next card', wait: 'Opening', end: 'Your card', look: 'Your card' }[mode];
+    table.style.cursor = mode === 'crate' || mode === 'pick' || mode === 'pack' || mode === 'cards' ? 'pointer' : 'default';
   };
   function setMode(next: Mode) { mode = next; label(); }
 
+  const bar = () => Object.assign(document.createElement('img'), { src: iconUrl('bar'), alt: 'Gold bars', width: 26, height: 26 });
   function refresh() {
     if (!dialog.open) return;
-    const { price } = life.cards;
-    purse.textContent = short(life.s.coins);
-    cost.textContent = price ? short(price) : 'Free';
+    const { price, way, s: { bars } } = life.cards;
+    purse.replaceChildren(short(life.s.coins), ...(bars ? [bar(), String(bars)] : []));
+    cost.className = way === 'gold' ? '' : 'gift';
+    cost.replaceChildren(...(way === 'gold' ? [short(price)] : way === 'bar' ? [bar(), '1'] : ['Free']));
     (again as HTMLButtonElement).disabled = life.s.coins < price;
   }
   async function finish() {
@@ -318,15 +392,41 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     }
     if (CALM.matches) { void reveal(card, el); return; }
     const tiles = Array.from({ length: STOP + 12 }, roll);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const lure = [6, 7, 8, 8];
+    for (const at of [STOP + side, STOP - 5, STOP - 11, STOP - 19]) tiles[at] = lure[Math.floor(Math.random() * lure.length)];
     tiles[STOP] = card.tier;
-    const long = 5.2;
-    reel = { tiles, from: seconds(), long, to: STOP * GAP + (Math.random() - 0.5) * 22, at: 0, taken: false };
+    const long = 5.8;
+    reel = { tiles, from: seconds(), long, to: STOP * GAP + side * (8 + Math.random() * 12), at: 0, taken: false };
     rustle(0, 0.5, 0.25, 900);
     await wait(long * 1000 + 60);
     if (run !== mine || !reel) return;
-    reel.to = STOP * GAP;
+    settle = true;
+    await wait(320);
+    if (run !== mine) return;
     ring(key(12), 0, 0.5, 0.1);
     void reveal(card, el);
+  }
+
+  const buzz = (shape: number | number[]) => { if (!CALM.matches) navigator.vibrate?.(shape); };
+  function foil(n: number, x: number, power: number) {
+    if (CALM.matches) return;
+    for (let i = 0; i < n; i++) bits.push({ x, y: PACK_TOP + CUT - 4, vx: (Math.random() - 0.5) * 190 * power, vy: -40 - Math.random() * 170 * power, kind: 'foil', spin: Math.floor(Math.random() * 40), floor: EDGE + 14 + Math.random() * 84, still: false });
+  }
+  // The foil holds, then gives a tooth at a time.
+  function stretch(to: number) {
+    const teeth = to * TEETH;
+    const before = Math.floor(tear * TEETH + 0.001);
+    const now = Math.floor(teeth);
+    tear = Math.max(tear, Math.min(1, (now + (teeth - now) ** 3 * 0.8) / TEETH));
+    for (let n = before + 1; n <= now; n++) {
+      const k = n / TEETH;
+      pop(k);
+      buzz(6 + Math.round(k * 12));
+      kickAt = seconds();
+      foil(4 + Math.round(k * 6), room.w / 2 - PW / 2 + k * PW, 0.5 + k * 0.6);
+    }
+    if (tear >= 1) void rip();
   }
 
   async function rip() {
@@ -334,12 +434,16 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     setMode('wait');
     tear = 1;
     tornAt = seconds();
-    rustle(0, 0.3, 0.5, 3000);
-    ring(key(12), 0.05, 0.8, 0.07);
-    ring(key(19), 0.12, 1, 0.06);
+    await wait(HOLD * 1000);
+    if (run !== mine) return;
+    burst();
+    buzz([50, 30, 90]);
+    jolt(3);
+    for (const k of [0.1, 0.3, 0.5, 0.7, 0.9]) foil(16, room.w / 2 - PW / 2 + k * PW, 1.5);
+    await wait(1000);
+    if (run !== mine) return;
     hand.replaceChildren(...cards.map(make));
-    await wait(520);
-    if (run === mine) void next();
+    void next();
   }
 
   let ripping = false;
@@ -347,9 +451,36 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     if (ripping) return;
     ripping = true;
     const mine = run;
-    for (let k = 1; k <= 6 && run === mine; k++) { tear = Math.max(tear, k / 6); rustle(0, 0.05, 0.3, 2800); await wait(60); }
+    for (let n = Math.floor(tear * TEETH) + 1; n <= TEETH && run === mine && mode === 'pack'; n++) { stretch(n / TEETH); await wait(105 - n * 5.5); }
     ripping = false;
-    if (run === mine && mode === 'pack') void rip();
+  }
+
+  function aim(to: number) {
+    const next = Math.max(0, Math.min(packs.length - 1, to));
+    if (next === focus) return;
+    focus = next;
+    paper();
+    ring(key(focus * 4), 0, 0.3, 0.05);
+    say.textContent = packs[focus].title;
+    label();
+  }
+  function choose() {
+    if (seconds() - openAt < 0.5) return;
+    chosen = focus;
+    pickedAt = seconds();
+    cards = life.cards.pick(chosen);
+    new Image().src = pieces.find((p) => p.id === cards[2].piece)!.full;
+    dialog.classList.remove('choose');
+    setMode('pack');
+    say.textContent = packs[chosen].title;
+    rustle(0, 0.25, 0.3, 2400);
+    for (const [i, step] of [0, 7, 12].entries()) ring(key(step), i * 0.06, 0.6, 0.08);
+    track('house_crate_opened', { crate: life.cards.s.opened, finish: TIERS[cards[2].tier] });
+  }
+  function touched(clientX: number) {
+    const x = clientX / big - (dialog.clientWidth / big - room.w) / 2;
+    const at = (x - room.w / 2) / gap() + (wide() ? (packs.length - 1) / 2 : slide);
+    return Math.max(0, Math.min(packs.length - 1, Math.round(at)));
   }
 
   function tap() {
@@ -360,36 +491,46 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
       if (hits === 2) paper(0.03);
       if (hits < 3) return;
       openAt = seconds();
-      setMode('pack');
+      setMode('pick');
+      dialog.classList.add('choose');
+      say.textContent = packs[focus]?.title ?? '';
       paper(0.08);
       ring(key(0), 0.1, 0.6, 0.08);
       ring(key(7), 0.18, 0.8, 0.08);
-    } else if (mode === 'pack') { if (seconds() - openAt > 0.4) void pull(); } else if (mode === 'cards') void next();
+    } else if (mode === 'pick') choose();
+    else if (mode === 'pack') { if (seconds() - pickedAt > 0.4) void pull(); } else if (mode === 'cards') void next();
   }
 
   let from: number | null = null;
   let dragged = false;
-  let notch = 0;
-  table.addEventListener('pointerdown', (e) => { from = e.clientX; dragged = false; notch = 0; });
+  let start = 0;
+  table.addEventListener('pointerdown', (e) => { from = e.clientX; dragged = false; start = tear; });
   table.addEventListener('pointermove', (e) => {
     const { width, height } = dialog.getBoundingClientRect();
     dialog.style.setProperty('--x', String(e.clientX / width));
     dialog.style.setProperty('--y', String(e.clientY / height));
-    if (from === null || mode !== 'pack' || ripping || seconds() - openAt < 0.4) return;
-    const d = Math.abs(e.clientX - from);
-    if (d < 6) return;
+    if (mode === 'pick' && from === null && e.pointerType === 'mouse' && wide()) aim(touched(e.clientX));
+    if (from === null || (mode !== 'pack' && mode !== 'pick')) return;
+    const d = e.clientX - from;
+    if (Math.abs(d) < 6) return;
     if (!dragged) { dragged = true; table.setPointerCapture(e.pointerId); }
-    tear = Math.min(1, d / 130);
-    if (Math.floor(tear * 9) > notch) { notch = Math.floor(tear * 9); rustle(0, 0.06, 0.35, 2600 + notch * 120); }
-    if (tear === 1) { from = null; void rip(); }
+    if (mode === 'pick') { if (Math.abs(d) > 44) { aim(focus - Math.sign(d)); from = e.clientX; } return; }
+    if (ripping || seconds() - pickedAt < 0.4) return;
+    stretch(Math.min(1, start + Math.abs(d) / (PW * big * 0.95)));
   });
   for (const type of ['pointerup', 'pointercancel']) table.addEventListener(type, () => {
-    if (dragged && mode === 'pack' && tear > 0.4) void pull();
-    else if (dragged && mode === 'pack') tear = 0;
+    if (dragged && mode === 'pack' && tear > 0.8) void pull();
     from = null;
   });
-  table.addEventListener('click', () => { if (!dragged) tap(); dragged = false; });
-  table.addEventListener('keydown', (e) => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tap(); } });
+  table.addEventListener('click', (e) => {
+    if (!dragged && mode === 'pick' && e.detail) { const at = touched(e.clientX); const same = at === focus; aim(at); if (same || wide()) tap(); } else if (!dragged) tap();
+    dragged = false;
+  });
+  table.addEventListener('keydown', (e) => {
+    const way = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code];
+    if (way && mode === 'pick') { e.preventDefault(); aim(focus + way); }
+    if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tap(); }
+  });
 
   function show() {
     pause(true);
@@ -403,17 +544,26 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   }
 
   function open() {
-    const drawn = life.cards.open();
-    if (!drawn) { play('no'); return false; }
+    const paid = life.cards.way;
+    const crate = life.cards.open();
+    if (!crate) { play('no'); return false; }
     clear();
-    cards = drawn;
-    const { full } = pieces.find((p) => p.id === drawn[2].piece)!;
-    new Image().src = full;
+    const mine = run;
+    packs = crate.packs.map((id, i) => ({ id, title: pieces.find((p) => p.id === id)!.title, foil: makePack(null, i) }));
+    focus = slide = Math.floor(packs.length / 2);
+    packs.forEach(async (pack, i) => {
+      const { small, ratio } = pieces.find((p) => p.id === pack.id)!;
+      const image = new Image();
+      image.src = small;
+      const ok = await image.decode().then(() => true, () => false);
+      if (!ok || mine !== run) return;
+      const w = Math.min(COVER.w, Math.round(COVER.h * ratio));
+      pack.foil = makePack(pixelate(image, w, Math.max(1, Math.round(w / ratio))), i);
+    });
     again.hidden = false;
     setMode('crate');
     show();
-    play('coin');
-    track('house_crate_opened', { crate: life.cards.s.opened, finish: TIERS[drawn[2].tier] });
+    if (paid === 'gold' || paid === 'bar') play('coin');
     return true;
   }
 

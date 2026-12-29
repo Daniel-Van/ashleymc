@@ -1,6 +1,6 @@
-import { px, random, sheet, type Ctx } from './art';
+import { pixelText, px, random, sheet, type Ctx } from './art';
 import { LINE, blob, drawCritter, type Kind } from './critters';
-import { box, heart, sign } from './kit';
+import { box, heart, sprite } from './kit';
 
 export const TALL = 240;
 export const EDGE = 142;
@@ -139,6 +139,12 @@ export function drawReel(c: Ctx, w: number, m: number, reel: Reel, t: number, no
     if (reel.taken && i === n) continue;
     const x = Math.round(m + i * GAP - d);
     const near = Math.max(0, 1 - Math.abs(x - m) / 26);
+    if (reel.tiles[i] > 5) {
+      const glow = 0.1 + near * 0.3;
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (let q = 3; q > 0; q--) { c.fillStyle = reel.tiles[i] === 8 ? `rgb(255 170 60 / ${glow})` : reel.tiles[i] === 7 ? `rgb(255 120 130 / ${glow})` : `rgb(255 236 170 / ${glow})`; c.fillRect(x - 20 - q * 4, 66 - q * 4, 40 + q * 8, 50 + q * 8); }
+      c.restore();
+    }
     tile(c, reel.tiles[i], x + (k < 0.9 ? 0 : Math.round(Math.sin(t * 5 + i))), 67 + Math.round(near * 2), Math.round(near * 10), t, now);
   }
   return { n, k };
@@ -165,42 +171,96 @@ export function drawCrate(c: Ctx, x: number, y: number, t: number, since: number
   px(c, '#b5425c', mid - 1, top - 5, 3, 13); blob(c, mid - 5, top - 8, 4, 2, '#d6566d'); blob(c, mid + 5, top - 8, 4, 2, '#d6566d'); px(c, '#b5425c', mid - 1, top - 9, 3, 3);
 }
 
-const [PW, PH, CUT] = [72, 104, 14];
-let pack: { foil: HTMLCanvasElement; wrap: HTMLCanvasElement; w: Ctx } | null = null;
-function makePack() {
-  const [foil, c] = sheet(PW, PH);
-  px(c, LINE, 0, 0, PW, PH);
-  for (let y = 1; y < PH - 1; y++) { const k = y / PH; px(c, k < 0.34 || (k < 0.4 && y % 2) ? '#a33a5c' : k < 0.7 || (k < 0.76 && y % 2) ? '#8c2f50' : '#742643', 1, y, PW - 2, 1); }
-  for (const y of [1, PH - 10]) { px(c, '#e8c56c', 1, y, PW - 2, 9); for (let x = 2; x < PW - 1; x += 3) { px(c, '#b98426', x, y, 1, 9); px(c, '#fff0b8', x + 1, y, 1, 9); } }
-  for (let x = 1; x < PW - 1; x += 4) px(c, '#fff', x, CUT, 2, 1);
-  sign(c, 'ASHLEYMC', PW / 2, 21); blob(c, PW / 2, 65, 25, 22, '#b98426'); blob(c, PW / 2, 65, 24, 21, '#f2cf72'); blob(c, PW / 2, 65, 21, 18, '#fbeed2');
-  const [little, b] = sheet(33, 42);
-  drawCritter(b, 'frog', 16, 40, 'down');
-  c.drawImage(little, 5, 14, 24, 28, PW / 2 - 24, 36, 48, 56);
-  const [wrap, w] = sheet(PW + 24, PH + 34);
-  return { foil, wrap, w };
+export const [PW, PH, CUT, TEETH] = [84, 126, 17, 14];
+const TONES = [['#b8456a', '#8c2f50', '#5f1d38'], ['#5a7cc0', '#304b86', '#1f3160'], ['#4f9c7e', '#2f6852', '#1c463a']];
+export function makePack(cover: HTMLCanvasElement | null, tone: number) {
+  const [light, main, deep] = TONES[tone % 3];
+  return sprite(PW, PH, (c) => {
+    px(c, LINE, 0, 0, PW, PH);
+    px(c, main, 1, 1, PW - 2, PH - 2);
+    for (let y = CUT; y < PH - 10; y++) for (let x = 1; x < PW - 1; x++) { const d = (x + y) % 12; const e = (x - y + 240) % 12; if (!d || !e) px(c, light, x, y); else if ((d === 1 || e === 1) && (x + y) % 2) px(c, deep, x, y); }
+    for (const y of [1, PH - 11]) { px(c, '#e8b93f', 1, y, PW - 2, 10); for (let x = 1; x < PW - 1; x += 3) { px(c, '#a8741c', x, y, 1, 10); px(c, '#fff4c0', x + 1, y, 1, 10); } px(c, '#fff9dc', 1, y + (y > 1 ? 0 : 9), PW - 2, 1); }
+    for (let x = 1; x < PW; x += 6) { c.clearRect(x, 0, 3, 1); c.clearRect(x, PH - 1, 3, 1); px(c, LINE, x, 1, 3, 1); px(c, LINE, x, PH - 2, 3, 1); }
+    for (let x = 2; x < PW - 2; x += 4) px(c, '#fff8e0', x, CUT, 2, 1);
+    c.clearRect(0, CUT - 1, 2, 3); px(c, LINE, 2, CUT - 1, 1, 3);
+    const mid = PW / 2;
+    px(c, LINE, mid - 36, 21, 72, 13); px(c, '#efc04a', mid - 35, 22, 70, 11); px(c, '#fff0a8', mid - 35, 22, 70, 1); px(c, deep, mid - 33, 24, 66, 7);
+    pixelText(c, 'ASHLEYMC', mid, 24, '#fff4d8');
+    px(c, LINE, 9, 37, PW - 18, 66); px(c, '#efc04a', 10, 38, PW - 20, 64); px(c, '#fff0a8', 10, 38, PW - 20, 1); px(c, '#fff0a8', 10, 38, 1, 64); px(c, '#a8741c', 10, 101, PW - 20, 1); px(c, '#a8741c', PW - 11, 38, 1, 64);
+    px(c, LINE, 12, 40, PW - 24, 60); px(c, '#fbf3e0', 13, 41, PW - 26, 58);
+    if (cover) c.drawImage(cover, Math.round(mid - cover.width / 2), Math.round(70 - cover.height / 2));
+    else heart(c, '#d6566d', mid, 70);
+    blob(c, mid, 105, 9, 8, LINE); blob(c, mid, 105, 8, 7, '#efc04a'); blob(c, mid, 105, 6, 5, '#fff4d8'); heart(c, '#d6566d', mid, 105);
+    for (let x = 1; x < PW - 1; x++) { const k = x / PW; const lit = k < 0.12 ? 0.3 * (1 - k / 0.12) : k > 0.3 && k < 0.4 ? 0.13 : 0; const shade = k > 0.8 ? ((k - 0.8) / 0.2) * 0.38 : 0; if (lit) px(c, `rgb(255 255 255 / ${lit})`, x, 1, 1, PH - 2); if (shade) px(c, `rgb(30 8 24 / ${shade})`, x, 1, 1, PH - 2); }
+  });
 }
-export function drawPack(c: Ctx, m: number, t: number, since: number, tear: number, torn: number) {
-  const { foil, wrap, w } = (pack ??= makePack());
-  const [x, y] = [12, 26];
+export const COVER = { w: PW - 28, h: 56 };
+
+const PAD = 44;
+let wrap: Ctx | null = null;
+// The torn half of the strip curls up behind the finger, silver side showing.
+export function drawPack(c: Ctx, foil: HTMLCanvasElement, m: number, top: number, t: number, { tear = 0, open = false, dim = 0, shine = 1 } = {}) {
+  const w = (wrap ??= sheet(PW + 12, PH + PAD)[1]);
+  const [x, y] = [6, PAD - 4];
   const cut = Math.round(tear * PW);
-  w.clearRect(0, 0, wrap.width, wrap.height);
+  w.clearRect(0, 0, w.canvas.width, w.canvas.height);
   w.drawImage(foil, 0, CUT, PW, PH - CUT, x, y + CUT, PW, PH - CUT);
-  for (let i = 0; i < cut; i += 4) w.clearRect(x + i, y + CUT, 2, 1 + ((i * 7) % 3));
-  if (cut < PW) w.drawImage(foil, cut, 0, PW - cut, CUT, x + cut, y, PW - cut, CUT);
-  if (cut > 1 && !torn) { const lift = Math.min(18, 3 + cut / 4); for (let i = 0; i < cut; i++) w.drawImage(foil, i, 0, 1, CUT, x + i, y - Math.round(((cut - i) / Math.max(20, cut)) ** 1.5 * lift), 1, CUT); }
+  for (let i = 0; i < cut; i += 3) { const bite = 1 + ((i * 7) % 4); w.clearRect(x + i, y + CUT, 3, bite); px(w, '#fff6dc', x + i, y + CUT + bite, 3, 1); }
+  if (!open) {
+    if (cut < PW) w.drawImage(foil, cut, 0, PW - cut, CUT, x + cut, y, PW - cut, CUT);
+    for (let i = 0; i < cut; i++) {
+      const k = (cut - i) / PW;
+      const lift = Math.round(k ** 1.35 * 34 + Math.min(3, cut / 6));
+      const slim = Math.round(CUT * (1 - k * 0.45));
+      px(w, i % 3 ? '#cfd3da' : '#f4f6fa', x + i + Math.round(k * 5), y - lift + slim - 1, 1, 5);
+      w.drawImage(foil, i, 0, 1, CUT, x + i + Math.round(k * 5), y - lift, 1, slim);
+    }
+  }
   w.save(); w.globalCompositeOperation = 'source-atop';
-  const band = ((t * 0.45) % 1.7) * 170 - 40;
-  for (let v = 0; v < wrap.height; v++) { w.fillStyle = 'rgb(255 246 214 / .34)'; w.fillRect(Math.round(band - v * 0.5), v, 11, 1); w.fillStyle = 'rgb(255 190 210 / .3)'; w.fillRect(Math.round(band - v * 0.5) - 9, v, 6, 1); }
+  const band = ((t * 0.5) % 1.9) * 190 - 60;
+  for (let v = 0; v < w.canvas.height; v++) {
+    const at = band - v * 0.5;
+    RAIN.forEach((tone, i) => { w.globalAlpha = 0.24 * shine; w.fillStyle = tone; w.fillRect(Math.round(at - 14 + i * 5), v, 5, 1); });
+    w.globalAlpha = 0.5 * shine; w.fillStyle = '#fffbe8'; w.fillRect(Math.round(at + 13), v, 6, 1); w.fillRect(Math.round(at + 22), v, 2, 1);
+  }
+  w.globalAlpha = 1;
+  if (dim) { w.fillStyle = `rgb(40 16 34 / ${dim})`; w.fillRect(0, 0, w.canvas.width, w.canvas.height); }
   w.restore();
-  const rise = (1 - Math.min(1, since / 0.55)) ** 4;
-  const at = Math.round(92 + rise * 90 + Math.sin(t * 2) * 1.5);
-  if (!torn) { c.drawImage(wrap, m - PW / 2 - 12, at - 26); return; }
-  const k = torn / 0.5;
-  c.save(); c.globalAlpha = Math.max(0, 1 - k);
-  c.drawImage(wrap, m - PW / 2 - 12, at - 26 + Math.round(k * k * 60));
-  c.translate(m + 20 + k * 40, at - k * 46); c.rotate(k * 1.1);
-  c.drawImage(foil, 0, 0, PW, CUT, -PW / 2, 0, PW, CUT);
+  c.drawImage(w.canvas, Math.round(m - PW / 2) - x, Math.round(top) - y);
+}
+export function drawStrip(c: Ctx, foil: HTMLCanvasElement, m: number, top: number, k: number) {
+  c.save(); c.translate(Math.round(m + 30 + k * 120), Math.round(top + 6 - k * 150 + k * k * 210)); c.rotate(-0.5 + k * 7);
+  c.drawImage(foil, 0, 0, PW, CUT, -PW / 2, -CUT / 2, PW, CUT);
+  c.restore();
+}
+export function drawLeak(c: Ctx, m: number, top: number, tear: number, t: number, burst: number) {
+  const left = Math.round(m - PW / 2);
+  const cut = Math.round(tear * PW);
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < cut; i += 2) {
+    const far = (10 + tear * 44) * (0.7 + 0.3 * Math.sin(i * 1.7 + t * 5)) * (1 + burst * 2.4);
+    const lean = ((i - PW / 2) / PW) * far * 0.9;
+    for (let q = 0; q < 5; q++) { c.fillStyle = q < 2 ? `rgb(255 244 200 / ${0.42 - q * 0.08})` : `rgb(255 200 90 / ${0.26 - q * 0.05})`; c.fillRect(Math.round(left + i + (lean * q) / 5), Math.round(top + CUT + 2 - (far * (q + 1)) / 5), 2, Math.ceil(far / 5)); }
+  }
+  c.restore();
+}
+export function drawCue(c: Ctx, m: number, top: number, t: number) {
+  const k = (t % 1.5) / 1.1;
+  if (k > 1) return;
+  const x = Math.round(m - PW / 2 + k * PW);
+  for (let i = 0; i < 26; i++) { const at = x - i; if (at > m - PW / 2) px(c, `rgb(255 251 224 / ${0.9 * (1 - i / 26)})`, at, top + CUT - 1, 1, 3); }
+  px(c, '#ffffff', x - 4, top + CUT, 9, 1); px(c, '#ffffff', x, top + CUT - 4, 1, 9); px(c, '#ffffff', x - 1, top + CUT - 1, 3, 3);
+}
+export function drawStack(c: Ctx, m: number, top: number, rise: number) {
+  for (let i = 2; i >= 0; i--) {
+    const [x, y] = [Math.round(m - 31 + (i - 1) * rise * 9), Math.round(top + CUT + 8 - rise * (54 + i * 5))];
+    box(c, x, y, 62, 84, '#efc04a'); px(c, '#fff0a8', x + 1, y + 1, 60, 1); px(c, '#742643', x + 4, y + 4, 54, 76); px(c, '#a33a5c', x + 6, y + 6, 50, 72); heart(c, '#efc04a', x + 31, y + 40);
+  }
+}
+export function drawShock(c: Ctx, m: number, y: number, k: number) {
+  const r = 10 + (1 - (1 - k) ** 3) * 130;
+  c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgb(255 226 150 / ${0.75 * (1 - k)})`;
+  for (let i = 0; i < 90; i++) { const a = (i / 90) * TURN; const s = 2 + Math.round((1 - k) * 4); c.fillRect(Math.round(m + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.62), s, s); }
   c.restore();
 }
 
@@ -234,12 +294,15 @@ export function drawGloom(c: Ctx, { w, top, bottom }: Room, m: number, dark: num
   c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = light; c.fillRect(0, top, w, bottom - top); c.restore();
 }
 
-export interface Bit { x: number; y: number; vx: number; vy: number; kind: 'coin' | 'gem' | 'leaf'; spin: number; floor: number; still: boolean }
+export interface Bit { x: number; y: number; vx: number; vy: number; kind: 'coin' | 'gem' | 'leaf' | 'foil'; spin: number; floor: number; still: boolean }
 export function drawBit(c: Ctx, b: Bit, tier: number, t: number, now: number) {
   const [x, y] = [Math.round(b.x), Math.round(b.y)];
   if (b.kind === 'leaf') {
     const f = b.still ? 0 : (Math.floor(now * 7) + b.spin) % 4;
     px(c, LEAF[Math.max(0, tier - 2)][b.spin % 3], x, y, [3, 2, 1, 2][f], [1, 2, 3, 2][f]);
+  } else if (b.kind === 'foil') {
+    const f = b.still ? 0 : (Math.floor(now * 9) + b.spin) % 4;
+    px(c, ['#fff4c0', '#efc04a', '#cfd3da', '#c9566f', '#fffdf4'][b.spin % 5], x, y, [3, 2, 1, 2][f], [1, 2, 3, 2][f]);
   } else if (b.kind === 'gem') {
     const [main, light] = [['#8fdbe8', '#d8f6fa'], ['#f0a3b8', '#fbd9e1'], ['#b79ae0', '#e2d5f5']][b.spin % 3];
     for (let q = 0; q < 9; q++) {

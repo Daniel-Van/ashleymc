@@ -25,6 +25,12 @@ const cup = (c: Ctx, color: string, fill: string) => {
 };
 
 const ICONS: Record<string, (c: Ctx) => void> = {
+  bar(c) {
+    for (let i = 0; i < 5; i++) px(c, LINE, 4 - i / 2, 4 + i, 11 + i, 1);
+    px(c, LINE, 1, 8, 16, 6); px(c, LINE, 4, 3, 10, 1);
+    for (let i = 0; i < 4; i++) px(c, '#fff0a8', 5 - i / 2, 4 + i, 8 + i, 1);
+    px(c, '#efc04a', 2, 9, 14, 4); px(c, '#ffd95a', 2, 9, 14, 1); px(c, '#c98a22', 2, 12, 14, 1); px(c, '#fffbe0', 4, 10, 2, 1);
+  },
   hoe(c) {
     for (let i = 0; i < 10; i++) { px(c, LINE, 2 + i, 12 - i, 4, 3); }
     for (let i = 0; i < 10; i++) px(c, '#c48f63', 3 + i, 13 - i, 2, 1);

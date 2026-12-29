@@ -97,7 +97,7 @@ export const DRESSES = [
 ];
 
 export const GOALS = [
-  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open your free crate behind the gift shop'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
+  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open a crate next to your house'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
   ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed after 8 pm'],
   ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'],
   ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['land', 'Buy more land'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
@@ -108,6 +108,7 @@ const LATE = 26 * 60;
 const BEDTIME = 20 * 60;
 const LOOK_FIRST = 50;
 const LOOK_SPREAD = 300;
+const LOOK_DAYS = 7;
 export const KEY = 'ashleymc-home';
 
 interface State {
@@ -118,7 +119,7 @@ interface State {
   dress: number; dressed: boolean; vase: boolean;
   levels: Partial<Record<UpgradeId, number>>; on: string[]; stickers: string[]; prints: string[]; print: number;
   met: boolean; seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
-  farm: Acre; looked: string[]; made: number; at: number;
+  farm: Acre; looked: string[]; looks: number; made: number; dawn: number; best: number; at: number;
   tale: ReturnType<typeof newTale>;
   cards: ReturnType<typeof newDeck>;
 }
@@ -128,7 +129,7 @@ const fresh = (): State => ({
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
   plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
   levels: {}, on: [], stickers: [], prints: [], print: 0, met: false, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
-  farm: newAcre(), looked: [], made: 0, at: Date.now(),
+  farm: newAcre(), looked: [], looks: 0, made: 0, dawn: 0, best: 0, at: Date.now(),
   tale: newTale(),
   cards: newDeck(),
 });
@@ -148,7 +149,8 @@ function read(): State {
     if (!saved || typeof saved.day !== 'number' || !saved.bag || !saved.plots) return base;
     const on = saved.on ?? (saved.owned?.includes('bow') ? ['bow'] : []);
     const plots = Object.fromEntries(Object.entries(saved.plots).filter(([at]) => { const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
-    return mend(base, { ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
+    const { made = 0, day } = saved;
+    return mend(base, { dawn: made, best: Math.round(made / Math.max(1, day)), ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
   } catch { return fresh(); }
 }
 
@@ -270,6 +272,8 @@ export class Life {
   sleep() {
     if (!this.sleepy) return;
     for (const plots of [this.s.plots, this.s.farm.plots]) for (const [at, plot] of Object.entries(plots)) if (plot.wet) plots[at] = grow(plot);
+    this.s.best = this.income;
+    this.s.dawn = this.s.made;
     this.s.day++;
     this.s.minute = DAWN;
     this.s.picked = [];
@@ -402,12 +406,14 @@ export class Life {
   }
   get unlooked() { return this.pieces.filter((id) => !this.s.looked.includes(id)); }
   shines(piece: string) { return !this.s.looked.includes(piece); }
-  // Each painting in a day pays a fixed multiple of the one before, up to about 300 times the first.
+  get income() { return Math.max(this.s.best, this.s.made - this.s.dawn); }
+  // The day's paintings together pay seven of your best farm days, plus a tenth for every time around. Each pays a fixed multiple of the last.
   lookPay(nth: number) {
     const n = Math.max(1, this.pieces.length);
     const grow = Math.min(2, LOOK_SPREAD ** (1 / Math.max(1, n - 1)));
-    const share = (this.s.made * 0.3 * (grow - 1)) / (grow ** n - 1);
-    return Math.round((LOOK_FIRST + share) * grow ** (nth - 1));
+    const day = Math.max(this.s.made * 0.3, this.income * LOOK_DAYS);
+    const share = (day * (grow - 1)) / (grow ** n - 1);
+    return Math.round((LOOK_FIRST + share) * grow ** (nth - 1) * (1 + this.s.looks / (10 * n)));
   }
   get lure() { return this.nextLook ? `, next +${short(this.nextLook)}` : ''; }
   get nextLook() { return this.unlooked.length ? this.lookPay(this.pieces.length - this.unlooked.length + 1) : 0; }
@@ -419,6 +425,8 @@ export class Life {
     const all = !this.unlooked.length;
     const streak = this.pieces.length - this.unlooked.length;
     const coins = this.lookPay(streak);
+    this.s.looks++;
+    this.s.cards.bars++;
     this.earn(coins);
     if (this.pieces.every((id) => this.s.seen.includes(id))) this.secret('paintings');
     return { coins, all, streak };

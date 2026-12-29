@@ -29,7 +29,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     <button class="chip sound" type="button" hidden><img alt="" width="26" height="26" /><span></span></button>
     <button class="chip missions" type="button" aria-expanded="false" aria-controls="goal" aria-label="Missions"></button>
     <p class="chip here" hidden></p>
-    <p class="chip day" hidden><span><i></i><b></b></span><b class="coins"></b></p>
+    <p class="chip day" hidden><span><i></i><b></b></span><b class="coins"></b><b class="bars"></b></p>
   </div>
   <p class="goal" id="goal" hidden></p>
   <p class="banner" aria-hidden="true"></p>
@@ -238,7 +238,10 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   life.cheer = (title, coins) => { shout(title); game.tell(`+${short(coins)} coins`); play('jackpot'); track('house_level', { title }); };
   life.gossip = () => game.tell('Something is happening at the café');
   life.trickle = () => { ui.trickle(); crates.refresh(); day.querySelector('.coins')!.textContent = short(life.s.coins); };
+  const bars = day.querySelector<HTMLElement>('.bars')!;
+  bars.append(Object.assign(document.createElement('img'), { src: iconUrl('bar'), alt: 'Gold bars', width: 26, height: 26 }), '');
   life.changed = () => {
+    bars.lastChild!.textContent = String(life.cards.s.bars);
     ui.refresh();
     crates.refresh();
     speak();
@@ -324,7 +327,9 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     const started = calm.matches ? 0 : Math.round(coins ** 0.92);
     const total = Object.assign(document.createElement('b'), { textContent: `+${short(coins)}` });
     const cheer = all ? 'Every painting today!' : streak > 1 ? `${streak} in a row` : '';
-    gold.replaceChildren(total, ...(cheer ? [Object.assign(document.createElement('span'), { textContent: cheer })] : []));
+    const ingot = Object.assign(document.createElement('em'), { textContent: '+1 gold bar' });
+    ingot.prepend(Object.assign(document.createElement('img'), { src: iconUrl('bar'), alt: '', width: 40, height: 40 }));
+    gold.replaceChildren(total, ...(cheer ? [Object.assign(document.createElement('span'), { textContent: cheer })] : []), ingot);
     if (calm.matches) return seal(0);
     seal(all ? 2300 : 1200);
     dialog.classList.toggle('all', all);
@@ -418,7 +423,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     seal(0);
     cool();
     game.paused = false;
-    if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, all ? 90 : 34); game.tell(`${all ? 'Every painting today! ' : ''}+${short(coins)} coins`); }
+    if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, all ? 90 : 34); game.tell(`${all ? 'Every painting today! ' : ''}+${short(coins)} coins and a gold bar`); }
     track('museum_artwork_closed', { artwork: openPiece, seconds: Math.round((performance.now() - openedAt) / 1000) });
   });
   dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
@@ -572,6 +577,9 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .coins { display: inline-flex; align-items: center; gap: .35rem; font-weight: 400; }
   .coins::before { content: ''; width: .95rem; height: .95rem; border-radius: 50%; background: #efc04a; border: 2px solid #4d3048; box-shadow: inset -2px -2px 0 #d39a2c; }
   .coins[hidden] { display: none; }
+  .bars { display: none; align-items: center; gap: .3rem; font-weight: 400; }
+  .bars :global(img) { image-rendering: pixelated; }
+  :global(.quiet) .bars { display: inline-flex; }
   .goal { position: fixed; top: calc(max(.9rem, env(safe-area-inset-top)) + 3.6rem); right: 1.1rem; font: 400 1.25rem/1.2 var(--hand); padding: .45rem .9rem .6rem; pointer-events: none; transform-origin: right; }
   .goal::before { content: ''; display: inline-block; width: .7rem; height: .7rem; margin-right: .5rem; background: var(--butter); border: 2px solid #4d3048; border-radius: .2rem; }
   .goal[hidden] { display: none; }
@@ -700,8 +708,10 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .gold { position: absolute; inset: 0; max-width: none; display: grid; place-content: end center; justify-items: center; pointer-events: none; z-index: 2; }
   .gold :global(b) { font: 400 clamp(3.6rem, 10vw, 7rem)/1 var(--hand); color: #ffd95a; -webkit-text-stroke: .5rem #4d3048; paint-order: stroke fill; margin-bottom: -.35em; }
   .gold :global(span) { order: -1; font: 400 clamp(1.7rem, 3vw, 2.4rem)/1 var(--hand); color: #fffdf4; -webkit-text-stroke: .4rem #4d3048; paint-order: stroke fill; margin-bottom: .4rem; white-space: nowrap; }
-  .won .gold :global(:is(b, span)) { animation: leave .5s 2.8s forwards; }
-  .all .gold :global(:is(b, span)) { animation-delay: 5s; }
+  .gold :global(em) { display: inline-flex; align-items: center; gap: .5rem; margin: 2.3rem 0 .7rem; font: 400 clamp(1.7rem, 3vw, 2.4rem)/1 var(--hand); color: #ffe28a; -webkit-text-stroke: .4rem #4d3048; paint-order: stroke fill; white-space: nowrap; }
+  .gold :global(em img) { position: static; width: 2.6rem; height: auto; image-rendering: pixelated; animation: none; }
+  .won .gold :global(:is(b, span, em)) { animation: leave .5s 2.8s forwards; }
+  .all .gold :global(:is(b, span, em)) { animation-delay: 5s; }
   @keyframes leave { to { opacity: 0; } }
   .gold :global(i) { position: absolute; left: calc(50% - .8rem); top: 45%; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1ab 18%, #efc04a 20% 62%, #d39a2c 64%); border: 3px solid #4d3048; }
   .gold :global(.spark) { border: 0; border-radius: 0; background: #fff3b0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
