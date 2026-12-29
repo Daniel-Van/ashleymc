@@ -1,7 +1,8 @@
 import { gardenTree, px, random, sheet, type Ctx } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { icon } from './items';
-import { CALM, T, bench, box, heart, inView, shadow, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
+import { T, bench, box, heart, inView, shadow, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
+import { drawFlag } from './flag';
 import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
 import { cropRows, drawBed, drawTilled } from './soil';
@@ -81,15 +82,6 @@ function drawCafe(ctx: Ctx, x: number, foot: number) {
     px(ctx, LINE, x + side - 22, foot - 74, 44, 10); for (let k = 0; k < 7; k++) px(ctx, k % 2 ? '#fffaf0' : '#c9566f', x + side - 21 + k * 6, foot - 73, 6, 8);
   }
 }
-
-const cambodia = () => sprite(34, 24, (c) => {
-  px(c, LINE, 0, 0, 34, 24); px(c, '#032ea1', 1, 1, 32, 22); px(c, '#e00025', 1, 6, 32, 12);
-  const parts = [[16, 7, 2, 3], [15, 9, 4, 5], [10, 9, 2, 2], [9, 11, 4, 3], [22, 9, 2, 2], [21, 11, 4, 3], [8, 13, 18, 2], [6, 15, 22, 2]];
-  for (const [x, y, w, h] of parts) px(c, LINE, x - 1, y - 1, w + 2, h + 2);
-  for (const [x, y, w, h] of parts) px(c, '#fff', x, y, w, h);
-  for (const x of [10, 16, 22]) px(c, LINE, x, 12, 2, 2);
-  px(c, '#b9bccb', 8, 15, 8, 1); px(c, '#b9bccb', 18, 15, 8, 1);
-});
 
 export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
   const wide = COLS * T;
@@ -337,19 +329,7 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   world.spots.push({ x: rugX - 8, y: rugY + 18, hit: [rugX - 36, rugY - 23, 72, 46], label: 'Have a picnic', marker: [rugX - 8, rugY - 30], reach: 22, use(p) { p.rest({ x: rugX - 8, y: rugY + 6, z: rugY + 7, dir: 'down', cut: 36, off: [rugX - 8, rugY + 16] }); play('soft'); } });
 
   const [poleX, poleY] = [17.2 * T, 14.8 * T];
-  const flag = cambodia();
-  world.things.push({
-    y: poleY,
-    draw(c, t) {
-      shadow(c, poleX - 7, poleY, 14);
-      px(c, LINE, poleX - 2, poleY - 56, 4, 56); px(c, '#fffaf0', poleX - 1, poleY - 55, 2, 54);
-      blob(c, poleX, poleY - 57, 3, 3, LINE); blob(c, poleX, poleY - 57, 2, 2, '#efc04a');
-      for (let i = 0; i < flag.width; i += 2) {
-        const lift = CALM.matches ? 0 : Math.round(Math.sin(t * 3 - i / 7) * (i / flag.width) * 2);
-        c.drawImage(flag, i, 0, 2, flag.height, poleX + 2 + i, poleY - 53 + lift, 2, flag.height);
-      }
-    },
-  });
+  world.things.push({ y: poleY, draw(c, t) { drawFlag(c, poleX, poleY, t); } });
   block(17, 14);
 
   const seat = [37.2 * T, 21.4 * T];

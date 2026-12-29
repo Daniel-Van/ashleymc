@@ -1,5 +1,6 @@
 import { pixelText, px, random, sheet, textWidth, type Ctx } from './art';
 import { LINE, blob, blobs, drawArtist, drawCritter } from './critters';
+import { drawFlag } from './flag';
 import { DUSK, irisHeart, reach } from './iris';
 import { heart, plant } from './kit';
 import { DRESSES, Life } from './life';
@@ -83,7 +84,7 @@ function paintFront(w: number, h: number, cx: number, ground: number) {
   for (const [dy, r] of [[0, 45], [5, 52]] as const) { px(c, LINE, cx - r - 1, ground + dy, r * 2 + 2, 7); px(c, '#d9c4d6', cx - r, ground + dy, r * 2, 5); px(c, '#b9a1be', cx - r, ground + dy + 4, r * 2, 2); }
   const name = 'ASHLEYMC';
   const nw = textWidth(name) + 18;
-  const ny = ground - TALL - 24;
+  const ny = ground - TALL - 21;
   px(c, LINE, cx - nw / 2 - 1, ny, nw + 2, 17); px(c, '#fff4d8', cx - nw / 2, ny + 1, nw, 15); px(c, '#f5a0b0', cx - nw / 2, ny + 14, nw, 2);
   pixelText(c, name, cx, ny + 5, '#7a1f45');
   c.globalCompositeOperation = 'destination-out';
@@ -176,6 +177,7 @@ export function playEntrance(canvas: HTMLCanvasElement, loaded: () => number, ca
       }
     }
     ctx.drawImage(front, 0, 0);
+    drawFlag(ctx, cx - 64, ground + 20, t, -1);
     if (u > 0 && u < 0.6) { ctx.fillStyle = `rgb(255 246 205 / ${clamp(u * 2.6)})`; ctx.fillRect(cx - 1 - Math.round(u * 3), ground - TALL + 1, 2 + Math.round(u * 6), TALL - 1); }
 
     const ready = Math.min(BULBS.length, Math.floor((t - 0.75) / 0.17), Math.floor(loaded() * BULBS.length + 0.001));

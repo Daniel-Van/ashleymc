@@ -161,8 +161,8 @@ export function sign(ctx: Ctx, text: string, x: number, y: number, back = '#fff4
   px(ctx, LINE, left, y, w, 16);
   px(ctx, LINE, left - 1, y + 1, w + 2, 14);
   px(ctx, back, left, y + 1, w, 14);
-  px(ctx, '#f5a0b0', left, y + 13, w, 2);
-  pixelText(ctx, text, x, y + 4, ink);
+  px(ctx, '#f5a0b0', left, y + 14, w, 1);
+  pixelText(ctx, text, x, y + 5, ink);
 }
 
 export function drawLintel(ctx: Ctx, x: number, y: number, wall: string, text: string) {
