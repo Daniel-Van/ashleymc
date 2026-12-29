@@ -1,0 +1,18 @@
+---
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="Privacy" description="What this site counts, and how to turn it off" wall="green">
+  <section>
+    <h1>Privacy</h1>
+    <p>If you press Allow, this site uses Google Analytics and Microsoft Clarity to count visits and see which pages, pictures and buttons people use. Clarity also records how a visit moves around the page, such as scrolling and clicks.</p>
+    <p>They set cookies and receive details such as your device type, rough location and the page that sent you here. Nothing is used for advertising.</p>
+    <p>If you press No thanks, neither one loads. You can change your answer with the Cookies button at the bottom of most pages.</p>
+  </section>
+</Page>
+
+<style>
+  section { padding: 9rem var(--gutter) 5rem; display: grid; gap: 1.4rem; font-size: 1.2rem; }
+  h1 { font-size: clamp(2.5rem, 5vw, 5rem); }
+  p { max-width: 60ch; }
+</style>

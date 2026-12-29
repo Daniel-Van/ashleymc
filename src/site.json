@@ -10,6 +10,7 @@
   "instagram": "",
   "exhibitions": [],
   "hiddenFromSearch": true,
+  "analytics": { "google": "", "clarity": "", "searchConsole": "" },
   "series": [
     { "id": "faces", "title": "Faces", "wall": "indigo" },
     { "id": "growing", "title": "Growing things", "wall": "butter" },

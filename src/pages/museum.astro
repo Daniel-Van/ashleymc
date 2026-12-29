@@ -50,6 +50,7 @@ const works = await allWorks();
 
 <script>
   import { startMuseum } from '../museum/game';
+  import { track } from '../lib/track';
   import type { Dir } from '../museum/art';
   import type { Spot } from '../museum/world';
 
@@ -85,6 +86,7 @@ const works = await allWorks();
       open: (spot) => (spot.piece ? showPiece(spot) : spot.talk ? startTalk(spot) : spot.href && (location.href = spot.href)),
       room(title) {
         say.textContent = title;
+        track('museum_room', { room: title });
         banner.textContent = title;
         banner.getAnimations().forEach((a) => a.cancel());
         banner.animate(
@@ -100,12 +102,19 @@ const works = await allWorks();
   hint.hidden = false;
 
   let run = 0;
+  let openedAt = 0;
+  let openPiece = '';
+  let finished = false;
   async function showPiece(spot: Spot) {
     const piece = spot.piece!;
     const mine = ++run;
     game.paused = true;
     game.keys.clear();
     seen.add(piece.id);
+    openedAt = performance.now();
+    openPiece = piece.title;
+    track('museum_artwork_opened', { artwork: piece.title, seen: seen.size });
+    if (seen.size === total && !finished) { finished = true; track('museum_all_seen', { seen: total }); }
     count.hidden = false;
     count.textContent = `${seen.size} of ${total} seen`;
     $('#piece-title').textContent = piece.title;
@@ -140,7 +149,11 @@ const works = await allWorks();
     photo.style.opacity = '1';
   }
 
-  dialog.addEventListener('close', () => { run++; game.paused = false; });
+  dialog.addEventListener('close', () => {
+    run++;
+    game.paused = false;
+    track('museum_artwork_closed', { artwork: openPiece, seconds: Math.round((performance.now() - openedAt) / 1000) });
+  });
   dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
 
@@ -160,6 +173,7 @@ const works = await allWorks();
   function startTalk(spot: Spot) {
     game.paused = true;
     game.keys.clear();
+    track('museum_talked', { who: spot.talk!.who });
     lines = [...spot.talk!.lines];
     $('#talk-who').textContent = spot.talk!.who;
     talk.hidden = false;

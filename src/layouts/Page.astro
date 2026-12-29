@@ -1,10 +1,14 @@
 ---
 import '../styles/global.css';
 import site from '../site.json';
+import Analytics from '../components/Analytics.astro';
 import { link } from '../lib/works';
 
-interface Props { title?: string; description?: string; wall: string; image?: string; bare?: boolean; home?: boolean }
-const { title, description = `Drawings and paintings by ${site.name}`, wall, image, bare = false, home = false } = Astro.props;
+interface Props { title?: string; description?: string; wall: string; image?: string; bare?: boolean; home?: boolean; facts?: Record<string, unknown> }
+const { title, description = `Drawings and paintings by ${site.name}`, wall, image, bare = false, home = false, facts } = Astro.props;
+const address = new URL(Astro.url.pathname, Astro.site).href;
+const about = { '@context': 'https://schema.org', ...(facts ?? { '@type': 'WebSite', name: site.name, url: new URL(link('/'), Astro.site).href, description }) };
+const counting = Boolean(site.analytics.google || site.analytics.clarity);
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
 const nav = [
   ['Work', '/work/'],
@@ -24,6 +28,13 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={address} />
+    <meta property="og:site_name" content={site.name} />
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <link rel="canonical" href={address} />
+    <link rel="sitemap" href={link('/sitemap.xml')} />
+    {site.analytics.searchConsole && <meta name="google-site-verification" content={site.analytics.searchConsole} />}
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(about).replace(/</g, '\\u003c')} />
     {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
     {site.hiddenFromSearch && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#2c5a35" />
@@ -50,8 +61,10 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
         {nav.map(([label, path]) => <a href={link(path)}>{label}</a>)}
         {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
         {site.instagram && <a href={`https://instagram.com/${site.instagram}`}>Instagram</a>}
+        {counting && <button type="button" data-cookies>Cookies</button>}
       </div>
     </footer></slot>}
+    <Analytics />
   </body>
 </html>
 
@@ -71,7 +84,8 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
   .signoff { max-width: none; font-size: 1.25rem; }
   .big { display: block; font: 400 clamp(3rem, 14.4vw, 15rem)/1 var(--display); letter-spacing: .04em; margin-right: -.04em; text-decoration: none; color: var(--butter); }
   .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2rem; margin-top: 2.5rem; }
-  .foot-links a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  .foot-links a, .foot-links button { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  .foot-links button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
   @media (max-width: 30rem) { .name { letter-spacing: .12em; font-size: 1.15rem; } nav { gap: .95rem; font-size: 1rem; } }
   @media (max-width: 22rem) { header { gap: .5rem; } .name { letter-spacing: .04em; } nav { gap: .7rem; } }
 </style>

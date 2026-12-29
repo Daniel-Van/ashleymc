@@ -1,0 +1,120 @@
+---
+import site from '../site.json';
+import { link } from '../lib/works';
+
+const { google, clarity } = site.analytics;
+const on = Boolean(google || clarity);
+---
+
+{on && (
+  <aside class="cookies" data-google={google} data-clarity={clarity} aria-label="Cookies" hidden>
+    <p>Okay to count your visit? <a href={link('/privacy/')}>Privacy</a></p>
+    <div><button type="button" data-say="yes">Allow</button><button type="button" data-say="no">No thanks</button></div>
+  </aside>
+)}
+
+<script>
+  import { clip, track } from '../lib/track';
+
+  const bar = document.querySelector<HTMLElement>('.cookies');
+  if (bar) {
+    const { google, clarity } = bar.dataset;
+    let answer: string | null = null;
+    try { answer = localStorage.getItem('cookies'); } catch {}
+    if ((navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) answer ??= 'no';
+
+    const load = (src: string) => document.head.append(Object.assign(document.createElement('script'), { src, async: true }));
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      if (google) {
+        const layer: unknown[] = ((window as unknown as { dataLayer?: unknown[] }).dataLayer ??= []);
+        window.gtag = function () { layer.push(arguments); };
+        window.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+        window.gtag('js', new Date());
+        window.gtag('config', google, { allow_google_signals: false, allow_ad_personalization_signals: false });
+        load(`https://www.googletagmanager.com/gtag/js?id=${google}`);
+      }
+      if (clarity) {
+        const queue = function (...args: unknown[]) { (queue.q ??= []).push(args); } as ((...args: unknown[]) => void) & { q?: unknown[] };
+        window.clarity = queue;
+        window.clarity('consentv2', { analytics_Storage: 'granted', ad_Storage: 'denied' });
+        load(`https://www.clarity.ms/tag/${clarity}`);
+      }
+      watch();
+    };
+
+    const watch = () => {
+      const opened = performance.now();
+      let deepest = 0;
+      let left = false;
+      const marks = [25, 50, 75, 100];
+      const measure = () => {
+        const room = document.documentElement.scrollHeight - innerHeight;
+        if (room < 80) return;
+        deepest = Math.max(deepest, Math.min(100, Math.round((scrollY / room) * 100)));
+        while (marks.length && deepest >= marks[0]) track('scroll_depth', { percent: marks.shift() });
+      };
+      addEventListener('scroll', measure, { passive: true });
+
+      document.addEventListener('click', (e) => {
+        const target = (e.target as HTMLElement).closest<HTMLElement>('a, button');
+        if (!target || target.closest('.cookies')) return;
+        const href = target.getAttribute('href') ?? '';
+        const label = clip(target.getAttribute('aria-label') || target.textContent || target.querySelector('img')?.alt);
+        const area = target.closest('header') ? 'menu' : target.closest('footer') ? 'footer' : clip(target.closest('section')?.querySelector('h1, h2')?.textContent) || 'page';
+        track('press', { label, area, destination: clip(href) });
+        if (href.startsWith('mailto:') || href.includes('instagram.com')) track('contact', { label });
+      }, true);
+
+      const since = new Map<Element, number>();
+      const nameOf = (el: Element) => el.closest('a')?.getAttribute('href')?.match(/\/work\/([^/]+)\//)?.[1] ?? location.pathname.match(/\/work\/([^/]+)\//)?.[1] ?? clip(el.getAttribute('alt'));
+      const report = (el: Element) => {
+        const seconds = Math.round((performance.now() - (since.get(el) ?? performance.now())) / 1000);
+        since.delete(el);
+        if (seconds >= 1) track('artwork_looked_at', { artwork: nameOf(el), seconds });
+      };
+      const eyes = new IntersectionObserver((entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) since.set(target, performance.now());
+          else if (since.has(target)) report(target);
+        }
+      }, { threshold: 0.6 });
+      document.querySelectorAll('main img[alt]:not([alt=""])').forEach((img) => eyes.observe(img));
+
+      const leave = () => {
+        if (left) return;
+        left = true;
+        [...since.keys()].forEach(report);
+        track('page_left', { seconds: Math.round((performance.now() - opened) / 1000), scrolled: deepest });
+      };
+      addEventListener('pagehide', leave);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') leave();
+      });
+    };
+
+    if (answer === 'yes') start();
+    else if (!answer) bar.hidden = false;
+    bar.addEventListener('click', (e) => {
+      const say = (e.target as HTMLElement).dataset.say;
+      if (!say) return;
+      try { localStorage.setItem('cookies', say); } catch {}
+      bar.hidden = true;
+      if (say === 'yes') start();
+      else if (started) location.reload();
+    });
+    document.querySelector('[data-cookies]')?.addEventListener('click', () => (bar.hidden = false));
+  }
+</script>
+
+<style>
+  .cookies { position: fixed; z-index: 20; right: 1rem; bottom: 1rem; max-width: calc(100vw - 2rem); display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; padding: .8rem 1rem; background: #fffdf4; color: #193a21; border-radius: 1.2rem 0; box-shadow: 0 6px 24px rgb(0 0 0 / .25); font: 400 1rem/1.3 var(--text); }
+  .cookies[hidden] { display: none; }
+  .cookies a { color: inherit; }
+  .cookies div { display: flex; gap: .5rem; }
+  .cookies button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 1px solid #193a21; border-radius: .9rem 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  .cookies button:hover { background: #f5ec94; }
+  :global(body:has(.view)) .cookies { bottom: auto; top: 5rem; }
+</style>
