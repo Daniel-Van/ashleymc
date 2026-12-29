@@ -1,23 +1,23 @@
 import { px, type Ctx } from './art';
 import { LINE, blob } from './critters';
-import { bench, box, drawRug, heart, npc, plant, shadow, sprite, stand, stool, teaTable, type Player, type World } from './kit';
+import { bench, box, drawRug, heart, npc, plant, shadow, sprite, stand, stool, type Player, type World } from './kit';
 
 export const HOME_PLACES = 10;
 const ACROSS = 3;
 const PER_ROOM = 4;
 
-type Kit = 'tea' | 'plants' | 'bench' | 'pillows' | 'frogs' | 'candles' | 'toys' | 'desk';
+type Kit = 'plants' | 'bench' | 'pillows' | 'frogs' | 'candles' | 'toys' | 'desk';
 interface Look { wall: string; kit: Kit; rug: string; floor?: [string, string, string] }
 export interface Room { name: string; look: Look; pieces: number }
 
 const TILES: [string, string, string][] = [['#f3dfc0', '#e8c9a8', '#d9b691'], ['#f7dfe2', '#eec6cd', '#dcaab5'], ['#dfe6f3', '#c8d3e8', '#b0bdd8']];
 const LOOKS: Look[] = [
-  { wall: 'pink', kit: 'tea', rug: 'green' }, { wall: 'green', kit: 'plants', rug: 'butter' }, { wall: 'butter', kit: 'bench', rug: 'indigo', floor: TILES[0] },
+  { wall: 'green', kit: 'plants', rug: 'butter' }, { wall: 'butter', kit: 'bench', rug: 'indigo', floor: TILES[0] },
   { wall: 'indigo', kit: 'pillows', rug: 'pink' }, { wall: 'tile', kit: 'frogs', rug: 'butter', floor: TILES[2] }, { wall: 'timber', kit: 'candles', rug: 'pink' },
   { wall: 'pink', kit: 'toys', rug: 'indigo', floor: TILES[1] }, { wall: 'stone', kit: 'desk', rug: 'green' },
 ];
 const NAMES = [
-  'Tea room', 'Plant room', 'Sunny room', 'Pillow room', 'Frog room', 'Candle room', 'Toy room', 'Letter room',
+  'Plant room', 'Sunny room', 'Pillow room', 'Frog room', 'Candle room', 'Toy room', 'Letter room',
   'Cake room', 'Fern room', 'Quiet room', 'Nap room', 'Puddle room', 'Honey room', 'Puzzle room', 'Postcard room',
   'Biscuit room', 'Moss room', 'Window room', 'Cloud room', 'Duck room', 'Amber room', 'Button room', 'Ink room',
 ];
@@ -53,7 +53,6 @@ export function furnisher(
   block: (x: number, y: number, w: number, h?: number) => void,
 ) {
   const KITS: Record<Kit, (x: number, y: number) => void> = {
-    tea(x, y) { world.things.push(teaTable(x + 112, y + 74), stool(x + 80, y + 74), stool(x + 144, y + 74)); block(x + 100, y + 64, 26, 10); sit('Sit for tea', x + 144, y + 66, [x + 164, y + 76], y + 75); },
     plants(x, y) { for (const [dx, dy, pot] of [[40, 78, '#f392a4'], [66, 88, '#efc269'], [150, 88, '#8d9cd6'], [178, 78, '#f392a4']] as const) { world.things.push(plant(x + dx, y + dy, pot)); block(x + dx - 7, y + dy - 10, 14, 10); } },
     bench(x, y) { world.things.push(bench(x + 88, y + 74)); block(x + 90, y + 64, 44, 10); sit('Sit on the bench', x + 112, y + 71, [x + 112, y + 88], y + 75); },
     pillows(x, y) { for (const [dx, dy, color, light] of [[70, 72, '#e58ca2', '#f6a7b4'], [112, 82, '#efd069', '#f8eab5'], [154, 72, '#9aca99', '#b9e0b0']] as const) { world.things.push(stand(x + dx, y + dy, PILLOW(color, light))); sit('Flop on a pillow', x + dx, y + dy - 4, [x + dx, y + dy + 8], y + dy + 1); } },

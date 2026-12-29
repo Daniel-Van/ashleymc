@@ -1,4 +1,4 @@
-import { pixelText, px, type Ctx, type Dir } from './art';
+import { px, tinyText, type Ctx, type Dir } from './art';
 import { LINE, blob, blobs } from './critters';
 import type { Emote } from './wire';
 
@@ -27,6 +27,16 @@ const HATS: Record<string, Paint> = {
     px(c, LINE, x + 3, y - 8); px(c, '#ff9f5a', x + 5, y - 7, 3, 2); px(c, '#f0c44f', x - 3, y - 3, 3, 1);
   },
 };
+// Hats that show what each helper frog does.
+const JOB_HATS: Record<string, Paint> = {
+  dig(c, x, y) { px(c, LINE, x - 7, y - 1, 15, 4); px(c, LINE, x - 5, y - 6, 11, 6); px(c, '#f7c93f', x - 6, y, 13, 2); px(c, '#f7c93f', x - 4, y - 5, 9, 5); px(c, '#fff1ab', x - 3, y - 4, 2, 4); px(c, '#d39a2c', x, y - 5, 2, 5); },
+  water(c, x, y) { px(c, LINE, x - 8, y - 1, 17, 4); px(c, LINE, x - 5, y - 6, 11, 6); px(c, LINE, x - 3, y - 7, 7, 1); px(c, '#5b9bd0', x - 7, y, 15, 2); px(c, '#5b9bd0', x - 4, y - 5, 9, 5); px(c, '#a9d5de', x - 3, y - 5, 2, 5); },
+  plant(c, x, y) { px(c, LINE, x - 9, y - 1, 19, 4); px(c, LINE, x - 4, y - 6, 9, 6); px(c, '#e8c47c', x - 8, y, 17, 2); px(c, '#e8c47c', x - 3, y - 5, 7, 5); px(c, '#6fae6b', x - 3, y - 2, 7, 2); px(c, '#f5dc9c', x - 7, y, 5, 1); },
+  pick(c, x, y) { px(c, LINE, x - 7, y - 3, 15, 6); px(c, LINE, x + 6, y - 1, 5, 6); px(c, '#e8566d', x - 6, y - 2, 13, 4); px(c, '#e8566d', x + 7, y, 3, 4); for (const dx of [-4, 0, 4]) px(c, '#fffaf4', x + dx, y - 1, 2, 2); },
+  sell(c, x, y) { px(c, LINE, x - 8, y, 17, 3); px(c, LINE, x - 5, y - 10, 11, 11); px(c, '#6b5a8e', x - 7, y + 1, 15, 1); px(c, '#6b5a8e', x - 4, y - 9, 9, 9); px(c, '#efc04a', x - 4, y - 3, 9, 2); px(c, '#9d8cc4', x - 3, y - 8, 2, 5); },
+};
+export const drawJobHat = (ctx: Ctx, job: string, x: number, y: number) => JOB_HATS[job]?.(ctx, x, y);
+
 const cats: Paint = (c, x, y) => {
   for (let i = 0; i < 6; i++) px(c, LINE, x - Math.floor(i / 2) - 1, y - 5 + i, 3 + Math.floor(i / 2) * 2);
   for (let i = 2; i < 6; i++) px(c, '#f1be7d', x - Math.floor(i / 2), y - 5 + i, 1 + Math.floor(i / 2) * 2);
@@ -47,6 +57,11 @@ const CHARMS: Record<string, Paint> = {
   frogkey(c, x, y) { px(c, '#efc04a', x, y - 4, 1, 3); px(c, LINE, x - 3, y - 2, 7, 6); px(c, '#93c47d', x - 2, y - 1, 5, 4); px(c, LINE, x - 1, y); px(c, LINE, x + 1, y); },
   starkey(c, x, y) { px(c, '#cdbfca', x, y - 4, 1, 3); px(c, LINE, x - 3, y - 2, 7, 5); star('#f7d154')(c, x, y); },
   berrykey(c, x, y) { px(c, '#efc04a', x, y - 4, 1, 3); px(c, LINE, x - 3, y - 2, 7, 5); px(c, LINE, x - 2, y + 3, 5, 1); px(c, '#6fae6b', x - 2, y - 1, 5, 1); px(c, '#e8566d', x - 2, y, 5, 2); px(c, '#e8566d', x - 1, y + 2, 3, 1); },
+};
+
+const balloon: Paint = (c, x, y) => {
+  blobs(c, [[x - 3, y - 2, 3, 3, '#f0607c'], [x + 3, y - 2, 3, 3, '#f0607c'], [x, y + 1, 5, 3, '#f0607c'], [x, y + 4, 2, 2, '#f0607c']]);
+  px(c, '#ffc0cc', x - 5, y - 4, 2, 2); px(c, LINE, x - 1, y + 7, 3, 2);
 };
 
 function wing(c: Ctx, x: number, y: number, way: 1 | -1, open: number) {
@@ -73,6 +88,12 @@ export function drawWear(ctx: Ctx, wear: string[], dir: Dir, step: number, cut: 
   }
   if (layer === 'back') return ctx.restore();
   const middle = side ? 15 : 16;
+  if (has('balloon') && cut > 33) {
+    const [hand, sway] = [side ? 14 : dir === 'up' ? 22 : 10, Math.round(Math.sin(time * 1.7) * 2)];
+    const top = [hand + (side ? -9 : dir === 'up' ? 7 : -7) + sway, -9 + Math.round(Math.sin(time * 2.3))];
+    for (let i = 0; i <= 26; i++) px(ctx, '#fffaf0', hand + ((top[0] - hand) * i) / 26 + Math.sin(i / 5) * 0.8, 31 + ((top[1] + 9 - 31) * i) / 26);
+    balloon(ctx, top[0], top[1]);
+  }
   for (const id of wear) {
     HATS[id]?.(ctx, middle, 5);
     if (id === 'catears') for (const x of side ? [11, 19] : [9, 23]) cats(ctx, x, 5);
@@ -96,6 +117,8 @@ export function drawFrogWear(ctx: Ctx, wear: string[], x: number, y: number) {
 
 const small = (paint: Paint): Paint => (c) => { c.save(); c.scale(2, 2); paint(c, 4, 4); c.restore(); };
 export const GIFT_ICONS: Record<string, Paint> = {
+  ...Object.fromEntries(Object.entries(JOB_HATS).map(([id, paint]) => [`frog-${id}`, (c: Ctx) => { blobs(c, [[4, 8, 2, 2, '#93c47d'], [12, 8, 2, 2, '#93c47d'], [8, 12, 6, 3, '#93c47d']]); px(c, LINE, 4, 8, 2, 2); px(c, LINE, 11, 8, 2, 2); px(c, LINE, 6, 12, 5, 1); px(c, '#ee9aa7', 3, 11, 2, 1); px(c, '#ee9aa7', 12, 11, 2, 1); c.save(); c.translate(8, 6); c.scale(0.75, 0.6); paint(c, 0, 0); c.restore(); }])),
+  balloon: (c) => { balloon(c, 8, 6); for (let i = 0; i < 4; i++) px(c, LINE, 8 + (i % 2), 14 + i); },
   ribbon: (c) => CLIPS.ribbon(c, 8, 8), bluebow: (c) => CLIPS.bluebow(c, 8, 8), bow: (c) => bow('#f2849e', '#f9b7c1')(c, 8, 8), daisy: small(CLIPS.daisy),
   halo: (c) => HATS.halo(c, 8, 16), crown: (c) => HATS.crown(c, 8, 11), beret: (c) => HATS.beret(c, 9, 10), duck: (c) => HATS.duck(c, 7, 14),
   catears: (c) => { cats(c, 4, 9); cats(c, 12, 9); px(c, LINE, 2, 11, 13, 2); },
@@ -113,8 +136,8 @@ export const GIFT_ICONS: Record<string, Paint> = {
 };
 
 export const EMOTES: Record<Emote, Paint> = {
-  hi: (c) => pixelText(c, 'HI', 0, -3, '#b03a66'),
-  lol: (c) => pixelText(c, 'LOL', 0, -3, '#b03a66'),
+  hi: (c) => tinyText(c, 'HI', 0, -3, '#b03a66'),
+  lol: (c) => tinyText(c, 'LOL', 0, -3, '#b03a66'),
   wow: (c) => { px(c, '#e8566d', -1, -6, 3, 7); px(c, '#e8566d', -1, 2, 3, 3); },
   heart: (c) => { px(c, '#ff7fa3', -3, -4, 3, 3); px(c, '#ff7fa3', 1, -4, 3, 3); px(c, '#ff7fa3', -3, -2, 7, 1); px(c, '#ff7fa3', -2, -1, 5, 1); px(c, '#ff7fa3', -1, 0, 3, 1); px(c, '#ff7fa3', 0, 1); },
   star: (c) => { px(c, '#efb52e', -1, -6, 3, 9); px(c, '#efb52e', -4, -3, 9, 3); px(c, '#efb52e', -2, -4, 5, 5); px(c, '#efb52e', -3, 1, 2, 2); px(c, '#efb52e', 2, 1, 2, 2); px(c, '#fff1ab', -1, -4, 2, 2); },

@@ -1,11 +1,17 @@
-import { RIPE, TOP_PACE, age, grow, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
+import { RIPE, TOP_PACE, age, grow, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
+import { Farm, RANK_BONUS, newAcre, type Acre } from './farm';
+import { Tale, newTale } from './tale';
 import { PRINT_PRICE, SECRETS, STICKER_PRICE, giftById } from './gifts';
 import { DRAW, type Drawing } from './wire';
+
+export const DRINKS = ['espresso', 'latte', 'matcha', 'rosematcha', 'tea', 'cocoa', 'boba'] as const;
+export const TREATS = ['croissant', 'muffin', 'cookie', 'cheesecake', 'macaron'] as const;
 
 export type ItemId =
   | 'hoe' | 'can'
   | `${CropId}-seed` | CropId | 'apple' | 'egg' | 'milk'
-  | 'cake' | 'soup' | 'eggs' | 'pie' | 'crumble';
+  | 'cake' | 'soup' | 'eggs' | 'pie' | 'crumble'
+  | (typeof DRINKS)[number] | (typeof TREATS)[number];
 
 export const ITEMS: Record<ItemId, { name: string; kind: 'tool' | 'seed' | 'good' | 'food'; sell?: number; buy?: number }> = {
   hoe: { name: 'Hoe', kind: 'tool' },
@@ -36,6 +42,18 @@ export const ITEMS: Record<ItemId, { name: string; kind: 'tool' | 'seed' | 'good
   eggs: { name: 'Tomato eggs', kind: 'food', sell: 20 },
   pie: { name: 'Pumpkin pie', kind: 'food', sell: 42 },
   crumble: { name: 'Apple crumble', kind: 'food', sell: 14 },
+  espresso: { name: 'Espresso', kind: 'food', buy: 12 },
+  latte: { name: 'Latte', kind: 'food', buy: 18 },
+  matcha: { name: 'Matcha latte', kind: 'food', buy: 20 },
+  rosematcha: { name: 'Rose matcha', kind: 'food', buy: 25 },
+  tea: { name: 'Honey tea', kind: 'food', buy: 14 },
+  cocoa: { name: 'Cocoa', kind: 'food', buy: 16 },
+  boba: { name: 'Boba', kind: 'food', buy: 22 },
+  croissant: { name: 'Croissant', kind: 'food', buy: 15 },
+  muffin: { name: 'Blueberry muffin', kind: 'food', buy: 12 },
+  cookie: { name: 'Cookie', kind: 'food', buy: 8 },
+  cheesecake: { name: 'Cheesecake', kind: 'food', buy: 28 },
+  macaron: { name: 'Macaron', kind: 'food', buy: 10 },
 };
 
 export const RECIPES: { makes: ItemId; needs: Partial<Record<ItemId, number>> }[] = [
@@ -56,7 +74,7 @@ export const UPGRADES = [
   { id: 'pace', name: 'Quick roots', price: 60, rate: 2.3, top: 10, says: (n: number) => `Grows ×${short(1.15 ** n)} faster` },
   { id: 'lucky', name: 'Lucky hands', price: 90, rate: 2.4, top: 8, says: (n: number) => `${n * 10}% chance of two` },
   { id: 'wide', name: 'Wide tools', price: 300, rate: 7, top: 3, says: (n: number) => `Works ${1 + n * 2} squares` },
-  { id: 'auto', name: 'Sprinkler', price: 900, rate: 1, top: 1, says: (n: number) => (n ? 'Your seeds water themselves' : 'Water by hand') },
+  { id: 'auto', name: 'Sprinkler', price: 900, rate: 1, top: 1, says: (n: number) => (n ? 'Seeds you plant water themselves' : 'Water by hand') },
 ] as const;
 export type UpgradeId = (typeof UPGRADES)[number]['id'];
 
@@ -78,14 +96,17 @@ export const DRESSES = [
 ];
 
 export const GOALS = [
-  ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
-  ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed'],
-  ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'], ['gift', 'Buy a treat at the gift shop'],
+  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
+  ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed after 8 pm'],
+  ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'],
+  ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['land', 'Buy more land'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
 ] as const;
 
 const DAWN = 7 * 60;
-const LATE = 23 * 60;
-const KEY = 'ashleymc-home';
+const LATE = 26 * 60;
+const BEDTIME = 20 * 60;
+const LOOK_POT = 600;
+export const KEY = 'ashleymc-home';
 
 interface State {
   day: number; minute: number; coins: number; can: number;
@@ -95,6 +116,8 @@ interface State {
   dress: number; dressed: boolean; vase: boolean;
   levels: Partial<Record<UpgradeId, number>>; on: string[]; stickers: string[]; prints: string[]; print: number;
   seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
+  farm: Acre; looked: string[]; made: number; at: number;
+  tale: ReturnType<typeof newTale>;
 }
 
 const fresh = (): State => ({
@@ -102,7 +125,17 @@ const fresh = (): State => ({
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
   plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
   levels: {}, on: [], stickers: [], prints: [], print: 0, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
+  farm: newAcre(), looked: [], made: 0, at: Date.now(),
+  tale: newTale(),
 });
+
+function mend<S extends object>(base: S, saved: unknown): S {
+  const fits = Object.entries(saved ?? {}).filter(([key, value]) => {
+    const want = base[key as keyof S];
+    return value !== null && (want === undefined || (typeof value === typeof want && Array.isArray(value) === Array.isArray(want)));
+  });
+  return { ...base, ...Object.fromEntries(fits) };
+}
 
 function read(): State {
   try {
@@ -110,7 +143,8 @@ function read(): State {
     const base = fresh();
     if (!saved || typeof saved.day !== 'number' || !saved.bag || !saved.plots) return base;
     const on = saved.on ?? (saved.owned?.includes('bow') ? ['bow'] : []);
-    return { ...base, ...saved, on };
+    const plots = Object.fromEntries(Object.entries(saved.plots).filter(([at]) => { const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
+    return mend(base, { ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm) });
   } catch { return fresh(); }
 }
 
@@ -129,15 +163,28 @@ export class Life {
   s = read();
   changed: () => void = () => {};
   found: (secret: (typeof SECRETS)[number]) => void = () => {};
+  cheer: (title: string, coins: number) => void = () => {};
+  trickle: () => void = () => {};
   private unsaved = 0;
+  private due = 0;
+  onFarm = false;
+  inCafe = false;
+  farm = new Farm(this);
+  tale = new Tale(this);
+  gossip: () => void = () => {};
+  gave: (item: ItemId, at: [number, number]) => void = () => {};
+  pieces: string[] = [];
+  private lastPick: Record<string, number> = {};
   shared: Shared | null = null;
 
   constructor(private keep = true) {}
 
-  private touch() { this.changed(); this.save(); }
+  reload() { this.s = read(); this.changed(); }
+  touch() { this.changed(); this.save(); }
   save() {
     this.unsaved = 0;
     if (!this.keep) return;
+    this.s.at = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private browsing */ }
   }
 
@@ -162,23 +209,29 @@ export class Life {
     this.touch();
   }
 
-  get plots() { return this.shared?.plots ?? this.s.plots; }
+  get field() { return this.shared?.plots ?? this.s.plots; }
+  get plots() { return this.onFarm ? this.s.farm.plots : this.field; }
 
   finish(goal: string) { if (!this.s.done.includes(goal)) { this.s.done.push(goal); this.touch(); } }
-  get goal() { return GOALS.find(([id]) => !this.s.done.includes(id))?.[1]; }
+  get goal() {
+    if (this.inCafe && this.s.done.includes('cafe') && this.tale.hint) return this.tale.hint;
+    const next = GOALS.find(([id]) => !this.s.done.includes(id))?.[1];
+    if (next === GOALS[0][1]) return `${next}, ${this.pieces.filter((id) => this.s.seen.includes(id)).length} of ${this.pieces.length}`;
+    if (next || !this.unlooked.length) return next;
+    return `Paintings today ${this.pieces.length - this.unlooked.length} of ${this.pieces.length}`;
+  }
 
   get night() { return Math.max(0, Math.min(1, (this.s.minute - 18 * 60) / 120)); }
   get dusk() { return Math.max(0, 1 - Math.abs(this.s.minute - 18.5 * 60) / 100); }
   get clock() {
     const at = Math.floor(this.s.minute / 10) * 10;
     const h = Math.floor(at / 60);
-    return `${h % 12 || 12}:${String(at % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+    return `${h % 12 || 12}:${String(at % 60).padStart(2, '0')} ${h < 12 || h > 23 ? 'am' : 'pm'}`;
   }
 
-  tickShared() {
+  tickShared(now = performance.now()) {
     if (!this.shared) return;
     const { plots, aged } = this.shared;
-    const now = performance.now();
     const dt = (now - aged) / 1000;
     this.shared.aged = now;
     for (const [at, plot] of Object.entries(plots)) {
@@ -191,23 +244,31 @@ export class Life {
   tick(dt: number) {
     const before = this.clock;
     this.s.minute = Math.min(LATE, this.s.minute + dt * 2);
-    let grew = false;
-    for (const [at, plot] of Object.entries(this.s.plots)) {
-      if (!plot.wet) continue;
-      const next = age(plot, dt)!;
-      this.s.plots[at] = next;
-      if (!next.wet) grew = true;
-    }
+    if (this.tale.tick() && !this.inCafe) this.gossip();
     this.unsaved += dt;
+    this.due += dt;
+    let grew = false;
+    if (this.due > 0.2) {
+      for (const [at, plot] of Object.entries(this.s.plots)) {
+        if (!plot.wet) continue;
+        const next = age(plot, this.due)!;
+        this.s.plots[at] = next;
+        if (!next.wet) grew = true;
+      }
+      this.due = 0;
+    }
     if (before !== this.clock || grew) this.changed();
     if (grew || this.unsaved > 10) this.save();
   }
 
+  get sleepy() { return this.s.minute >= BEDTIME; }
   sleep() {
-    for (const [at, plot] of Object.entries(this.s.plots)) if (plot.wet) this.s.plots[at] = grow(plot);
+    if (!this.sleepy) return;
+    for (const plots of [this.s.plots, this.s.farm.plots]) for (const [at, plot] of Object.entries(plots)) if (plot.wet) plots[at] = grow(plot);
     this.s.day++;
     this.s.minute = DAWN;
     this.s.picked = [];
+    this.s.looked = [];
     this.finish('sleep');
     this.touch();
   }
@@ -226,11 +287,11 @@ export class Life {
   }
 
   job(at: string): { kind: Chore | 'dry'; label: string } | null {
-    if (this.shared && !this.shared.ready()) return null;
+    if (!this.onFarm && this.shared && !this.shared.ready()) return null;
     const plot = this.plots[at];
     if (!plot) return { kind: 'dig', label: 'Dig' };
     if (!plot.crop) return this.seed ? { kind: 'plant', label: `Plant ${ITEMS[this.seed].name.toLowerCase()}` } : null;
-    if (plot.stage >= RIPE) return { kind: 'pick', label: `Pick ${ITEMS[plot.crop].name.toLowerCase()}` };
+    if (plot.stage >= RIPE) return { kind: 'pick', label: `Pick ${plot.gold ? 'golden ' : ''}${ITEMS[plot.crop].name.toLowerCase()}` };
     if (plot.wet) return null;
     return this.s.can ? { kind: 'water', label: 'Water' } : { kind: 'dry', label: 'Can is empty' };
   }
@@ -246,7 +307,12 @@ export class Life {
     if (kind === 'dig') this.s.held = 'hoe';
     if (seed) { this.s.held = seed; this.take(seed); }
     if (kind === 'water') { this.s.can--; this.s.held = 'can'; }
-    if (kind === 'pick') this.give(crop!, Math.random() < this.level('lucky') * 0.1 ? 2 : 1);
+    if (kind === 'pick') {
+      const n = this.luck();
+      this.lastPick[at] = n;
+      this.give(crop!, n);
+      if (this.onFarm) this.farm.count(n);
+    }
     // Other people may have done the earlier steps in the shared garden.
     for (const step of ['dig', 'plant', 'water', 'pick']) {
       if (step === 'water' && kind === 'pick') this.finish('fill');
@@ -254,13 +320,13 @@ export class Life {
       if (step === kind) break;
     }
     this.touch();
-    this.shared?.send(at, kind, crop, this.boost);
+    if (!this.onFarm) this.shared?.send(at, kind, crop, this.boost);
     return kind === 'pick' ? crop : undefined;
   }
 
-  undo(kind: Chore, crop?: CropId) {
+  undo(kind: Chore, crop?: CropId, at = '') {
     if (kind === 'plant') this.give(`${crop!}-seed`);
-    if (kind === 'pick') this.take(crop!);
+    if (kind === 'pick') this.take(crop!, Math.min(this.count(crop!), this.lastPick[at] ?? 1));
     if (kind === 'water') { this.s.can = Math.min(this.canSize, this.s.can + 1); this.touch(); }
   }
 
@@ -276,6 +342,7 @@ export class Life {
     return true;
   }
 
+  luck() { return Math.random() < this.level('lucky') * 0.1 ? 2 : 1; }
   level(id: UpgradeId) { return this.s.levels[id] ?? 0; }
   get canSize() { return 12 + this.level('can') * 8; }
   get boost(): Boost { return { pace: Math.min(TOP_PACE, 1.15 ** this.level('pace')), auto: this.level('auto') > 0 }; }
@@ -287,9 +354,10 @@ export class Life {
     this.touch();
     return true;
   }
-  worth(id: ItemId) { return Math.floor((ITEMS[id].sell ?? 0) * 1.3 ** this.level('value')); }
+  worth(id: ItemId) { return Math.floor((ITEMS[id].sell ?? 0) * 1.3 ** this.level('value') * (1 + this.s.farm.rank * RANK_BONUS)); }
   earn(coins: number) { this.s.coins += coins; this.touch(); }
-  private pay(price: number) {
+  sold(coins: number) { this.s.coins += coins; this.s.made += coins; }
+  pay(price: number) {
     if (this.s.coins < price) return false;
     this.s.coins -= price;
     this.touch();
@@ -300,7 +368,7 @@ export class Life {
   on(gift: string) { return this.s.on.includes(gift); }
   buyGift(id: string) {
     const gift = giftById.get(id);
-    if (!gift?.price || this.has(id) || !this.pay(gift.price)) return false;
+    if (gift?.price === undefined || this.has(id) || !this.pay(gift.price)) return false;
     this.finish('gift');
     this.own(id);
     return true;
@@ -327,12 +395,20 @@ export class Life {
     this.s.tally[id] = (this.s.tally[id] ?? 0) + 1;
     if (this.s.tally[id] >= need) this.secret(secret);
   }
-  look(piece: string, all: string[]) {
-    if (this.s.seen.includes(piece)) return 0;
-    this.s.seen.push(piece);
-    this.earn(10);
-    if (all.every((id) => this.s.seen.includes(id))) this.secret('paintings');
-    return 10;
+  get unlooked() { return this.pieces.filter((id) => !this.s.looked.includes(id)); }
+  shines(piece: string) { return !this.s.looked.includes(piece); }
+  // One day of looking pays about a tenth of everything ever sold, and the last painting doubles it.
+  get lookPay() { return Math.ceil((LOOK_POT + this.s.made * 0.1) / Math.max(1, this.pieces.length)); }
+  look(piece: string) {
+    if (!this.shines(piece)) return { coins: 0, all: false };
+    this.s.looked.push(piece);
+    if (!this.s.seen.includes(piece)) this.s.seen.push(piece);
+    if (this.pieces.every((id) => this.s.seen.includes(id))) this.finish('look');
+    const all = !this.unlooked.length;
+    const coins = this.lookPay * (all ? 1 + this.pieces.length : 1);
+    this.earn(coins);
+    if (this.pieces.every((id) => this.s.seen.includes(id))) this.secret('paintings');
+    return { coins, all };
   }
 
   buy(id: ItemId, n = 1) {
@@ -344,7 +420,8 @@ export class Life {
   sell(id: ItemId, n = 1) {
     if (!ITEMS[id].sell || !this.take(id, n)) return false;
     this.finish('sell');
-    this.earn(this.worth(id) * n);
+    this.sold(this.worth(id) * n);
+    this.touch();
     return true;
   }
   buyExtra(id: string) {

@@ -1,37 +1,105 @@
-import { gardenTree, px, random, sheet } from './art';
+import { gardenTree, px, random, sheet, type Ctx } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
-import { drawCrop, icon } from './items';
-import { T, bench, box, heart, shadow, sign, sprite, stand, type MuseumData, type Player, type World } from './kit';
+import { icon } from './items';
+import { T, bench, box, heart, inView, shadow, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
 import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
+import { cropRows, drawBed, drawTilled } from './soil';
 import { play } from './sound';
 
-const COLS = 44;
+const COLS = 100;
+const MID = 22 * T;
+const FENCE = 43;
+const SHED = 8 * T;
+const SHOP = 37 * T;
+const CAFE = 52 * T;
+const ROAD = 26.6 * T;
 const ROWS = 36;
 const TREES: [x: number, y: number, seed: number, apples: boolean][] = [
-  [9.5, 11.6, 4, true], [2.5, 12.4, 9, false], [34.5, 11.6, 15, true], [41.2, 12.6, 22, false],
+  [8.5, 24.4, 4, true], [2.2, 12.6, 9, false], [35.2, 25, 15, true], [41.6, 19.6, 22, false],
   [2.6, 23.2, 41, false], [14.5, 24.6, 12, true], [41, 23.6, 33, false], [2.2, 32, 27, false], [41.8, 32, 19, false],
 ];
 
+function drawLeaf(c: Ctx, door: Door, color: string, light: string, dark: string) {
+  const [x, foot] = [door.x, door.y];
+  const leaf = Math.round(34 - door.open * 27);
+  px(c, LINE, x - 17, foot - 54, leaf, 54); px(c, color, x - 16, foot - 54, leaf - 2, 53);
+  if (leaf < 14) return;
+  px(c, light, x - 16, foot - 54, 2, 53); box(c, x - 11, foot - 50, leaf - 12, 16, '#f3dd90'); px(c, dark, x - 11, foot - 29, leaf - 12, 1); px(c, dark, x - 11, foot - 14, leaf - 12, 1);
+  heart(c, '#f2849e', x - 17 + Math.floor(leaf / 2), foot - 22); px(c, '#efd069', x - 17 + leaf - 5, foot - 26, 2, 4);
+}
+
+function doorFrame(ctx: Ctx, x: number, foot: number) {
+  px(ctx, LINE, x - 27, foot - 70, 54, 70); px(ctx, '#f6dea9', x - 26, foot - 69, 52, 69);
+  px(ctx, LINE, x - 18, foot - 55, 36, 55); px(ctx, '#f3dd90', x - 17, foot - 54, 34, 54); px(ctx, '#deb284', x - 17, foot - 14, 34, 14);
+}
+const doorstep = (ctx: Ctx, x: number, foot: number) => { px(ctx, LINE, x - 29, foot - 3, 58, 9); px(ctx, '#cdbfca', x - 28, foot - 2, 56, 7); px(ctx, '#e5d9e1', x - 28, foot - 2, 56, 3); };
+
+export function drawShed(ctx: Ctx, x: number, foot: number) {
+  px(ctx, LINE, x - 55, foot - 76, 110, 76); px(ctx, '#e07f72', x - 54, foot - 75, 108, 74);
+  for (let v = -54; v < 54; v += 9) { px(ctx, '#c9665c', x + v, foot - 75, 1, 74); px(ctx, '#ec9a8b', x + v + 1, foot - 75, 1, 74); }
+  px(ctx, '#cdbfca', x - 54, foot - 9, 108, 8); px(ctx, '#e5d9e1', x - 54, foot - 9, 108, 2);
+  for (let y = 0; y < 44; y++) {
+    const half = y < 18 ? 24 + y * 1.6 : 53 + (y - 18) * 0.42;
+    px(ctx, LINE, x - half - 1, foot - 116 + y, half * 2 + 2); px(ctx, y % 7 > 5 ? '#6b78a8' : '#8d9cd6', x - half, foot - 116 + y, half * 2);
+  }
+  px(ctx, LINE, x - 25, foot - 118, 50, 4); px(ctx, '#f6dea9', x - 24, foot - 117, 48, 2);
+  px(ctx, LINE, x - 66, foot - 74, 132, 6); px(ctx, '#f6dea9', x - 65, foot - 73, 130, 4);
+  for (const side of [-41, 41]) {
+    px(ctx, LINE, x + side - 11, foot - 50, 22, 24); px(ctx, '#fffaf0', x + side - 10, foot - 49, 20, 22); px(ctx, '#f2d285', x + side - 8, foot - 47, 16, 18);
+    px(ctx, '#fffaf0', x + side - 1, foot - 48, 2, 20); px(ctx, '#fffaf0', x + side - 9, foot - 39, 18, 2);
+  }
+  blob(ctx, x, foot - 94, 12, 12, LINE); blob(ctx, x, foot - 94, 10, 10, '#fff4d8'); ctx.drawImage(icon('frog-plant'), x - 8, foot - 103);
+}
+
+function drawShop(ctx: Ctx, x: number, foot: number) {
+  px(ctx, LINE, x - 65, foot - 94, 130, 94); px(ctx, '#f4e6fb', x - 64, foot - 93, 128, 92);
+  for (let y = foot - 86; y < foot - 10; y += 11) px(ctx, '#e0cbef', x - 64, y, 128, 1);
+  px(ctx, '#b48ad8', x - 64, foot - 11, 128, 10); px(ctx, '#cbaae6', x - 64, foot - 11, 128, 2);
+  px(ctx, LINE, x - 69, foot - 112, 138, 20); px(ctx, '#b48ad8', x - 68, foot - 111, 136, 18); px(ctx, '#d3b6ec', x - 68, foot - 111, 136, 3);
+  px(ctx, LINE, x - 72, foot - 95, 144, 5); px(ctx, '#f6dea9', x - 71, foot - 94, 142, 3);
+  const goods = [['ribbon', 'pearls'], ['crown', 'frogkey']];
+  [-45, 45].forEach((side, i) => {
+    px(ctx, LINE, x + side - 17, foot - 60, 34, 40); px(ctx, '#fffaf0', x + side - 16, foot - 59, 32, 38); px(ctx, '#cfe9ee', x + side - 14, foot - 57, 28, 34); px(ctx, '#e6f6f7', x + side - 14, foot - 57, 8, 34);
+    px(ctx, LINE, x + side - 14, foot - 30, 28, 2); px(ctx, '#f392a4', x + side - 14, foot - 28, 28, 5);
+    ctx.drawImage(icon(goods[i][0]), 0, 0, 17, 17, x + side - 14, foot - 46, 15, 15); ctx.drawImage(icon(goods[i][1]), 0, 0, 17, 17, x + side, foot - 46, 14, 14);
+    for (let k = 0; k < 5; k++) { blob(ctx, x + side - 16 + k * 8, foot - 62, 4, 4, LINE); blob(ctx, x + side - 16 + k * 8, foot - 63, 3, 4, k % 2 ? '#fffaf0' : '#f2849e'); }
+    px(ctx, LINE, x + side - 21, foot - 72, 42, 8); for (let k = 0; k < 5; k++) px(ctx, k % 2 ? '#fffaf0' : '#f2849e', x + side - 20 + k * 8, foot - 71, 8, 7);
+  });
+}
+
+function drawCafe(ctx: Ctx, x: number, foot: number) {
+  px(ctx, LINE, x - 71, foot - 98, 142, 98); px(ctx, '#fbe9dc', x - 70, foot - 97, 140, 96);
+  for (let y = foot - 90, r = 0; y < foot - 10; y += 8, r++) for (let v = -70 + (r % 2) * 10; v < 66; v += 20) { px(ctx, '#efcfbd', x + v, y, Math.min(18, 69 - v), 1); px(ctx, '#efcfbd', x + v, y, 1, 8); }
+  px(ctx, '#8d4a55', x - 70, foot - 11, 140, 10); px(ctx, '#a9606b', x - 70, foot - 11, 140, 2);
+  px(ctx, LINE, x - 75, foot - 116, 150, 20); px(ctx, '#c9566f', x - 74, foot - 115, 148, 18); px(ctx, '#e07f92', x - 74, foot - 115, 148, 3);
+  px(ctx, LINE, x - 78, foot - 99, 156, 5); px(ctx, '#f6dea9', x - 77, foot - 98, 154, 3);
+  for (const side of [-48, 48]) {
+    px(ctx, LINE, x + side - 19, foot - 62, 38, 42); px(ctx, '#fffaf0', x + side - 18, foot - 61, 36, 40); px(ctx, '#f7dc9c', x + side - 16, foot - 59, 32, 36); px(ctx, '#fdeec4', x + side - 16, foot - 59, 32, 8);
+    px(ctx, LINE, x + side - 16, foot - 33, 32, 2); px(ctx, '#a9744f', x + side - 16, foot - 31, 32, 8);
+    for (const [k, id] of (side < 0 ? ['latte', 'croissant'] : ['cheesecake', 'rosematcha']).entries()) ctx.drawImage(icon(id), 0, 0, 17, 17, x + side - 15 + k * 15, foot - 47, 15, 15);
+    px(ctx, LINE, x + side - 22, foot - 74, 44, 10); for (let k = 0; k < 7; k++) px(ctx, k % 2 ? '#fffaf0' : '#c9566f', x + side - 21 + k * 6, foot - 73, 6, 8);
+  }
+}
+
 export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
   const wide = COLS * T;
-  const mid = wide / 2;
+  const mid = MID;
   const foot = 11 * T;
   const [base, ctx] = sheet(wide, ROWS * T);
   const rand = random(8);
   const world: World = {
     name: 'garden', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS), base, under: [], things: [], spots: [], over: [], glow: [], zones: [],
     start: [mid, 14.4 * T],
-    door: { x: mid, y: foot, open: 0 },
-    exits: [{ x: mid - 12, y: foot - 6, w: 24, h: 8 }],
-    soil: true,
+    doors: [upDoor('inside', mid, foot), upDoor('farm', SHED, foot), upDoor('shop', SHOP, foot), upDoor('cafe', CAFE, foot)],
+    soil: inSoil,
   };
   const block = (cx: number, cy: number, w = 1, h = 1) => {
     for (let y = Math.floor(cy); y < cy + h; y++) for (let x = Math.floor(cx); x < cx + w; x++) world.solid[y * COLS + x] = 1;
   };
 
   px(ctx, '#9dca86', 0, 0, wide, ROWS * T);
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 5400; i++) {
     const x = rand() * wide;
     const y = rand() * ROWS * T;
     const c = rand() > 0.5 ? '#add692' : '#8ebd7c';
@@ -44,9 +112,9 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   const wave = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
   const cross = 20.6 * T;
   const paved = (x: number, y: number, g: number) =>
-    (Math.abs(x - mid) < 21 + wave(y) + g && y < 34.4 * T) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g);
+    (Math.abs(x - mid) < 21 + wave(y) + g && y < 34.4 * T) || (x > 5 * T - g + ((y - cross) / 4) ** 2 && x < 34 * T + g - ((y - cross) / 4) ** 2 && Math.abs(y - cross) < 13 + wave(x) + g) || (x > mid && x < 97.5 * T && Math.abs(y - ROAD) < 13 + wave(x) + g) || (x > SHED - 14 && x < CAFE + 52 - ((y - 12.3 * T) / 3) ** 2 + g && Math.abs(y - 12.3 * T) < 9 + wave(x) + g);
   path(paved);
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 900; i++) {
     const x = rand() * wide;
     const y = foot + rand() * 23 * T;
     if (paved(x, y, -5)) px(ctx, rand() > 0.5 ? '#e0b684' : '#f6d8a3', x, y, 3, 2);
@@ -72,35 +140,9 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   for (const [x, y, dx, dy] of [[31.3, 17, 14, 0], [40.7, 17, -14, 0], [36, 19.7, 0, -16], [36, 14.6, 0, 14]])
     world.spots.push({ x: x * T, y: y * T, hit: [pond[0] - 62, pond[1] - 28, 124, 56], label: 'Fill the can', marker: [x * T + dx, y * T + dy - 10], reach: 30, use: (p) => dip(p, x * T + dx, y * T + dy) });
 
-  for (const bed of BEDS) {
-    const [sx, sy, sw, sh] = [bed.cx * T, bed.cy * T, bed.w * T, bed.h * T];
-    px(ctx, '#7f9f63', sx - 4, sy - 4, sw + 8, sh + 8); px(ctx, '#c99f75', sx - 2, sy - 2, sw + 4, sh + 4); px(ctx, '#d6ae82', sx, sy, sw, sh);
-    for (let i = 0; i < (sw * sh) / 63; i++) px(ctx, rand() > 0.5 ? '#c59a70' : '#e2bd93', sx + rand() * (sw - 3), sy + rand() * (sh - 2), 3, 1);
-    for (let x = sx - 6; x < sx + sw + 4; x += 11) for (const y of [sy - 8, sy + sh + 1]) { px(ctx, LINE, x, y, 9, 7); px(ctx, '#cdbfca', x + 1, y + 1, 7, 5); px(ctx, '#e5d9e1', x + 1, y + 1, 7, 2); }
-  }
-  world.under.push((c) => {
-    for (const [at, plot] of Object.entries(life.plots)) {
-      const [cx, cy] = at.split(',').map(Number);
-      const [x, y] = [cx * T, cy * T];
-      px(c, plot.wet ? '#6f4a42' : '#a57352', x + 1, y + 1, 14, 14); px(c, plot.wet ? '#6f4a42' : '#a57352', x, y + 2, 16, 12);
-      for (let v = 3; v < 14; v += 4) { px(c, plot.wet ? '#85594c' : '#bd8a65', x + 1, y + v, 14, 1); px(c, plot.wet ? '#5b3a37' : '#8d5f45', x + 1, y + v + 1, 14, 1); }
-    }
-  });
-  for (const bed of BEDS) for (let cy = bed.cy; cy < bed.cy + bed.h; cy++) for (let cx = bed.cx; cx < bed.cx + bed.w; cx++) {
-    const at = `${cx},${cy}`;
-    const y = (cy + 1) * T - 3;
-    world.things.push({
-      y,
-      draw(c, t) {
-        const plot = life.plots[at];
-        if (!plot?.crop) return;
-        const close = Math.abs(walker.x - cx * T - 8) < 11 && Math.abs(walker.y - y) < 9;
-        const lean = close ? (walker.x < cx * T + 8 ? 2 : -2) : Math.sin(t * 1.3 + cx * 1.9 + cy) > 0.7 ? 1 : 0;
-        drawCrop(c, plot, cx * T, y, lean);
-        if (plot.stage === 3 && Math.sin(t * 3 + cx * 2 + cy) > 0.86) { px(c, '#fffaf0', cx * T + 13, y - 19, 1, 5); px(c, '#fffaf0', cx * T + 11, y - 17, 5, 1); }
-      },
-    });
-  }
+  for (const bed of BEDS) drawBed(ctx, bed, rand);
+  world.under.push((c) => drawTilled(c, life.field));
+  for (const bed of BEDS) world.things.push(...cropRows(bed, () => life.field, walker));
   const scarecrow = sprite(34, 46, (c) => {
     px(c, LINE, 15, 18, 4, 28); px(c, '#c48f63', 16, 18, 2, 27); px(c, LINE, 2, 21, 30, 4); px(c, '#c48f63', 3, 22, 28, 2);
     box(c, 7, 19, 20, 15, '#8d9cd6'); for (const [x, y] of [[10, 23], [19, 28]]) box(c, x, y, 6, 5, '#f392a4');
@@ -114,11 +156,13 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     x: 12.9 * T, y: 14.4 * T + 12, hit: [12.4 * T, 11.6 * T, 24, 44], label: 'Say hi to the scarecrow', marker: [12.9 * T, 11.2 * T], reach: 18,
     use(p) { play('soft'); p.tell(['...', '...', 'Hi.'][Math.min(2, life.s.tally.scarecrow ?? 0)]); life.repeat('scarecrow', 'scarecrow', 3); },
   });
-  const [tubX, tubY] = [24.5 * T, 27.9 * T];
   const barrel = sprite(26, 30, (c) => { box(c, 1, 3, 24, 27, '#c48f63'); for (const x of [7, 13, 19]) px(c, '#a9744f', x, 6, 1, 23); for (const y of [11, 23]) { px(c, LINE, 0, y, 26, 3); px(c, '#b9c4d8', 1, y + 1, 24, 1); } blobs(c, [[13, 4, 10, 3, '#8acad2']]); px(c, '#b6e3e2', 8, 3, 7, 1); });
-  world.things.push(stand(tubX, tubY, barrel));
-  block(24, 27);
-  world.spots.push({ x: tubX, y: tubY + 13, hit: [tubX - 13, tubY - 30, 26, 32], label: 'Fill the can', marker: [tubX, tubY - 32], reach: 26, use: (p) => { life.fill(); play('fill'); p.burst('water', tubX, tubY - 24, 10); p.pop('can', [tubX, tubY - 20]); } });
+  for (const [bx, by] of [[24.5, 28], [59, 24.9], [72, 24.9], [85, 24.9]]) {
+    const [tubX, tubY] = [bx * T, by * T];
+    world.things.push(stand(tubX, tubY, barrel));
+    block(bx - 0.4, by - 0.9, 0.8, 0.8);
+    world.spots.push({ x: tubX, y: tubY + 13, hit: [tubX - 13, tubY - 30, 26, 32], label: 'Fill the can', marker: [tubX, tubY - 32], reach: 26, use: (p) => dip(p, tubX, tubY - 24) });
+  }
 
   const left = mid - 136;
   const right = mid + 136;
@@ -170,20 +214,26 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     world.glow.push({ x: wx, y: wy + 14, r: 34, on: () => true });
   }
 
-  px(ctx, LINE, mid - 27, 106, 54, foot - 106); px(ctx, '#f6dea9', mid - 26, 107, 52, foot - 107);
-  px(ctx, LINE, mid - 18, 121, 36, foot - 121); px(ctx, '#f3dd90', mid - 17, 122, 34, foot - 122); px(ctx, '#deb284', mid - 17, foot - 14, 34, 14);
-  sign(ctx, data.name.length <= 12 ? data.name : 'HOME', mid, 107);
-  world.things.push({
-    y: 0,
-    draw(c) {
-      const leaf = Math.round(34 - world.door.open * 27);
-      px(c, LINE, mid - 17, 122, leaf, foot - 122); px(c, '#8fc99b', mid - 16, 122, leaf - 2, foot - 123);
-      if (leaf < 14) return;
-      px(c, '#b9e0b0', mid - 16, 122, 2, foot - 123); box(c, mid - 11, 126, leaf - 12, 16, '#f3dd90'); px(c, '#6aa878', mid - 11, 147, leaf - 12, 1); px(c, '#6aa878', mid - 11, 162, leaf - 12, 1);
-      heart(c, '#f2849e', mid - 17 + Math.floor(leaf / 2), 154); px(c, '#efd069', mid - 17 + leaf - 5, 150, 2, 4);
-    },
+  doorFrame(ctx, mid, foot);
+  drawShed(ctx, SHED, foot); doorFrame(ctx, SHED, foot); doorstep(ctx, SHED, foot);
+  drawShop(ctx, SHOP, foot); doorFrame(ctx, SHOP, foot); doorstep(ctx, SHOP, foot);
+  drawCafe(ctx, CAFE, foot); doorFrame(ctx, CAFE, foot); doorstep(ctx, CAFE, foot);
+  sign(ctx, 'CAFE', CAFE, foot - 114);
+  sign(ctx, 'MY FARM', SHED, foot - 73);
+  sign(ctx, 'GIFT SHOP', SHOP, foot - 110);
+  sign(ctx, data.name.length <= 12 ? data.name : 'HOME', mid, 105);
+  const [house, shed, shop, cafe] = world.doors;
+  world.things.push({ y: 0, draw(c) { drawLeaf(c, house, '#8fc99b', '#b9e0b0', '#6aa878'); drawLeaf(c, shed, '#c48f63', '#eac290', '#a9744f'); drawLeaf(c, shop, '#b48ad8', '#d9c2f0', '#8f68b5'); drawLeaf(c, cafe, '#c9566f', '#eb8a9b', '#a33f56'); } });
+  world.over.push((c, t) => { if (!life.tale.news) return; const y = foot - 128 - Math.round(Math.abs(Math.sin(t * 3)) * 3); px(c, LINE, CAFE - 7, y - 12, 15, 15); px(c, '#f7d154', CAFE - 6, y - 11, 13, 13); px(c, LINE, CAFE - 1, y + 3, 3, 2); px(c, '#7a1f45', CAFE - 1, y - 9, 3, 6); px(c, '#7a1f45', CAFE - 1, y - 1, 3, 2); });
+  doorstep(ctx, mid, foot);
+  world.glow.push(...[-41, 41].map((x) => ({ x: SHED + x, y: foot - 38, r: 26, on: () => true })), ...[-45, 45].map((x) => ({ x: SHOP + x, y: foot - 40, r: 34, on: () => true })), ...[-48, 48].map((x) => ({ x: CAFE + x, y: foot - 42, r: 38, on: () => true })));
+  world.over.push((c, t) => {
+    if (!life.unlooked.length) return;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) { c.fillStyle = `rgb(255 205 90 / ${0.07 + Math.sin(t * 2 + i) * 0.025})`; const w = 44 + i * 12; c.fillRect(mid - w / 2, foot - 52 + i * 9, w, 60 - i * 5); }
+    c.restore();
+    for (let i = 0; i < 9; i++) { const rise = (t * 0.35 + i / 9) % 1; const [x, y] = [mid + Math.sin(i * 2.4) * 34, foot + 8 - rise * 64]; const s = rise < 0.5 ? 2 : 1; px(c, '#fff1ab', x, y - s, 1, s * 2 + 1); px(c, '#fff1ab', x - s, y, s * 2 + 1, 1); }
   });
-  px(ctx, LINE, mid - 29, foot - 3, 58, 9); px(ctx, '#cdbfca', mid - 28, foot - 2, 56, 7); px(ctx, '#e5d9e1', mid - 28, foot - 2, 56, 3);
   world.over.push((c, t) => {
     for (let i = 0; i < 4; i++) {
       const rise = (t * 7 + i * 9) % 36;
@@ -202,15 +252,15 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     }
   });
   for (let i = 0; i < 4; i++) world.glow.push({ x: mid - 108 + i * 72, y: 110, r: 26, on: () => life.s.owned.includes('lights') });
-  block(0, 0, COLS, 6); block(13, 0, 18, 11);
-  for (const x of [COLS / 2 - 1, COLS / 2]) world.solid[10 * COLS + x] = 0;
+  block(0, 0, COLS, 6); block(13, 0, 18, 11); block(4, 6, 8, 5); block(32, 6, 10, 5); block(47, 6, 10, 5);
+  for (const { x } of world.doors) for (const cx of [x / T - 1, x / T]) world.solid[10 * COLS + cx] = 0;
 
   for (const [x, y] of [[left + 14, foot + 6], [mid - 42, foot + 8], [mid + 42, foot + 8], [right - 14, foot + 6]]) {
     blobs(ctx, [[x, y, 15, 8, '#74ad74']]); blob(ctx, x - 2, y - 3, 10, 4, '#8fc488');
     for (let i = 0; i < 7; i++) { const fx = x - 12 + rand() * 22; const fy = y - 6 + rand() * 9; px(ctx, ['#f2849e', '#fff4d0', '#c3b5ea'][i % 3], fx, fy, 3, 3); px(ctx, '#efd069', fx + 1, fy + 1); }
     block(x / T - 0.7, 11, 1);
   }
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 330; i++) {
     const x = rand() * wide;
     const y = 11.6 * T + rand() * 23 * T;
     if (paved(x, y, 6) || [-14, 0, 14].some((d) => inSoil((x + d) / T, y / T) || inSoil(x / T, (y + d) / T) || inSoil((x + d) / T, (y + d) / T)) || Math.hypot((x - pond[0]) / 70, (y - pond[1]) / 38) < 1) continue;
@@ -233,10 +283,10 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
         if (apples && life.daily(`tree${i}`)) for (const [ax, ay] of [[-16, -46], [6, -58], [15, -38]]) c.drawImage(icon('apple'), 0, 0, 17, 17, x + ax + shake, y + ay, 11, 11);
       },
     });
-    block(tx - 0.45, ty - 0.6);
+    block(tx - 0.45, ty - 0.6, 0.9, 0.6);
     if (!apples) return;
     world.spots.push({
-      x, y: y + 12, hit: [x - 24, y - 74, 48, 76], label: 'Shake the tree', marker: [x, y - 80], reach: 26,
+      x, y: y + 16, hit: [x - 24, y - 74, 48, 76], label: 'Shake the tree', marker: [x, y - 80], reach: 26,
       use(p) {
         shaken = now; play('dig'); p.burst('leaf', x, y - 46, 10);
         if (life.gather(`tree${i}`, 'apple')) { life.give('apple'); p.pop('apple', [x, y - 40]); } else p.tell('More apples tomorrow');
@@ -269,22 +319,6 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   world.spots.push({ x: shopX, y: shopY + 16, hit: [shopX - 38, shopY - 62, 76, 64], label: 'Shop', marker: [shopX, shopY - 64], reach: 34, use: (p) => p.panel('shop') });
   world.spots.push({ x: shopX, y: shopY - 34, hit: [0, 0, 0, 0], label: 'Shop', marker: [shopX, shopY - 64], reach: 30, use: (p) => p.panel('shop') });
 
-  const [giftX, giftY] = [8.5 * T, 24.6 * T];
-  const booth = sprite(84, 62, (c) => {
-    for (const x of [3, 77]) { px(c, LINE, x, 14, 5, 48); px(c, '#fffaf0', x + 1, 14, 3, 47); for (let y = 16; y < 60; y += 8) px(c, '#b48ad8', x + 1, y, 3, 4); }
-    box(c, 2, 40, 80, 21, '#b8a2e0'); px(c, '#e8dcf8', 3, 41, 78, 5); for (let x = 9; x < 78; x += 13) heart(c, '#fbd0d6', x, 52);
-    for (let i = 0; i < 6; i++) { blob(c, 7 + i * 14, 14, 7, 5, LINE); blob(c, 7 + i * 14, 13, 6, 5, i % 2 ? '#fffaf0' : '#b48ad8'); }
-    px(c, LINE, 0, 0, 84, 14); for (let i = 0; i < 6; i++) px(c, i % 2 ? '#fffaf0' : '#b48ad8', 1 + i * 13.7, 1, 14, 12); px(c, '#f6dea9', 1, 1, 82, 2);
-    for (const [id, x] of [['ribbon', 7], ['locket', 21], ['starkey', 50], ['crown', 63]] as const) c.drawImage(icon(id), x, 27, 14, 14);
-  });
-  world.things.push(
-    { y: giftY - 6, draw: (c, t) => drawCritter(c, 'duck', giftX, giftY - 21, 'down', Math.sin(t * 2 + 1) > 0.75 ? -1 : 0, 0, (t + 1) % 3.9 < 0.13) },
-    { y: giftY, draw(c, t) { shadow(c, giftX - 42, giftY, 84); c.drawImage(booth, giftX - 42, giftY - 62); sign(c, 'GIFTS', giftX, giftY - 62); if (Math.sin(t * 2.4) > 0.6) { px(c, '#fffaf0', giftX + 28, giftY - 40, 1, 5); px(c, '#fffaf0', giftX + 26, giftY - 38, 5, 1); } } },
-  );
-  block(6, 23, 5, 1); block(6, 24, 5, 1);
-  for (const [dy, hit, reach] of [[16, [giftX - 42, giftY - 64, 84, 66], 34], [-34, [0, 0, 0, 0], 30]] as const)
-    world.spots.push({ x: giftX, y: giftY + dy, hit: [...hit], label: 'Gift shop', marker: [giftX, giftY - 66], reach, use: (p) => p.panel('gifts') });
-
   const [rugX, rugY] = [17 * T, 16.6 * T];
   for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) px(ctx, (x + y) % 2 ? '#fffaf0' : '#f6a7b4', rugX - 35 + x * 10, rugY - 22 + y * 9, 10, 9);
   px(ctx, LINE, rugX - 36, rugY - 23, 72, 1); px(ctx, LINE, rugX - 36, rugY + 23, 72, 1); px(ctx, LINE, rugX - 36, rugY - 23, 1, 47); px(ctx, LINE, rugX + 35, rugY - 23, 1, 47);
@@ -316,6 +350,38 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     px(ctx, LINE, x * T, y - 12, 16, 4); px(ctx, '#f8eab5', x * T, y - 11, 16, 2);
     px(ctx, LINE, x * T + 5, y - 17, 6, 18); px(ctx, '#f8eab5', x * T + 6, y - 16, 4, 16); px(ctx, '#c1b698', x * T + 9, y - 16, 1, 16);
   }
+  for (const [from, to] of [[6, 11], [14, 24.6], [28.6, 34.4]]) {
+    const x = (FENCE + 0.5) * T;
+    for (let y = from * T; y < to * T; y += 12) world.things.push({ y: y + 12, draw(c) { if (!inView(x - 4, y - 8, 9, 24)) return; px(c, LINE, x - 1, y - 4, 4, 16); px(c, '#f8eab5', x, y - 4, 2, 16); px(c, LINE, x - 3, y - 6, 8, 12); px(c, '#f8eab5', x - 2, y - 5, 6, 10); px(c, '#c1b698', x + 2, y - 5, 2, 10); } });
+    block(FENCE, from, 1, to - from);
+  }
+  const parasol = sprite(46, 54, (c) => {
+    px(c, LINE, 21, 12, 4, 42); px(c, '#c48f63', 22, 12, 2, 41);
+    for (let y = 0; y < 14; y++) { const half = 4 + y * 1.4; px(c, LINE, 23 - half - 1, 2 + y, half * 2 + 2); for (let k = -3; k < 3; k++) px(c, k % 2 ? '#fffaf0' : '#e07f92', 23 + (k * half) / 3, 2 + y, half / 3 + 1); }
+    px(c, LINE, 7, 36, 32, 9); px(c, '#fff4d8', 8, 37, 30, 6); c.drawImage(icon('tea'), 0, 0, 17, 17, 9, 27, 12, 12); c.drawImage(icon('macaron'), 0, 0, 17, 17, 26, 29, 10, 10);
+  });
+  for (const x of [48.6 * T, 55.6 * T]) { world.things.push(stand(x, 15.4 * T, parasol, 22)); block(x / T - 0.5, 14.5, 1, 0.8); }
+  const post = [41.6 * T, 25 * T];
+  world.things.push({ y: post[1], draw(c) { px(c, LINE, post[0] - 2, post[1] - 24, 5, 25); px(c, '#b68868', post[0] - 1, post[1] - 24, 3, 24); sign(c, 'BIG FIELD', post[0], post[1] - 38); px(c, LINE, post[0] + 34, post[1] - 34, 3, 8); px(c, LINE, post[0] + 37, post[1] - 32, 2, 4); } });
+  block(41, 24);
+
+  const [millX, millY] = [71.5 * T, 7.4 * T];
+  const mill = sprite(44, 86, (c) => {
+    for (let y = 0; y < 66; y++) { const half = 11 + y * 0.14; px(c, LINE, 22 - half - 1, 20 + y, half * 2 + 2); px(c, y % 9 ? '#fff4d8' : '#ecd3ac', 22 - half, 20 + y, half * 2); }
+    for (let y = 0; y < 18; y++) { const half = 3 + y * 0.65; px(c, LINE, 22 - half - 1, 3 + y, half * 2 + 2); px(c, '#e58ca2', 22 - half, 3 + y, half * 2); }
+    box(c, 15, 62, 14, 24, '#8fc99b'); box(c, 16, 38, 12, 12, '#f2d285');
+  });
+  world.things.push(stand(millX, millY, mill, 40), {
+    y: millY + 1,
+    draw(c, t) {
+      if (!inView(millX - 46, millY - 110, 92, 100)) return;
+      c.save(); c.translate(millX, millY - 62); c.rotate(t * 0.7);
+      for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); px(c, LINE, -1, 0, 3, 42); px(c, LINE, 1, 9, 11, 33); px(c, i % 2 ? '#f9c8d1' : '#fffaf0', 2, 10, 9, 31); for (let y = 16; y < 40; y += 7) px(c, '#d6b898', 2, y, 9, 1); }
+      px(c, LINE, -3, -3, 7, 7); px(c, '#efc04a', -2, -2, 5, 5); c.restore();
+    },
+  });
+  block(70, 6, 3, 1.4);
+
   block(0, ROWS - 1, COLS); block(0, 6, 1, ROWS - 6); block(COLS - 1, 6, 1, ROWS - 6);
 
   const flies = Array.from({ length: 30 }, () => [rand() * wide, 12 * T + rand() * 22 * T, rand() * 9]);
@@ -329,8 +395,8 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
     }
   });
   world.zones.push(
-    { title: 'Front door', x: mid - 32, y: 13 * T, w: 64, h: 48 }, { title: 'Seed shop', x: shopX - 32, y: shopY + 12, w: 64, h: 24 },
-    { title: 'Gift shop', x: giftX - 32, y: giftY + 12, w: 64, h: 24 }, { title: 'Pond', x: seat[0] - 32, y: seat[1] + 12, w: 64, h: 24 }, { title: 'Big garden', x: mid - 32, y: 29 * T, w: 64, h: 48 },
+    { title: 'Front door', icon: 'home', x: mid - 32, y: 13 * T, w: 64, h: 48 }, { title: 'Seed shop', icon: 'carrot-seed', x: shopX - 32, y: shopY + 12, w: 64, h: 24 },
+    { title: 'Café door', icon: 'latte', x: CAFE - 32, y: 13 * T, w: 64, h: 32 }, { title: 'Pond', icon: 'can', x: seat[0] - 32, y: seat[1] + 12, w: 64, h: 24 }, { title: 'Big field', icon: 'sunflower', x: 58 * T, y: 25 * T, w: 64, h: 48 },
   );
   return world;
 }

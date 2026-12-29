@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CROPS, TOP_PACE, age, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from '../../src/museum/garden';
 import { STICKERS, giftById } from '../../src/museum/gifts';
-import { DRESS_COUNT, PING, isDrawing, type Down, type Drawing, type Stance, type Style, type Up, type Visitor } from '../../src/museum/wire';
+import { DRESS_COUNT, PING, PLACES, isDrawing, type Down, type Drawing, type Stance, type Style, type Up, type Visitor } from '../../src/museum/wire';
 
 const ROOM = 40;
 const STALE = PING * 3000;
@@ -20,7 +20,7 @@ const spot = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math
 
 function readStance(raw: Stance): Stance {
   return {
-    place: raw?.place === 'inside' ? 'inside' : 'garden',
+    place: PLACES.includes(raw?.place) ? raw.place : 'garden',
     x: spot(raw?.x), y: spot(raw?.y), z: spot(raw?.z),
     dir: DIRS.includes(raw?.dir) ? raw.dir : 'down',
     walking: raw?.walking === true, cut: whole(raw?.cut, 43), asleep: raw?.asleep === true, flying: raw?.flying === true,

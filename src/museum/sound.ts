@@ -1,4 +1,4 @@
-type Name = 'step' | 'dig' | 'plant' | 'water' | 'fill' | 'pick' | 'coin' | 'cook' | 'door' | 'soft' | 'page' | 'flush' | 'splash' | 'no' | 'morning' | 'eat' | 'fly' | 'teleport' | 'secret';
+type Name = 'step' | 'dig' | 'plant' | 'water' | 'fill' | 'pick' | 'coin' | 'cook' | 'door' | 'soft' | 'page' | 'flush' | 'splash' | 'no' | 'morning' | 'eat' | 'fly' | 'teleport' | 'secret' | 'gold' | 'jackpot' | 'hire' | 'grand';
 
 const KEY = 'ashleymc-sound';
 let audio: AudioContext | null = null;
@@ -76,12 +76,20 @@ const SOUNDS: Record<Name, () => void> = {
   fly: () => { note(330, 0, 0.4, 0.1, 'sine', 2.4); for (let i = 0; i < 4; i++) noise(900, i * 0.09, 0.08, 0.1); },
   teleport: () => [523, 784, 1047, 1568].forEach((f, i) => note(f, i * 0.05, 0.25, 0.1, 'sine')),
   secret: () => [659, 784, 988, 1319].forEach((f, i) => note(f, i * 0.09, 0.3, 0.12)),
+  gold: () => { [784, 988, 1175, 1568].forEach((f, i) => note(f, i * 0.07, 0.35, 0.1)); for (let i = 0; i < 14; i++) note(1700 + Math.random() * 1300, 0.25 + i * 0.05, 0.09, 0.045, 'square'); },
+  jackpot: () => { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => { note(f, i * 0.1, 0.4, 0.1); note(f / 2, i * 0.1, 0.4, 0.07); }); for (let i = 0; i < 34; i++) note(1600 + Math.random() * 1600, 0.3 + i * 0.05, 0.09, 0.04, 'square'); },
+  hire: () => { for (const at of [0, 0.16]) note(190, at, 0.1, 0.16, 'square', 1.7); note(784, 0.36, 0.25, 0.12); },
+  grand: () => { note(110, 0, 0.5, 0.1, 'triangle', 1.5); noise(500, 0, 0.5, 0.08, 0.6); [262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => { note(f, 0.12 + i * 0.075, 1.3 - i * 0.08, 0.09); note(f * 2, 0.16 + i * 0.075, 0.5, 0.03, 'sine'); }); for (let i = 0; i < 16; i++) note(1800 + Math.random() * 1500, 0.65 + i * 0.07, 0.12, 0.025, 'sine'); },
   eat: () => { for (let i = 0; i < 3; i++) noise(900, i * 0.12, 0.06, 0.2); note(784, 0.4, 0.2, 0.12); },
 };
 
 export function play(name: Name) {
   if (!audio || !on || audio.state !== 'running') return;
   SOUNDS[name]();
+}
+
+export function chime(step: number) {
+  if (audio && on && audio.state === 'running') note([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568][step % 9], 0, 0.3, 0.1);
 }
 
 const TUNE = [0, 4, 7, 9, 7, 4, 2, 4, 5, 9, 12, 9, 7, 4, 2, -3];

@@ -19,6 +19,11 @@ const fruit = {
   },
 };
 
+const whiff = (c: Ctx, x: number, y: number) => { px(c, '#ffffff', x, y, 1, 2); px(c, '#ffffff', x + 1, y + 2, 1, 2); };
+const cup = (c: Ctx, color: string, fill: string) => {
+  blobs(c, [[8, 5, 6, 2, color]]); px(c, LINE, 13, 7, 4, 6); px(c, color, 14, 8, 2, 4); px(c, LINE, 2, 5, 13, 11); px(c, color, 3, 6, 11, 9); px(c, LINE, 3, 15, 11, 2); px(c, color, 4, 15, 9, 1); blob(c, 8, 5, 5, 1, fill);
+};
+
 const ICONS: Record<string, (c: Ctx) => void> = {
   hoe(c) {
     for (let i = 0; i < 10; i++) { px(c, LINE, 2 + i, 12 - i, 4, 3); }
@@ -79,8 +84,41 @@ const ICONS: Record<string, (c: Ctx) => void> = {
   soup(c) { blobs(c, [[8, 9, 6, 4, '#8d9cd6']]); px(c, LINE, 0, 5, 17, 5); blob(c, 8, 7, 6, 1, '#f2a65c'); px(c, '#fcd29b', 5, 7, 3); px(c, LEAF, 10, 7, 2); px(c, '#ffffff', 5, 1, 1, 3); px(c, '#ffffff', 9, 0, 1, 3); },
   eggs(c) { blobs(c, [[7, 9, 6, 4, '#6d6a80']]); px(c, LINE, 13, 8, 3, 3); blob(c, 7, 9, 5, 3, '#e8604f'); blob(c, 5, 9, 2, 1, '#fffaf0'); blob(c, 9, 9, 2, 1, '#fffaf0'); px(c, '#f7c04a', 5, 9); px(c, '#f7c04a', 9, 9); },
   pie(c) { for (let i = 0; i < 9; i++) px(c, LINE, 1 + i / 2, 4 + i, 15 - i, 3); for (let i = 0; i < 8; i++) px(c, '#ee9447', 2 + i / 2, 5 + i, 13 - i, 1); px(c, LINE, 0, 2, 17, 5); px(c, '#e8b97e', 1, 3, 15, 3); px(c, '#fffaf4', 6, 1, 5, 3); },
+  espresso(c) { px(c, LINE, 0, 13, 17, 3); px(c, '#dfe5f0', 1, 14, 15, 1); px(c, LINE, 3, 6, 10, 8); px(c, '#fffaf4', 4, 7, 8, 6); px(c, '#6d4334', 4, 7, 8, 2); px(c, LINE, 13, 8, 3, 4); px(c, '#fffaf4', 13, 9, 2, 2); whiff(c, 6, 1); whiff(c, 9, 2); },
+  latte(c) { cup(c, '#fffaf4', '#c99263'); px(c, '#fffaf4', 6, 5, 2, 1); px(c, '#fffaf4', 9, 5, 2, 1); px(c, '#fffaf4', 7, 6, 3, 1); px(c, '#c9566f', 4, 10, 9, 3); },
+  matcha(c) { cup(c, '#fffaf4', '#9ecb77'); px(c, '#d8edbb', 6, 5, 5, 1); px(c, '#6fae6b', 4, 10, 9, 3); },
+  rosematcha(c) { px(c, LINE, 3, 2, 11, 15); px(c, '#f7b3c4', 4, 3, 9, 5); px(c, '#fff1ec', 4, 8, 9, 2); px(c, '#9ecb77', 4, 10, 9, 6); px(c, '#fffaf4', 5, 4, 1, 10); px(c, LINE, 10, 0, 2, 4); px(c, '#c9566f', 10, 0, 1, 4); blob(c, 7, 3, 1, 1, '#e8566d'); },
+  tea(c) { cup(c, '#9db8ec', '#c8823c'); px(c, LINE, 11, 0, 5, 7); px(c, '#f2b43c', 12, 2, 3, 4); px(c, '#fffaf4', 12, 0, 3, 1); },
+  cocoa(c) { cup(c, '#e8606a', '#7d4d3a'); px(c, '#fffaf4', 5, 3, 3, 3); px(c, '#fffaf4', 9, 4, 3, 2); px(c, '#dcd2de', 7, 5, 1, 1); },
+  boba(c) { px(c, LINE, 3, 4, 11, 13); px(c, '#e8c7a0', 4, 5, 9, 11); px(c, '#f6e2c8', 5, 6, 1, 8); px(c, LINE, 2, 3, 13, 2); px(c, '#fffaf4', 3, 3, 11, 1); px(c, LINE, 8, 0, 3, 4); px(c, '#f392a4', 9, 0, 1, 4); for (const [x, y] of [[5, 13], [8, 14], [11, 13], [7, 11], [10, 11]]) px(c, '#4d3048', x, y, 2, 2); },
+  croissant(c) { blobs(c, [[3, 11, 2, 2, '#d9954a'], [13, 11, 2, 2, '#d9954a'], [5, 8, 2, 3, '#e8ac5c'], [11, 8, 2, 3, '#e8ac5c'], [8, 7, 3, 4, '#f0bd72']]); for (const x of [5, 10]) px(c, '#c27d38', x, 5, 1, 5); px(c, '#fbdca0', 7, 4, 2, 1); },
+  muffin(c) { px(c, LINE, 3, 9, 11, 8); px(c, '#9db8ec', 4, 10, 9, 6); for (const x of [6, 9, 12]) px(c, '#7f9bd8', x, 10, 1, 6); blobs(c, [[8, 6, 6, 4, '#e6b06c']]); px(c, '#f7d49a', 5, 3, 5, 1); for (const [x, y] of [[4, 6], [8, 4], [11, 6], [7, 8]]) px(c, '#5b5fa8', x, y, 2, 2); },
+  cookie(c) { blobs(c, [[8, 8, 6, 6, '#dba768']]); px(c, '#f3cf98', 5, 4, 4, 1); for (const [x, y] of [[5, 6], [10, 5], [7, 10], [11, 10], [4, 10]]) px(c, '#6d4334', x, y, 2, 2); },
+  cheesecake(c) { for (let i = 0; i < 6; i++) px(c, LINE, 11 - i * 2, 3 + i, 5 + i * 2, 1); px(c, LINE, 0, 8, 17, 8); px(c, '#fff1c4', 1, 9, 15, 4); px(c, '#c98a4b', 1, 13, 15, 2); for (let i = 1; i < 6; i++) px(c, '#fbe3a5', 12 - i * 2, 3 + i, 3 + i * 2, 1); fruit.strawberry(c, 11, 4); },
+  macaron(c) { px(c, LINE, 2, 3, 13, 11); px(c, LINE, 1, 5, 15, 7); px(c, '#f5a9ba', 3, 4, 11, 3); px(c, '#f5a9ba', 2, 6, 13, 1); px(c, '#fffaf4', 2, 8, 13, 1); px(c, '#f5a9ba', 2, 10, 13, 1); px(c, '#e58ca2', 3, 11, 11, 2); px(c, '#fcd3dc', 4, 4, 5, 1); },
   crumble(c) { px(c, LINE, 1, 6, 15, 9); px(c, '#9aca99', 2, 9, 13, 5); px(c, '#b9e0b0', 2, 9, 13, 1); blobs(c, [[8, 6, 6, 2, '#dba768']]); for (const [x, y] of [[4, 5], [8, 4], [11, 6], [6, 7]]) px(c, '#f3cf98', x, y, 2, 1); },
 };
+
+const coin = (c: Ctx, x: number, y: number, r = 3) => { blob(c, x, y, r + 1, r + 1, LINE); blob(c, x, y, r, r, '#efc04a'); px(c, '#fff1ab', x - r + 1, y - 1, 1, 2); px(c, '#b8811f', x, y - 1, 1, 3); };
+const arrow = (c: Ctx, x: number, y: number, color: string) => { px(c, LINE, x - 1, y - 1, 5, 9); px(c, LINE, x - 3, y + 1, 9, 4); px(c, color, x + 1, y); px(c, color, x, y + 1, 3); px(c, color, x - 1, y + 2, 5); px(c, color, x - 2, y + 3, 7); px(c, color, x, y + 4, 3, 3); };
+const shrink = (c: Ctx, id: string, x: number, y: number, size: number) => c.drawImage(icon(id), 0, 0, 17, 17, x, y, size, size);
+
+Object.assign(ICONS, {
+  value(c) { shrink(c, 'strawberry', -1, 1, 13); coin(c, 12, 12); px(c, '#fff1ab', 12, 1, 1, 5); px(c, '#fff1ab', 10, 3, 5, 1); },
+  'big-can'(c) { shrink(c, 'can', -1, 3, 14); arrow(c, 12, 1, '#86d06f'); },
+  pace(c) { px(c, LINE, 4, 7, 3, 9); px(c, LEAF, 5, 8, 1, 7); blobs(c, [[3, 6, 2, 2, LEAF_LIGHT], [8, 5, 2, 2, LEAF_LIGHT]]); px(c, LINE, 1, 14, 9, 3); px(c, '#a57352', 2, 15, 7, 1); for (const [x, y, w] of [[13, 1, 3], [12, 3, 3], [11, 5, 5], [13, 7, 2], [12, 9, 2], [11, 11, 2]]) px(c, LINE, x - 1, y - 1, w + 2, 4); for (const [x, y, w] of [[13, 1, 3], [12, 3, 3], [11, 5, 5], [13, 7, 2], [12, 9, 2], [11, 11, 2]]) px(c, '#f7d154', x, y, w, 2); },
+  lucky(c) { px(c, LINE, 8, 9, 3, 7); px(c, LEAF, 9, 9, 1, 6); blobs(c, [[5, 4, 2, 2, LEAF], [11, 4, 2, 2, LEAF], [5, 9, 2, 2, LEAF], [11, 9, 2, 2, LEAF]]); for (const [x, y] of [[4, 3], [10, 3], [4, 8], [10, 8]]) px(c, '#b6dd90', x, y, 2, 1); px(c, LEAF_LIGHT, 7, 6, 3, 2); },
+  wide(c) { for (const x of [0, 6, 12]) { px(c, LINE, x, 11, 5, 6); px(c, '#a57352', x + 1, 12, 3, 4); } c.drawImage(icon('hoe'), 0, 0, 17, 17, 3, -1, 13, 13); },
+  auto(c) { px(c, LINE, 7, 8, 3, 8); px(c, '#b9c4d8', 8, 8, 1, 7); px(c, LINE, 4, 14, 9, 3); px(c, '#94a2bd', 5, 15, 7, 1); px(c, LINE, 5, 5, 7, 4); px(c, '#5b9bd0', 6, 6, 5, 2); for (const [x, y] of [[1, 6], [3, 2], [8, 0], [13, 2], [15, 6]]) { px(c, LINE, x - 1, y - 1, 3, 4); px(c, '#8acad2', x, y, 1, 2); } },
+  land(c) { px(c, LINE, 0, 11, 17, 6); px(c, '#86bc7c', 1, 12, 15, 2); px(c, '#a57352', 1, 14, 15, 2); px(c, LINE, 7, 7, 3, 6); px(c, '#c48f63', 8, 7, 1, 5); px(c, LINE, 2, 1, 13, 7); px(c, '#fff4d8', 3, 2, 11, 5); coin(c, 8, 4, 1); },
+  crate(c) { shrink(c, 'carrot', 0, 0, 9); shrink(c, 'tomato', 6, 0, 9); px(c, LINE, 0, 7, 17, 10); px(c, '#dba878', 1, 8, 15, 8); px(c, LINE, 1, 11, 15, 1); px(c, '#b98256', 2, 9, 2, 6); px(c, '#b98256', 13, 9, 2, 6); },
+  order(c) { px(c, LINE, 1, 1, 15, 15); px(c, '#c48f63', 2, 2, 13, 13); px(c, '#fffaf4', 4, 4, 9, 10); px(c, '#e8566d', 8, 3, 1, 2); for (const y of [7, 9, 11]) px(c, '#8b8494', 5, y, 7 - (y % 3), 1); },
+  level(c) { px(c, LINE, 6, 0, 5, 17); px(c, LINE, 0, 4, 17, 6); px(c, LINE, 2, 9, 13, 7); px(c, '#f7d154', 7, 1, 3, 12); px(c, '#f7d154', 1, 5, 15, 4); px(c, '#f7d154', 4, 8, 9, 4); px(c, '#f7d154', 3, 11, 4, 4); px(c, '#f7d154', 10, 11, 4, 4); px(c, '#fff1ab', 7, 3, 1, 5); px(c, '#fff1ab', 3, 6, 5, 1); },
+  bag(c) { for (let i = 0; i < 12; i++) px(c, LINE, 2 + i, 6 - Math.round(Math.sin((i / 11) * Math.PI) * 5), 2, 3); px(c, LINE, 0, 6, 17, 4); px(c, '#eac290', 1, 7, 15, 2); px(c, LINE, 1, 9, 15, 7); px(c, '#dba878', 2, 10, 13, 5); for (let x = 3; x < 14; x += 3) px(c, '#b98256', x, 11, 1, 3); },
+  frame(c) { px(c, LINE, 0, 1, 17, 14); px(c, '#efc04a', 1, 2, 15, 12); px(c, LINE, 3, 4, 11, 8); px(c, '#8acad2', 4, 5, 9, 4); px(c, '#86bc7c', 4, 9, 9, 2); px(c, '#fff1ab', 10, 5, 2, 2); },
+  home(c) { for (let i = 0; i < 8; i++) px(c, LINE, 8 - i, i, 1 + i * 2, 2); for (let i = 2; i < 8; i++) px(c, '#f0a5b6', 9 - i, i, i * 2 - 1); px(c, LINE, 2, 8, 13, 9); px(c, '#f8e6c6', 3, 8, 11, 8); px(c, LINE, 6, 10, 5, 7); px(c, '#8fc99b', 7, 11, 3, 5); },
+  lights(c) { px(c, LINE, 0, 3, 5, 1); px(c, LINE, 4, 4, 9, 1); px(c, LINE, 12, 3, 5, 1); for (const [x, y, color] of [[3, 6, '#f9b7c1'], [8, 8, '#f7d154'], [13, 6, '#8d9cd6']] as const) { px(c, LINE, x - 2, y - 2, 5, 7); px(c, color, x - 1, y, 3, 4); px(c, '#fffaf4', x - 1, y); } },
+} satisfies Record<string, (c: Ctx) => void>);
 
 const cache = new Map<string, HTMLCanvasElement>();
 export function icon(id: ItemId | string): HTMLCanvasElement {

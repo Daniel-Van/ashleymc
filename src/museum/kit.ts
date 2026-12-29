@@ -1,4 +1,4 @@
-import { pixelText, pixelate, px, random, sheet, type Ctx, type Dir } from './art';
+import { pixelText, pixelate, px, random, sheet, textWidth, type Ctx, type Dir } from './art';
 import { LINE, blob, blobs, drawCritter, type Kind } from './critters';
 
 import type { Place } from './wire';
@@ -9,17 +9,21 @@ export interface Piece { id: string; title: string; alt: string; series: string;
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }
 
 export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; asleep?: boolean; off: [number, number] }
-export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport';
+export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe';
 export interface Player {
   pop(item: string, from: [number, number]): void;
-  burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble', x: number, y: number, n?: number): void;
+  burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth', x: number, y: number, n?: number): void;
   tell(text: string): void;
   rest(pose: Pose): void;
   sleep(pose: Pose): void;
+  hide(pose: Pose): void;
   panel(name: Panel): void;
   visit(place: Place, x: number, y: number): void;
   near(x: number, y: number, far: number): boolean;
 }
+export type Line = string | [who: string, text: string];
+export interface Ask { q: string; a: Line[]; done?(): void }
+export interface Talk { who: string; lines: Line[]; asks?: Ask[] }
 export interface Spot {
   x: number;
   y: number;
@@ -29,13 +33,14 @@ export interface Spot {
   reach?: number;
   piece?: Piece;
   pixels?: HTMLCanvasElement;
-  talk?: { who: string; lines: string[] };
+  talk?: Talk | (() => Talk);
   href?: string;
   use?(player: Player): void;
+  off?(): boolean;
 }
 export interface Thing { y: number; draw(ctx: Ctx, time: number): void }
 export interface World {
-  name: 'garden' | 'inside';
+  name: Place;
   cols: number;
   rows: number;
   solid: Uint8Array;
@@ -46,11 +51,18 @@ export interface World {
   over: ((ctx: Ctx, time: number) => void)[];
   glow: { x: number; y: number; r: number; on(): boolean }[];
   start: [number, number];
-  exits: { x: number; y: number; w: number; h: number }[];
-  zones: { title: string; x: number; y: number; w: number; h: number }[];
-  door: { x: number; y: number; open: number };
-  soil?: boolean;
+  zones: { title: string; icon?: string; x: number; y: number; w: number; h: number }[];
+  doors: Door[];
+  bed?: Pose;
+  soil?(cx: number, cy: number): boolean;
 }
+// You leave through `past` and arrive standing at `land`.
+export interface Door { to: Place; x: number; y: number; open: number; past: [number, number]; land: [number, number]; rect: [number, number, number, number]; dir: 'up' | 'down' }
+export const upDoor = (to: Place, x: number, y: number): Door => ({ to, x, y, open: 0, past: [x, y - 14], land: [x, y + 27], rect: [x - 12, y - 6, 24, 8], dir: 'up' });
+export const downDoor = (to: Place, x: number, rows: number): Door => ({ to, x, y: (rows - 1) * T, open: 0, past: [x, rows * T + 2], land: [x, rows * T - 34], rect: [x - 16, rows * T - 9, 32, 12], dir: 'down' });
+
+export const view = { x: 0, y: 0, w: 0, h: 0 };
+export const inView = (x: number, y: number, w: number, h: number) => x < view.x + view.w && x + w > view.x && y < view.y + view.h && y + h > view.y;
 
 export const WALLS: Record<string, { base: string; light: string; dark: string; rug: string; rugLight: string }> = {
   indigo: { base: '#7a80be', light: '#858bc9', dark: '#686faf', rug: '#e58ca2', rugLight: '#f6a7b4' },
@@ -59,12 +71,13 @@ export const WALLS: Record<string, { base: string; light: string; dark: string; 
   green: { base: '#8dbc8e', light: '#9ac798', dark: '#71a27c', rug: '#e6c66a', rugLight: '#f4df93' },
   stone: { base: '#e3cdb1', light: '#ecd7b6', dark: '#c6b09c', rug: '#e58ca2', rugLight: '#f6a7b4' },
   tile: { base: '#a9d3d3', light: '#b6dcda', dark: '#86b5ba', rug: '#f392a4', rugLight: '#f9b7c1' },
+  lilac: { base: '#c9b3e6', light: '#d6c3ee', dark: '#a98fcb', rug: '#f392a4', rugLight: '#f9b7c1' },
   timber: { base: '#e1b482', light: '#eac290', dark: '#c29468', rug: '#e58ca2', rugLight: '#f6a7b4' },
 };
 
 export const WALL = 5;
 
-export async function loadPixels(pieces: Piece[]): Promise<Map<string, HTMLCanvasElement>> {
+export async function loadPixels(pieces: Piece[], step?: () => void): Promise<Map<string, HTMLCanvasElement>> {
   const out = new Map<string, HTMLCanvasElement>();
   await Promise.all(
     pieces.map(async (p) => {
@@ -80,6 +93,7 @@ export async function loadPixels(pieces: Piece[]): Promise<Map<string, HTMLCanva
         px(ctx, '#afa187', 0, 0, w, h);
         out.set(p.id, blank);
       }
+      step?.();
     }),
   );
   return out;
@@ -102,6 +116,14 @@ export function drawFloor(ctx: Ctx, x0: number, y0: number, w: number, h: number
       }
       x += len;
     }
+  }
+}
+
+export function drawTiles(ctx: Ctx, x0: number, y0: number, w: number, h: number, a: string, b: string, line: string) {
+  for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) {
+    px(ctx, (x + y) % 32 ? a : b, x0 + x, y0 + y, 16, Math.min(16, h - y));
+    px(ctx, line, x0 + x, y0 + y + 15, 16, 1);
+    px(ctx, line, x0 + x + 15, y0 + y, 1, 16);
   }
 }
 
@@ -132,13 +154,14 @@ export function drawDoorway(ctx: Ctx, x: number, y: number) {
   }
 }
 
-export function sign(ctx: Ctx, text: string, x: number, y: number) {
-  const w = text.length * 4 + 9;
-  px(ctx, LINE, x - w / 2, y, w, 13);
-  px(ctx, LINE, x - w / 2 - 1, y + 1, w + 2, 11);
-  px(ctx, '#f7e0b2', x - w / 2, y + 1, w, 11);
-  px(ctx, '#f5a0b0', x - w / 2, y + 10, w, 2);
-  pixelText(ctx, text, x, y + 3, '#a44669');
+export function sign(ctx: Ctx, text: string, x: number, y: number, back = '#fff4d8', ink = '#7a1f45') {
+  const w = textWidth(text) + 12;
+  const left = Math.round(x - w / 2);
+  px(ctx, LINE, left, y, w, 16);
+  px(ctx, LINE, left - 1, y + 1, w + 2, 14);
+  px(ctx, back, left, y + 1, w, 14);
+  px(ctx, '#f5a0b0', left, y + 13, w, 2);
+  pixelText(ctx, text, x, y + 4, ink);
 }
 
 export function drawLintel(ctx: Ctx, x: number, y: number, wall: string, text: string) {
@@ -149,7 +172,7 @@ export function drawLintel(ctx: Ctx, x: number, y: number, wall: string, text: s
   px(ctx, LINE, x - 7, y + 24, 46, 8);
   px(ctx, '#f6dea9', x - 6, y + 25, 44, 6);
   px(ctx, '#d6b898', x - 6, y + 30, 44, 1);
-  sign(ctx, text, x + 16, y + 10);
+  sign(ctx, text, x + 16, y + 9);
 }
 
 export function heart(ctx: Ctx, color: string, x: number, y: number) {
@@ -184,6 +207,28 @@ export function hang(ctx: Ctx, art: HTMLCanvasElement, cx: number, wallTop: numb
   ctx.fillStyle = 'rgb(255 250 210 / .16)';
   if (lit) for (let i = 0; i < 5; i++) ctx.fillRect(cx - 26 - i * 3, wallTop + WALL * T + i * 5, 52 + i * 6, 5);
   return [x - 4, y - 4, art.width + 8, art.height + 8] as [number, number, number, number];
+}
+
+export function shine(c: Ctx, [x, y, w, h]: [number, number, number, number], t: number) {
+  if (!inView(x - 16, y - 16, w + 32, h + 32)) return;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  const pulse = 0.5 + Math.sin(t * 2.4) * 0.5;
+  c.save(); c.beginPath(); c.rect(x - 20, y - 20, w + 40, h + 40); c.rect(x + 4, y + 4, w - 8, h - 8); c.clip('evenodd');
+  for (let i = 0; i < 4; i++) { const g = 2 + i * 3 + Math.round(pulse * 2); c.fillStyle = `rgb(255 196 70 / ${0.16 - i * 0.03})`; c.fillRect(x - g, y - g, w + g * 2, h + g * 2); }
+  c.restore();
+  c.beginPath(); c.rect(x + 1, y + 1, w - 2, h - 2); c.clip();
+  const band = ((t * 0.3 + x / 90) % 1) * (w + h) * 2.6 - 30;
+  c.fillStyle = 'rgb(255 250 215 / .4)';
+  for (let v = 0; v < h; v += 2) { c.fillRect(Math.round(x + band - v), y + v, 9, 2); c.fillRect(Math.round(x + band - v + 13), y + v, 3, 2); }
+  c.restore();
+  for (let i = 0; i < 7; i++) {
+    const k = (t * 0.6 + i * 0.37) % 1;
+    const s = Math.round(Math.sin(k * Math.PI) * 3);
+    const along = (i * 0.618 + Math.floor(t * 0.6 + i * 0.37) * 0.23) % 1;
+    const [sx, sy] = i % 2 ? [x + along * w, i % 4 > 1 ? y - 2 : y + h + 1] : [i % 4 ? x - 2 : x + w + 1, y + along * h];
+    px(c, '#fff6c9', sx - s, sy, s * 2 + 1, 1); px(c, '#fff6c9', sx, sy - s, 1, s * 2 + 1);
+  }
 }
 
 export const shadow = (ctx: Ctx, x: number, y: number, w: number) => {
@@ -245,19 +290,6 @@ export const cat = (x: number, y: number): Thing => ({
   },
 });
 
-export const teaTable = (x: number, y: number): Thing => ({
-  y,
-  draw(ctx) {
-    shadow(ctx, x - 13, y, 26);
-    px(ctx, LINE, x - 3, y - 11, 7, 12);
-    px(ctx, '#d6b898', x - 2, y - 11, 5, 11);
-    blobs(ctx, [[x, y - 13, 15, 5, '#f6dea9']]);
-    blob(ctx, x, y - 14, 12, 3, '#dfdcd4');
-    blobs(ctx, [[x - 5, y - 18, 3, 2, '#92a0db'], [x + 6, y - 17, 4, 2, '#f392a4']]);
-    px(ctx, '#ef717b', x + 5, y - 21, 3, 3);
-  },
-});
-
 export const stool = (x: number, y: number): Thing => ({
   y,
   draw(ctx) {
@@ -307,3 +339,23 @@ export const stand = (x: number, y: number, image: HTMLCanvasElement, wide = ima
     ctx.drawImage(image, Math.round(x - image.width / 2), y - image.height);
   },
 });
+
+export function frontDoor(world: World, ctx: Ctx, color: string, light: string) {
+  const [{ x: mid, y: edge }] = world.doors;
+  const wide = world.cols * T;
+  px(ctx, LINE, 0, edge, wide, T);
+  px(ctx, '#f6dea9', 0, edge + 2, wide, T - 4);
+  px(ctx, '#d6b898', 0, edge + 10, wide, 3);
+  px(ctx, '#eeca95', mid - 16, edge, 32, T);
+  box(ctx, mid - 22, edge - 17, 44, 14, color); heart(ctx, '#fbeecb', mid, edge - 11);
+  world.things.push({
+    y: 0,
+    draw(c) {
+      const leaf = Math.round(32 - world.doors[0].open * 26);
+      px(c, LINE, mid - 16, edge, leaf, 14);
+      px(c, color, mid - 15, edge + 1, leaf - 2, 12); px(c, light, mid - 15, edge + 1, leaf - 2, 2);
+      if (leaf > 12) px(c, '#efd069', mid - 16 + leaf - 5, edge + 6, 2, 3);
+      for (const x of [mid - 20, mid + 16]) { px(c, LINE, x, edge - 6, 4, T + 6); px(c, '#f6dea9', x + 1, edge - 5, 2, T + 5); }
+    },
+  });
+}

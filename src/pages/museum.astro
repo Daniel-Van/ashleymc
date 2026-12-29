@@ -21,7 +21,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   </script>
   <h1 class="hidden">House</h1>
   <div class="view" data-live={live}><canvas aria-label="A pixel-art house and garden where you walk around with a small frog hopping behind. Every piece is also on the Work page."></canvas></div>
-  <p class="loading">Opening the door<a href={link('/museum/')} hidden>Try again</a></p>
+  <p class="loading"><canvas aria-hidden="true"></canvas><span>Opening the door</span><a href={link('/museum/')} hidden>Try again</a></p>
   <div class="hud">
     <a class="chip" href={link('/')}>Leave</a>
     <a class="chip" href={link('/work/')}>View as a list</a>
@@ -51,7 +51,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   </dialog>
 
   <dialog class="piece" aria-labelledby="piece-title">
-    <div class="stage"><canvas></canvas><img alt="" /></div>
+    <div class="stage"><canvas></canvas><img alt="" /><p class="gold" aria-hidden="true"></p></div>
     <div class="note">
       <h2 id="piece-title"></h2>
       <p class="facts"></p>
@@ -67,10 +67,11 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import { startMuseum } from '../museum/game';
   import { track } from '../lib/track';
   import type { Dir } from '../museum/art';
-  import type { Spot } from '../museum/kit';
+  import type { Ask, Line, Spot } from '../museum/kit';
   import type { Emote } from '../museum/wire';
   import { STICKERS } from '../museum/gifts';
   import { iconUrl } from '../museum/items';
+  import { playEntrance } from '../museum/entrance';
   import { short } from '../museum/life';
   import { play, setSound, soundOn, stopTune, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
@@ -84,10 +85,12 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   const talk = $('.talk');
   const talkText = talk.querySelector('p')!;
   const talkNext = talk.querySelector('button')!;
+  const talkRow = talk.querySelector('div')!;
   const dialog = $<HTMLDialogElement>('.piece');
   const stage = $('.stage');
   const pixels = stage.querySelector('canvas')!;
   const photo = stage.querySelector('img')!;
+  const gold = stage.querySelector<HTMLElement>('.gold')!;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const touch = matchMedia('(pointer: coarse)').matches;
   const seen = new Set<string>();
@@ -121,13 +124,15 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   function power() {
     fly.hidden = !game.canFly;
     jump.hidden = !game.canJump;
-    fly.firstElementChild!.textContent = game.airborne ? 'Land' : 'Fly';
+    fly.querySelector('span')!.textContent = game.airborne ? 'Land' : 'Fly';
   }
   fly.addEventListener('click', () => { game.toggleFlight(); fly.blur(); });
   jump.addEventListener('click', () => { ui.show('teleport'); jump.blur(); });
+  for (const [button, art] of [[fly, 'wings'], [jump, 'charm']] as const) button.prepend(Object.assign(document.createElement('img'), { src: iconUrl(art), alt: '', width: 26, height: 26, draggable: false }));
   if (!touch) for (const [button, key] of [[fly, 'F'], [jump, 'T']] as const) button.append(Object.assign(document.createElement('kbd'), { textContent: key }));
 
-  function shout(text: string) {
+  async function shout(text: string) {
+    await entrance.done;
     banner.textContent = text;
     banner.getAnimations().forEach((a) => a.cancel());
     banner.animate(
@@ -136,9 +141,17 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     );
   }
 
-  const { game, life, trips, pieces } = await startMuseum(
+  const loading = $('.loading');
+  let part = 0;
+  wake();
+  const entrance = playEntrance(loading.querySelector('canvas')!, () => part, calm.matches);
+  loading.querySelector('span')!.remove();
+  loading.style.background = 'none';
+
+  const { game, life, begin, trips, pieces } = await startMuseum(
     $<HTMLCanvasElement>('.view canvas'),
     {
+      loaded: (now) => (part = now * 0.999),
       offer(label) {
         act.hidden = !label;
         if (!label) return;
@@ -146,13 +159,15 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
         if (!touch) act.append(Object.assign(document.createElement('kbd'), { textContent: 'E' }));
         say.textContent = label;
       },
-      tell(text) {
+      async tell(text) {
+        await entrance.done;
         toast.textContent = text;
         toast.getAnimations().forEach((a) => a.cancel());
         toast.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 1600 + text.length * 45 });
       },
       panel: (name) => ui.show(name),
-      day: () => shout(`Day ${life.s.day}`),
+      day() { shout(`Day ${life.s.day}`); game.tell('The paintings are shining again'); },
+      away(coins) { shout(`+${short(coins)}`); game.tell('Your frogs worked while you were away'); entrance.done.then(() => play('gold')); track('house_away', { coins }); },
       did: (what) => track('house_did', { what }),
       open: (spot) => (spot.piece ? showPiece(spot) : spot.talk ? startTalk(spot) : spot.href && (location.href = spot.href)),
       room(title) {
@@ -172,8 +187,6 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     new URLSearchParams(location.search).get('at'),
     $('.view').dataset.live,
   );
-  $('.loading').remove();
-  hint.hidden = false;
   const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), (on) => { game.paused = on; if (on) game.keys.clear(); }, pieces, trips);
   let aimed: string | undefined = life.goal;
   life.found = ({ name, coins }) => {
@@ -182,13 +195,16 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     play('secret');
     track('house_secret', { secret: name });
   };
+  life.cheer = (title, coins) => { shout(title); game.tell(`+${short(coins)} coins`); play('jackpot'); track('house_level', { title }); };
+  life.gossip = () => game.tell('Something is happening at the café');
+  life.trickle = () => { ui.trickle(); day.querySelector('b')!.textContent = short(life.s.coins); };
   life.changed = () => {
     ui.refresh();
     speak();
     power();
     day.querySelector('span')!.textContent = `Day ${life.s.day}, ${life.clock}`;
     day.querySelector('b')!.textContent = short(life.s.coins);
-    if (life.goal !== aimed) {
+    if (life.goal?.replace(/\d+/g, '') !== aimed?.replace(/\d+/g, '')) {
       if (!calm.matches) goal.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 350, easing: 'ease-out' });
       if (!life.goal) track('house_goals_done');
       aimed = life.goal;
@@ -203,24 +219,63 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   sound.addEventListener('click', () => { setSound(!soundOn()); if (!soundOn()) stopTune(); label(); sound.blur(); });
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true });
 
+  game.render();
+  part = 1;
+  entrance.opening.then(begin);
+  entrance.done.then(() => { loading.remove(); hint.hidden = false; });
+
   let run = 0;
   let openedAt = 0;
   let openPiece = '';
   let finished = false;
+  let owed: { coins: number; all: boolean; spot: Spot } | null = null;
+  function pay() {
+    if (!owed) return;
+    const { coins, all } = owed;
+    owed = null;
+    play(all ? 'jackpot' : 'gold');
+    const total = Object.assign(document.createElement('b'), { textContent: `+${short(coins)}` });
+    gold.replaceChildren(total, ...(all ? [Object.assign(document.createElement('span'), { textContent: 'Every painting today' })] : []));
+    if (calm.matches) return;
+    stage.classList.remove('won');
+    void stage.offsetWidth;
+    stage.classList.add('won');
+    total.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+    const from = performance.now();
+    const roll = (now: number) => {
+      const k = Math.min(1, (now - from) / (all ? 1500 : 850));
+      total.textContent = `+${short(Math.round(coins * (1 - (1 - k) ** 3)))}`;
+      if (k < 1 && total.isConnected) requestAnimationFrame(roll);
+    };
+    requestAnimationFrame(roll);
+    const { width, height } = stage.getBoundingClientRect();
+    for (let i = 0; i < (all ? 90 : 40); i++) {
+      const drop = document.createElement('i');
+      gold.append(drop);
+      const x = (Math.random() - 0.5) * width * 1.3;
+      const up = -height * (0.25 + Math.random() * 0.5);
+      const spin = () => `rotateY(${Math.round(Math.random() * 720)}deg)`;
+      drop.animate(
+        [{ transform: 'translate(0, 0) scale(.4)', opacity: 1, easing: 'cubic-bezier(.15,.7,.4,1)' }, { transform: `translate(${x * 0.7}px, ${up}px) ${spin()}`, opacity: 1, offset: 0.38, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${x}px, ${height * 0.75}px) ${spin()}`, opacity: 0 }],
+        { duration: 1000 + Math.random() * 700, delay: Math.random() * (all ? 900 : 260), fill: 'both' },
+      ).onfinish = () => drop.remove();
+    }
+  }
+
   async function showPiece(spot: Spot) {
     const piece = spot.piece!;
     const mine = ++run;
     game.paused = true;
     game.keys.clear();
     seen.add(piece.id);
-    const paid = life.look(piece.id, pieces.map(({ id }) => id));
-    if (paid) play('coin');
-    const known = pieces.filter(({ id }) => life.s.seen.includes(id)).length;
+    const paid = life.look(piece.id);
+    owed = paid.coins ? { ...paid, spot } : null;
+    gold.replaceChildren();
     openedAt = performance.now();
     openPiece = piece.title;
     track('museum_artwork_opened', { artwork: piece.title, seen: seen.size });
     if (seen.size === pieces.length && !finished) { finished = true; track('museum_all_seen', { seen: pieces.length }); }
-    count.textContent = `${known} of ${pieces.length} seen${paid ? `, +${paid} coins` : ''}`;
+    count.textContent = `${life.pieces.length - life.unlooked.length} of ${life.pieces.length} today`;
     $('#piece-title').textContent = piece.title;
     dialog.querySelector('.facts')!.textContent = piece.facts.join(', ');
     dialog.querySelector('.words')!.replaceChildren(...piece.text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
@@ -242,7 +297,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     photo.src = piece.full;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const [loaded] = await Promise.all([photo.decode().then(() => true, () => false), wait(calm.matches ? 0 : 420)]);
-    if (mine !== run || !loaded) return;
+    if (mine !== run) return;
+    if (!loaded) return pay();
     if (!calm.matches) {
       for (const w of [72, 104, 152, 224, 340, 520]) {
         draw(photo, w);
@@ -251,23 +307,45 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       }
     }
     photo.style.opacity = '1';
+    pay();
   }
 
   dialog.addEventListener('close', () => {
     run++;
     game.paused = false;
+    if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, 34); game.tell(`+${short(coins)} coins`); }
     track('museum_artwork_closed', { artwork: openPiece, seconds: Math.round((performance.now() - openedAt) / 1000) });
   });
   dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
 
-  let lines: string[] = [];
+  let lines: Line[] = [];
+  let asks: Ask[] = [];
+  let speaker = '';
+  let heard: (() => void) | undefined;
   let typing = 0;
   function sayLine() {
-    const line = lines.shift()!;
+    const next = lines.shift()!;
+    const [who, line] = typeof next === 'string' ? [speaker, next] : next;
+    speaker = who;
+    $('#talk-who').textContent = who;
     clearInterval(typing);
     talkText.textContent = calm.matches ? line : '';
-    talkNext.textContent = lines.length ? 'Next' : 'Bye';
+    const over = !lines.length;
+    talkNext.textContent = !over ? 'Next' : 'Bye';
+    talkRow.replaceChildren(...(over ? asks.map((ask) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'ask', textContent: ask.q });
+      button.addEventListener('click', () => {
+        asks = ask.done ? [] : asks.filter((other) => other !== ask);
+        heard = ask.done;
+        lines = [...ask.a];
+        play('soft');
+        sayLine();
+      });
+      return button;
+    }) : []), talkNext);
+    if (over) { heard?.(); heard = undefined; }
+    (talkRow.querySelector('button')!).focus({ preventScroll: true });
     let i = 0;
     if (!calm.matches) typing = window.setInterval(() => {
       talkText.textContent = line.slice(0, ++i);
@@ -275,15 +353,17 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     }, 24);
   }
   function startTalk(spot: Spot) {
+    const words = typeof spot.talk === 'function' ? spot.talk() : spot.talk!;
     game.paused = true;
     game.keys.clear();
-    track('museum_talked', { who: spot.talk!.who });
-    lines = [...spot.talk!.lines];
-    $('#talk-who').textContent = spot.talk!.who;
+    track('museum_talked', { who: words.who });
+    lines = [...words.lines];
+    asks = [...(words.asks ?? [])];
+    heard = undefined;
+    speaker = words.who;
     talk.hidden = false;
     act.classList.add('away');
     sayLine();
-    talkNext.focus({ preventScroll: true });
   }
   function endTalk() {
     clearInterval(typing);
@@ -319,10 +399,10 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   };
   addEventListener('keydown', (e) => {
-    if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector('dialog[open], .loading') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!talk.hidden) {
       if (e.code === 'Escape') endTalk();
-      if (e.code === 'KeyE' && !e.repeat) talkNext.click();
+      if (e.code === 'KeyE' && !e.repeat) talkRow.querySelector('button')!.click();
       return;
     }
     if (!e.repeat && e.key.length === 1 && game.type(e.key)) return;
@@ -340,12 +420,17 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 </script>
 
 <style>
-  :global(body) { overflow: hidden; background: #6bb07a; font-family: var(--text); }
+  :global(body) { overflow: hidden; background: #43305a; font-family: var(--text); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .view { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
   .view canvas { image-rendering: pixelated; }
-  .loading { position: fixed; inset: 0; max-width: none; display: grid; place-content: center; justify-items: center; gap: 1rem; font: 400 1.5rem var(--pixel); background: #6bb07a; color: #193a21; }
-  .loading a { color: inherit; padding: .6rem; }
+  .loading { position: fixed; inset: 0; z-index: 9; max-width: none; display: grid; place-content: center; justify-items: center; gap: 1rem; font: 400 1.5rem var(--pixel); background: #43305a; color: #f6ead7; }
+  .loading canvas { position: absolute; inset: 0; image-rendering: pixelated; touch-action: none; cursor: pointer; }
+  .loading span { animation: late .3s .9s backwards; }
+  @keyframes late { from { opacity: 0; } }
+  .hud, .goal, .bar, .wave, .powers { transition: opacity .5s; }
+  .loading ~ :is(.hud, .goal, .bar, .wave, .powers, .act) { opacity: 0; }
+  .loading a { position: relative;  color: inherit; padding: .6rem; }
   .loading a[hidden] { display: none; }
   .hud { position: fixed; inset: 0 0 auto; display: flex; gap: .6rem; padding: max(.9rem, env(safe-area-inset-top)) 1rem 0; pointer-events: none; }
   .hud > * { pointer-events: auto; }
@@ -354,6 +439,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .hud .here[hidden] + .day { margin-left: auto; }
   .wave { position: fixed; right: 1rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); display: grid; grid-template-columns: repeat(2, auto); gap: .4rem; }
   .powers { position: fixed; left: 1rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.9rem); display: grid; gap: .5rem; justify-items: start; }
+  .powers :global(img) { image-rendering: pixelated; }
   .powers button { cursor: pointer; touch-action: manipulation; }
   .wave[hidden] { display: none; }
   .wave :global(button) { width: 3.1rem; height: 3.1rem; display: grid; place-items: center; padding: 0; border: 3px solid #4d3048; border-radius: .9rem; background: #f6ead7; cursor: pointer; touch-action: manipulation; }
@@ -392,11 +478,13 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 
   .talk { position: fixed; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); padding: 1.2rem 1.4rem 1rem; display: grid; gap: .5rem; }
   .talk[hidden] { display: none; }
-  .talk strong { font: 600 1.35rem var(--pixel); color: #9e1248; }
+  .talk strong { font: 400 1.5rem var(--pixel); color: #9e1248; }
   .talk p { font: 400 1.4rem/1.35 var(--pixel); min-height: 4.1em; }
-  .talk div { display: flex; justify-content: flex-end; align-items: center; gap: 1.4rem; font: 400 1.15rem var(--pixel); }
+  .talk div { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .6rem; font: 400 1.15rem var(--pixel); }
   .talk button, .back { min-height: 2.75rem; padding: .2rem 1.2rem; border: 3px solid #4d3048; border-radius: .9rem; background: #b03a66; color: #fffdf4; font: 400 1.15rem var(--pixel); cursor: pointer; }
   .talk button:hover, .back:hover { background: #7f1540; }
+  .talk :global(.ask) { min-height: 2.75rem; padding: .3rem 1.1rem; border: 3px solid #4d3048; border-radius: .9rem; background: var(--butter); color: #4d3048; font: 400 1.2rem/1.2 var(--pixel); text-align: left; cursor: pointer; }
+  .talk :global(.ask:hover) { background: #fbf3e6; }
 
   .panel { margin: auto; padding: 0; width: min(34rem, calc(100vw - 1.5rem)); max-height: min(40rem, calc(100dvh - 1.5rem)); font: 400 1.2rem/1.2 var(--pixel); overflow: hidden; }
   .panel[open] { display: flex; flex-direction: column; }
@@ -422,15 +510,20 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .body :global(.lack) { color: #a8324a; }
   .body :global(.grid) { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: .9rem .5rem; }
   .body :global(.cell) { display: grid; justify-items: center; align-content: start; gap: .35rem; text-align: center; }
-  .body :global(.extra) { width: 34px; height: 34px; background: no-repeat center / 28px 14px linear-gradient(90deg, #f2849e 0 42%, #9e1248 42% 58%, #f2849e 58%); }
-  .body :global(.extra.lights) { background: radial-gradient(circle at 6px 18px, #f9b7c1 4px, #0000 5px), radial-gradient(circle at 17px 23px, #efc04a 4px, #0000 5px), radial-gradient(circle at 28px 18px, #8d9cd6 4px, #0000 5px), linear-gradient(#4d3048, #4d3048) 0 11px / 100% 2px no-repeat; }
   .body :global(.mark) { justify-self: start; font-style: normal; font-size: .95rem; padding: .05rem .5rem .15rem; border-radius: .5rem; background: #9e1248; color: #fffdf4; }
-  .body :global(.level-mark) { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; font-size: 1.2rem; background: #a6d0a2; color: #21452b; border: 2px solid #4d3048; }
+  .body :global(.badge) { position: relative; flex: none; width: 3rem; height: 3rem; display: grid; place-items: center; border: 2px solid #c9a58c; border-radius: .7rem; background: #ead7bd; }
+  .body :global(.badge b) { position: absolute; right: -.35rem; bottom: -.35rem; min-width: 1.35rem; padding: 0 .3rem .1rem; border: 2px solid #4d3048; border-radius: .6rem; background: #a6d0a2; color: #21452b; font-size: .95rem; font-weight: 400; line-height: 1.1; text-align: center; }
+  .body :global(progress) { width: 100%; height: .7rem; appearance: none; border: 2px solid #4d3048; border-radius: .5rem; background: #ead7bd; overflow: hidden; }
+  .body :global(progress::-webkit-progress-bar) { background: #ead7bd; }
+  .body :global(progress::-webkit-progress-value) { background: #efc04a; }
+  .body :global(progress::-moz-progress-bar) { background: #efc04a; }
+  .body :global(.seeds) { display: flex; flex-wrap: wrap; gap: .4rem; padding: .3rem 0; }
   .body :global(.rare) { background: #f8e6ae; margin-inline: -.6rem; padding-inline: .6rem; border-radius: .7rem; }
   .body :global(.print) { width: 44px; height: 44px; object-fit: cover; image-rendering: auto; border: 2px solid #4d3048; }
   .body :global(button.wide) { width: 100%; margin: .5rem 0; min-height: 2.9rem; border: 3px solid #4d3048; border-radius: .9rem; background: var(--butter); color: #4d3048; font: 400 1.2rem var(--pixel); cursor: pointer; }
   .body :global(.found li) { padding: .3rem 0; }
   .body :global(.trips) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; }
+  .body :global(.trips button) { display: flex; align-items: center; gap: .6rem; text-align: left; }
   .body :global(.trips button), .body :global(.tools button) { min-height: 2.9rem; padding: .2rem .8rem; border: 3px solid #4d3048; border-radius: .9rem; background: #fffaf0; color: #4d3048; font: 400 1.1rem var(--pixel); cursor: pointer; }
   .body :global(.trips button:hover), .body :global(.tools button:hover:enabled) { background: var(--butter); }
   .body :global(.wall) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .8rem; }
@@ -457,6 +550,15 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .stage canvas, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stage canvas { image-rendering: pixelated; }
   .stage img { transition: opacity .35s; }
+  .stage::before { content: ''; position: absolute; inset: -45%; z-index: -1; opacity: 0; pointer-events: none; background: repeating-conic-gradient(rgb(255 205 90 / .55) 0 9deg, #0000 9deg 24deg); mask: radial-gradient(closest-side, #000 45%, #0000); }
+  .stage.won::before { animation: rays 2.6s ease-out; }
+  @keyframes rays { 0% { opacity: 0; transform: scale(.5) rotate(0); } 18% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; transform: scale(1.1) rotate(70deg); } }
+  .stage.won img { animation: flash .7s ease-out; }
+  @keyframes flash { 0% { filter: brightness(1.9) saturate(1.3); } 100% { filter: none; } }
+  .gold { position: absolute; inset: 0; margin: 0; max-width: none; display: grid; place-content: end center; justify-items: center; pointer-events: none; z-index: 2; }
+  .gold :global(b) { font: 400 clamp(3rem, 9vw, 5.5rem)/1 var(--pixel); color: #ffd95a; -webkit-text-stroke: .5rem #4d3048; paint-order: stroke fill; margin-bottom: -.35em; }
+  .gold :global(span) { order: -1; font: 400 1.7rem/1 var(--pixel); color: #fffdf4; -webkit-text-stroke: .4rem #4d3048; paint-order: stroke fill; margin-bottom: .4rem; }
+  .gold :global(i) { position: absolute; left: calc(50% - .7rem); top: 45%; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1ab 18%, #efc04a 20% 62%, #d39a2c 64%); border: 3px solid #4d3048; }
   .note { padding: 1.5rem 1.5rem 1.3rem; display: grid; gap: .8rem; }
   .note h2 { font: 400 2rem/1.1 var(--pixel); }
   .facts { color: #77472c; }

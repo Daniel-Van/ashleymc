@@ -1,11 +1,16 @@
 import { px, type Dir } from './art';
 import { LINE, drawArtist, drawCritter } from './critters';
+import { CLOTHES, FROG_LAG, HIDING, LEAP, drawHiding } from './hamper';
 import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
-import { inSoil, type Chore } from './garden';
+import { buildFarm } from './farmyard';
+import type { Chore } from './garden';
+import { GOLD_WORTH } from './farm';
+import { buildCafe } from './cafe';
+import { buildGiftShop } from './giftshop';
 import { buildHome } from './home';
 import { icon } from './items';
-import { T, loadPixels, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
-import { DRESSES, ITEMS, Life } from './life';
+import { T, loadPixels, view, type Door, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
+import { DRESSES, DRINKS, ITEMS, KEY, Life, short } from './life';
 import { Link } from './link';
 import { play } from './sound';
 import { EMOTES, drawFrogWear, drawWear } from './wear';
@@ -16,6 +21,9 @@ const SPEED = 98;
 const REACH = 27;
 const HEIGHT = 16;
 const RIBBIT = 'ribbit';
+const SLEEPY = 23 * 60;
+const PASS_OUT = 26 * 60;
+const outdoors = (place: Place) => place === 'garden' || place === 'farm';
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 const glide = (t: number) => 1 - (1 - t) ** 3;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -31,7 +39,9 @@ export interface Hooks {
   day?(): void;
   did?(what: string): void;
   company?(others: number, live: boolean): void;
+  away?(coins: number): void;
   flight?(flying: boolean): void;
+  loaded?(part: number): void;
 }
 
 interface Offer { label: string; marker: [number, number]; run(): void; cell?: string; kind?: string }
@@ -40,10 +50,12 @@ const TOOLS: Partial<Record<Chore, string>> = { dig: 'hoe', water: 'can' };
 const PUFFS: Record<Chore, Burst> = { dig: 'dirt', plant: 'dirt', water: 'water', pick: 'leaf' };
 const SPARKS: Record<Burst, { colors: string[]; up: number; fall: number; size: number }> = {
   dirt: { colors: ['#a57352', '#c99f75', '#8d5f45'], up: 60, fall: 260, size: 2 },
+  cloth: { colors: [''], up: 125, fall: 190, size: 1 },
   water: { colors: ['#b6e3e2', '#8acad2', '#e2f5f5'], up: 55, fall: 240, size: 2 },
   leaf: { colors: ['#86bc7c', '#b6dd90', '#669e70'], up: 20, fall: 70, size: 3 },
   heart: { colors: ['#ff7fa3', '#f9b7c1'], up: 26, fall: -10, size: 0 },
   spark: { colors: ['#fff1ab', '#ffffff', '#f9c8d1'], up: 45, fall: 60, size: 2 },
+  coin: { colors: ['#efc04a', '#fff1ab', '#d39a2c'], up: 120, fall: 260, size: 3 },
   bubble: { colors: ['#ffffff', '#d5f0ee'], up: 22, fall: -20, size: 3 },
 };
 
@@ -61,13 +73,16 @@ class Game implements Player {
   private offered: Offer | null = null;
   private pose: Pose | null = null;
   private night: { t: number; slept: boolean } | null = null;
+  private yawned = 0;
+  private hidden = 0;
+  private leapt = 9;
   private swing: Swing | null = null;
   private said: Said | null = null;
   private link: Link | null = null;
   private crowd = new Crowd();
   private pending = new Map<string, number>();
   private pops: { item: string; from: [number, number]; t: number }[] = [];
-  private bits: { x: number; y: number; vx: number; vy: number; fall: number; t: number; color: string; size: number }[] = [];
+  private bits: { x: number; y: number; vx: number; vy: number; fall: number; t: number; color: string; size: number; art?: HTMLCanvasElement }[] = [];
   private queue: string[] = [];
   private chore = '';
   private aim = '';
@@ -87,6 +102,7 @@ class Game implements Player {
   private frog = newPet(0, 0, 'down');
   private cam: [number, number] | null = null;
   private last = 0;
+  private aged = 0;
   private time = 0;
   private frame = 0;
   private scale = 2;
@@ -94,7 +110,7 @@ class Game implements Player {
   paused = false;
   seen = new Set<string>();
 
-  constructor(private canvas: HTMLCanvasElement, private world: World, readonly life: Life, private hooks: Hooks = {}, private zoom = 1, at?: [number, number]) {
+  constructor(private canvas: HTMLCanvasElement, private world: World, readonly life: Life, readonly hooks: Hooks = {}, private zoom = 1, at?: [number, number]) {
     this.ctx = canvas.getContext('2d')!;
     [this.x, this.y] = at ?? world.start;
     this.callFrog(-17, 13);
@@ -122,11 +138,15 @@ class Game implements Player {
     if (this.frame) return;
     this.last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - this.last) / 1000);
-      this.life.tickShared();
+      const gone = (now - this.last) / 1000;
+      const dt = Math.min(0.05, gone);
+      if (gone > 5) this.catchUp(gone);
+      if (now - this.aged > 200) { this.aged = now; this.life.tickShared(now); }
+      if (this.hooks.day) this.life.farm.tick(dt);
       this.last = now;
       this.time += dt;
       if (!this.paused) this.life.tick(dt);
+      this.drowse();
       this.update(dt);
       this.fly(dt);
       followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
@@ -141,22 +161,60 @@ class Game implements Player {
     this.frame = requestAnimationFrame(loop);
   }
 
+  catchUp(seconds: number) {
+    const coins = this.life.farm.away(seconds);
+    if (coins > 0) this.life.changed();
+    if (seconds > 60 && coins > 0) this.hooks.away?.(coins);
+  }
+
+  // From eleven she yawns, and at two in the morning she drops where she stands and wakes up in bed.
+  private drowse() {
+    const { minute } = this.life.s;
+    if (!this.hooks.day || this.paused || this.leaving || this.night || minute < SLEEPY) { this.yawned = Math.min(this.yawned, minute); return; }
+    if (minute >= PASS_OUT) {
+      const [x, y] = this.pose?.off ?? this.landing(this.x, this.y, 400) ?? [this.x, this.y];
+      this.setFlying(false);
+      this.setPose({ x, y, z: y, dir: 'down', cut: 0, asleep: true, off: [x, y] });
+      this.night = { t: -2.6, slept: false };
+      play('soft');
+      return;
+    }
+    if (minute - this.yawned < 28) return;
+    this.yawned = minute;
+    this.emote('sleepy');
+    this.tell(minute < 24.9 * 60 ? 'Feeling sleepy' : 'So sleepy. Find your bed');
+  }
+
   stop() {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
   }
 
-  enter(world: World, through: [number, number], from: [number, number], to: [number, number], dir: Dir) {
+  private setWorld(world: World) {
+    this.world = world;
+    this.life.onFarm = world.name === 'farm';
+    this.life.inCafe = world.name === 'cafe';
+    if (this.hooks.day) this.life.changed();
+    if (world.name === 'farm') this.life.finish('farm');
+    this.zone = '';
+    this.resize();
+  }
+
+  private go(door: Door) {
+    const world = this.places[door.to];
+    const other = world?.doors.find((d) => d.to === this.place);
+    if (!world || !other) return;
+    this.leaving = true;
+    const { dir, past: through } = door;
+    const { past: from, land: to } = other;
     this.setFlying(false);
     const swap = () => {
-      this.world.door.open = 0;
-      this.world = world;
-      world.door.open = 1;
+      door.open = 0;
+      other.open = 1;
       this.dir = dir;
       this.path = [];
       this.goal = null;
-      this.zone = '';
-      this.resize();
+      this.setWorld(world);
       return to;
     };
     this.setOffer(null);
@@ -218,8 +276,6 @@ class Game implements Player {
     view.style.background = `radial-gradient(circle at ${x}px ${y}px, #f392a4 ${r + ring}px, #f4df93 ${r + ring + 1}px ${r + ring * 2}px, #71a677 ${r + ring * 2 + 1}px)`;
   }
 
-  onExit: (() => void) | null = null;
-
   private free(x: number, y: number) {
     const { cols, rows, solid } = this.world;
     const cx = Math.floor(x / T);
@@ -268,8 +324,7 @@ class Game implements Player {
     this.path = [];
     this.goal = null;
     this.queue = [];
-    this.zone = '';
-    if (world !== this.world) { this.world.door.open = 0; this.world = world; this.moved?.(place); this.resize(); }
+    if (world !== this.world) { for (const door of this.world.doors) door.open = 0; this.setWorld(world); }
     [this.x, this.y] = this.landing(x, y, 120) ?? world.start;
     this.dir = 'down';
     this.cam = null;
@@ -278,7 +333,6 @@ class Game implements Player {
     play('teleport');
     this.hooks.did?.('teleport');
   }
-  moved: ((place: Place) => void) | null = null;
 
   near(x: number, y: number, far: number) { return this.crowd.in(this.place).some((g) => g.seated && Math.hypot(g.x - x, g.y - y) < far); }
 
@@ -306,6 +360,7 @@ class Game implements Player {
   get idle() { return !this.walking && !this.path.length; }
 
   private setPose(pose: Pose | null) {
+    if (this.pose?.cut === HIDING && !pose) this.leapt = 0;
     if (!pose && this.pose) [this.x, this.y] = this.pose.off;
     this.pose = pose;
     this.path = [];
@@ -320,21 +375,42 @@ class Game implements Player {
     return taken;
   }
   rest(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); if (this.near(pose.x, pose.y, 60)) this.life.secret('together'); this.hooks.did?.(this.place === 'inside' ? 'rest' : 'rest_outside'); }
-  sleep(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); this.night = { t: 0, slept: false }; play('soft'); }
+  hide(pose: Pose) {
+    if (this.taken(pose)) return;
+    this.setPose(pose);
+    this.hidden = 0;
+    this.hooks.did?.('hide');
+    play('fly');
+  }
+  private get leaping() { return this.pose?.cut === HIDING && this.hidden < 1 && !calm.matches; }
+  // Clothes fly up when somebody lands in the hamper and again when they climb out.
+  private laundry(dt: number) {
+    const before = this.hidden;
+    const inside = this.pose?.cut === HIDING;
+    if (inside) this.hidden += dt;
+    const past = (at: number) => inside && before < at && this.hidden >= at;
+    if (past(LEAP)) { this.burst('cloth', this.x - 6, this.y - 24, 9); play('dig'); play('page'); }
+    if (past(LEAP + FROG_LAG)) { this.burst('cloth', this.x + 10, this.y - 24, 5); play('page'); }
+    if (past(LEAP + 0.5)) play('pick');
+    if (!this.leapt) { this.burst('cloth', this.x, this.y - 42, 11); this.burst('heart', this.x, this.y - 54, 3); play('page'); play('soft'); this.callFrog(-17, 6); }
+    this.leapt += dt;
+  }
+  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(pose); this.night = { t: 0, slept: false }; play('soft'); }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
   pop(item: string, from: [number, number]) { this.pops.push({ item, from, t: 0 }); }
   burst(kind: Burst, x: number, y: number, n = 6) {
     if (calm.matches && kind !== 'heart') return;
     const { colors, up, fall, size } = SPARKS[kind];
-    for (let i = 0; i < n; i++) this.bits.push({ x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 50, vy: -up * (0.5 + Math.random() * 0.7), fall, t: 0, color: colors[i % colors.length], size });
+    for (let i = 0; i < n; i++) this.bits.push({ art: kind === 'cloth' ? CLOTHES[Math.floor(Math.random() * CLOTHES.length)] : undefined, x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * (kind === 'cloth' ? 130 : 50), vy: -up * (0.5 + Math.random() * 0.7), fall, t: 0, color: colors[i % colors.length], size });
   }
 
   private fly(dt: number) {
+    this.laundry(dt);
     for (const pop of this.pops) pop.t += dt;
     this.pops = this.pops.filter((p) => p.t < 1);
     for (const b of this.bits) { b.t += dt; b.vy += b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
-    this.bits = this.bits.filter((b) => b.t < 0.75);
+    this.bits = this.bits.filter((b) => b.t < (b.art ? 1.1 : 0.75));
     this.hop = Math.max(0, this.hop - dt);
     this.zoomies = Math.max(0, this.zoomies - dt);
     this.big = Math.max(0, this.big - dt);
@@ -343,8 +419,19 @@ class Game implements Player {
     if (this.said && (this.said.t += dt) > 2.4) this.said = null;
     if (!this.night) return;
     this.night.t += dt;
-    if (this.night.t > 1.5 && !this.night.slept) { this.night.slept = true; this.life.sleep(); }
+    if (this.night.t > 1.5 && !this.night.slept) { this.night.slept = true; this.life.sleep(); this.wake(); }
     if (this.night.t > 3) { this.night = null; this.setPose(null); play('morning'); this.hooks.day?.(); }
+  }
+
+  private wake() {
+    this.yawned = 0;
+    const home = this.places.inside;
+    if (this.pose?.cut || !home?.bed) return;
+    this.setPose(null);
+    if (this.world !== home) this.setWorld(home);
+    this.setPose(home.bed);
+    this.cam = null;
+    this.callFrog(-17, 26);
   }
 
   petFrog() {
@@ -364,20 +451,22 @@ class Game implements Player {
   }
 
   private use(spot: Spot) {
-    if (spot.use) { spot.use(this); this.hooks.did?.(typeof spot.label === 'string' ? spot.label : spot.label()); }
+    if (spot.use) { const label = typeof spot.label === 'string' ? spot.label : spot.label(); spot.use(this); this.hooks.did?.(label); }
     else this.hooks.open?.(spot);
   }
 
   private cellAt(x: number, y: number) {
     const cx = Math.floor(x / T);
     const cy = Math.floor(y / T);
-    return this.world.soil && !this.flying && inSoil(cx, cy) ? `${cx},${cy}` : '';
+    return !this.flying && this.world.soil?.(cx, cy) ? `${cx},${cy}` : '';
   }
 
   private middle(cell: string): [number, number] {
     const [cx, cy] = cell.split(',').map(Number);
     return [cx * T + 8, cy * T + 8];
   }
+
+  puff(kind: Chore, cell: string) { this.burst(PUFFS[kind], ...this.middle(cell), 3); }
 
   private toil(cell: string) {
     const job = this.life.job(cell);
@@ -386,13 +475,20 @@ class Game implements Player {
     const [x, y] = this.middle(cell);
     const [dx, dy] = [x - this.x, y - this.y + 4];
     if (Math.hypot(dx, dy) > 7) this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-    const crop = this.life.work(cell);
+    let gold = 0;
+    const work = (at: string) => {
+      const golden = this.life.plots[at]?.gold;
+      const crop = this.life.work(at);
+      if (golden && crop) gold += GOLD_WORTH * Math.max(1, this.life.worth(crop));
+      return crop;
+    };
+    const crop = work(cell);
     const [cx, cy] = cell.split(',').map(Number);
     const beside = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].slice(0, this.life.level('wide') * 2);
     for (const [ox, oy] of beside) {
       const next = `${cx + ox},${cy + oy}`;
-      if (!inSoil(cx + ox, cy + oy) || this.life.job(next)?.kind !== job.kind) continue;
-      const extra = this.life.work(next);
+      if (!this.world.soil?.(cx + ox, cy + oy) || this.life.job(next)?.kind !== job.kind) continue;
+      const extra = work(next);
       this.burst(PUFFS[job.kind], ...this.middle(next), 3);
       if (extra) this.pop(extra, this.middle(next));
     }
@@ -401,6 +497,12 @@ class Game implements Player {
     play(job.kind);
     this.burst(PUFFS[job.kind], x, y, job.kind === 'plant' ? 3 : 7);
     if (crop) this.pop(crop, [x, y - 8]);
+    if (gold) {
+      this.life.earn(gold);
+      this.burst('coin', x, y - 10, 30);
+      play('gold');
+      this.tell(`Golden harvest! +${short(gold)}`);
+    }
     this.hooks.did?.(job.kind);
   }
 
@@ -413,7 +515,7 @@ class Game implements Player {
     play('eat');
     this.hooks.did?.('eat');
     this.life.s.tally[`ate-${food}`] = 1;
-    if (Object.keys(ITEMS).every((id) => ITEMS[id as keyof typeof ITEMS].kind !== 'food' || this.life.s.tally[`ate-${id}`])) this.life.secret('chef');
+    if (Object.keys(ITEMS).every((id) => !ITEMS[id as keyof typeof ITEMS].sell || ITEMS[id as keyof typeof ITEMS].kind !== 'food' || this.life.s.tally[`ate-${id}`])) this.life.secret('chef');
   }
 
   private world2d(clientX: number, clientY: number): [number, number] {
@@ -428,10 +530,11 @@ class Game implements Player {
     this.hooks.moved?.();
     const cell = this.cellAt(x, y);
     this.pointer = { x: clientX, y: clientY, since: this.time, chore: false, moved: false };
+    if (this.leaping) return;
     if (this.pose) this.setPose(null);
     this.queue = [];
     if (Math.abs(x - this.frog.x) < 12 && y < this.frog.y + 3 && y > this.frog.y - 26 && !cell) { this.pointer = null; return this.petFrog(); }
-    const spot = this.world.spots.find(({ hit: [hx, hy, hw, hh] }) => hw && x >= hx - 3 && x <= hx + hw + 3 && y >= hy - 3 && y <= hy + hh + 8);
+    const spot = this.world.spots.find(({ off, hit: [hx, hy, hw, hh] }) => hw && !off?.() && x >= hx - 3 && x <= hx + hw + 3 && y >= hy - 3 && y <= hy + hh + 8);
     const job = cell && this.life.job(cell);
     if (this.flying) this.path = [[x, y + HEIGHT]].map(([a, b]) => [Math.max(13, Math.min(this.world.cols * T - 13, a)), Math.max(25, Math.min(this.world.rows * T - 21, b))]);
     else if (job) { this.path = []; this.goal = null; this.chore = job.kind; this.queue = [cell]; this.pointer.chore = true; }
@@ -440,7 +543,7 @@ class Game implements Player {
   }
 
   private nearest(spot: Spot) {
-    const same = this.world.spots.filter((s) => s.hit[2] && s.hit.join() === spot.hit.join());
+    const same = this.world.spots.filter((s) => s.hit[2] && !s.off?.() && s.hit.join() === spot.hit.join());
     return same.reduce((a, b) => (Math.hypot(b.x - this.x, b.y - this.y) < Math.hypot(a.x - this.x, a.y - this.y) ? b : a));
   }
 
@@ -536,7 +639,7 @@ class Game implements Player {
     this.walked += move;
     if (Math.floor(this.walked / 18) !== foot && !this.flying) {
       play('step');
-      if (this.world.name === 'garden' && !calm.matches) this.bits.push({ x: this.x + (Math.random() - 0.5) * 6, y: this.y, vx: -dx * 4, vy: -10, fall: 20, t: 0.35, color: 'rgb(255 250 230 / .7)', size: 2 });
+      if (outdoors(this.world.name) && !calm.matches) this.bits.push({ x: this.x + (Math.random() - 0.5) * 6, y: this.y, vx: -dx * 4, vy: -10, fall: 20, t: 0.35, color: 'rgb(255 250 230 / .7)', size: 2 });
     }
     return move;
   }
@@ -556,9 +659,7 @@ class Game implements Player {
   }
 
   private update(dt: number) {
-    const { door } = this.world;
-    const close = this.passage || Math.hypot(this.x - door.x, this.y - door.y) < 46;
-    door.open += ((close ? 1 : 0) - door.open) * (1 - Math.exp(-dt * 11));
+    for (const door of this.world.doors) door.open += ((Math.hypot(this.x - door.x, this.y - door.y) < 46 ? 1 : 0) - door.open) * (1 - Math.exp(-dt * 11));
     if (this.passage) return this.pass(dt);
     this.walking = false;
     if (this.night) return this.setOffer(null);
@@ -572,6 +673,7 @@ class Game implements Player {
       if (Math.hypot(tx - this.x, ty - this.y) > 8) { dx = tx - this.x; dy = ty - this.y; }
       else this.path = [];
     }
+    if (this.leaping) dx = dy = 0;
     if (this.pose && (dx || dy)) this.setPose(null);
     if (this.swing) {
       this.walking = false;
@@ -608,14 +710,12 @@ class Game implements Player {
     if (!this.paused) this.setOffer(this.lookAround());
     if (this.holding && !this.swing && this.offered?.kind === this.chore && this.offered.cell) this.offered.run();
 
-    const zone = this.world.name === 'inside' && this.world.zones.find((z) => this.x >= z.x && this.x < z.x + z.w && this.y >= z.y && this.y < z.y + z.h);
+    const zone = this.world.name !== 'garden' && this.world.zones.find((z) => this.x >= z.x && this.x < z.x + z.w && this.y >= z.y && this.y < z.y + z.h);
     if (zone && zone.title !== this.zone) { this.zone = zone.title; this.hooks.room?.(zone.title); }
 
     if (this.flying && !this.canFly) this.toggleFlight();
-    if (!this.flying && this.world.exits.some((e) => this.x > e.x && this.x < e.x + e.w && this.y > e.y && this.y < e.y + e.h)) {
-      this.leaving = true;
-      this.onExit?.();
-    }
+    const door = !this.flying && this.world.doors.find(({ rect: [x, y, w, h] }) => this.x > x && this.x < x + w && this.y > y && this.y < y + h);
+    if (door) this.go(door);
   }
 
   get style(): Style { return { dress: this.life.s.dress, wear: this.life.s.on }; }
@@ -623,6 +723,7 @@ class Game implements Player {
   private stance(): Stance {
     const tenth = (v: number) => Math.round(v * 10) / 10;
     const { pose } = this;
+    if (this.place === 'farm') return { place: 'farm', x: 100, y: 100, z: 0, dir: 'down', walking: false, cut: 0, asleep: false, flying: false };
     return {
       place: this.place, x: tenth(this.x), y: tenth(this.y), z: tenth(pose?.z ?? 0), dir: this.dir,
       walking: this.walking || Boolean(this.passage), cut: pose?.cut ?? 0, asleep: Boolean(pose?.asleep), flying: this.flying,
@@ -674,7 +775,7 @@ class Game implements Player {
         const guest = crowd.get(id);
         if (!guest) return;
         guest.said = { what, t: 0 };
-        if (what === 'heart' && guest.place === this.place) this.burst('heart', guest.x, guest.y - 40, 4);
+        if (what === 'heart' && this.crowd.in(this.place).includes(guest)) this.burst('heart', guest.x, guest.y - 40, 4);
       },
       lamp: (id, on) => { const { shared } = life; if (shared) shared.lit = [...shared.lit.filter((l) => l !== id), ...(on ? [id] : [])]; },
       tend: ({ by, ok, cell, chore, crop, plot }, mine) => {
@@ -682,7 +783,7 @@ class Game implements Player {
         const waiting = (this.pending.get(cell) ?? 0) - (mine ? 1 : 0);
         if (mine) this.pending.set(cell, waiting);
         if (life.shared && waiting <= 0) { if (plot) life.shared.plots[cell] = plot; else delete life.shared.plots[cell]; }
-        if (!ok) { life.undo(chore, crop); this.tell('Someone got there first'); return; }
+        if (!ok) { life.undo(chore, crop, cell); this.tell('Someone got there first'); return; }
         const guest = mine ? null : crowd.get(by);
         if (!guest) return;
         guest.swing = { t: 0, tool: TOOLS[chore] ?? '', dir: guest.dir };
@@ -696,8 +797,11 @@ class Game implements Player {
 
   private lookAround(): Offer | null {
     if (this.flying) return { label: 'Land', marker: [this.x, -99], run: () => this.toggleFlight() };
-    if (this.pose) return { label: 'Get up', marker: [this.x, -99], run: () => this.setPose(null) };
+    if (this.leaping) return null;
+    if (this.pose) return { label: this.pose.cut === HIDING ? 'Hop out' : 'Get up', marker: [this.x, -99], run: () => this.setPose(null) };
     const [fx, fy] = AHEAD[this.dir];
+    const [aimX, aimY] = this.aim ? this.middle(this.aim) : [0, 0];
+    if (!this.cellAt(aimX, aimY) || Math.hypot(aimX - this.x, aimY + 4 - this.y) > REACH) this.aim = '';
     const cells = [this.aim, this.cellAt(this.x + fx * 13, this.y - 4 + fy * 13), this.cellAt(this.x, this.y - 3)];
     for (const cell of cells) {
       const job = cell && this.life.job(cell);
@@ -709,11 +813,12 @@ class Game implements Player {
     let least = Infinity;
     for (const spot of this.world.spots) {
       const dist = Math.hypot(spot.x - this.x, (spot.y - this.y) * 1.1);
+      if (spot.off?.()) continue;
       if (dist < (spot.reach ?? 24) && dist < least) { least = dist; near = spot; }
     }
     if (near) { const spot = near; return { label: typeof spot.label === 'string' ? spot.label : spot.label(), marker: spot.marker, run: () => this.use(spot) }; }
     const held = ITEMS[this.life.s.held];
-    if (held.kind === 'food') return { label: `Eat ${held.name.toLowerCase()}`, marker: [this.x, -99], run: () => this.eat() };
+    if (held.kind === 'food') return { label: `${(DRINKS as readonly string[]).includes(this.life.s.held) ? 'Drink' : 'Eat'} ${held.name.toLowerCase()}`, marker: [this.x, -99], run: () => this.eat() };
     return null;
   }
 
@@ -727,7 +832,7 @@ class Game implements Player {
     const h = this.canvas.height / this.scale;
     const along = (at: number, view: number, size: number) =>
       size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2));
-    return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'garden' ? 48 : 20), h, this.world.rows * T)];
+    return [along(this.x, w, this.world.cols * T), along(this.y - (outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
   }
 
   private snap = (v: number) => Math.round(v * this.scale) / this.scale;
@@ -750,8 +855,9 @@ class Game implements Player {
     const [cx, cy] = this.camera();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    px(ctx, world.name === 'garden' ? '#9dca86' : '#71a677', 0, 0, canvas.width, canvas.height);
+    px(ctx, outdoors(world.name) ? '#9dca86' : world.name === 'shop' ? '#b48ad8' : world.name === 'cafe' ? '#c9566f' : '#71a677', 0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, Math.round(-cx * scale), Math.round(-cy * scale));
+    Object.assign(view, { x: cx, y: cy, w: canvas.width / scale + 1, h: canvas.height / scale + 1 });
     ctx.drawImage(world.base, 0, 0);
     world.under.forEach((draw) => draw(ctx, time));
     if (this.offered?.cell) this.corners(...this.middle(this.offered.cell));
@@ -763,7 +869,7 @@ class Game implements Player {
     const everyone = [...this.crowd.in(world.name), me];
     [...world.things, ...everyone.flatMap((body) => this.figures(body))].sort((a, b) => a.y - b.y).forEach((t) => t.draw(ctx, time));
     const [vw, vh] = [canvas.width / scale + 2, canvas.height / scale + 2];
-    const inside = world.name === 'inside' ? 0.6 : 1;
+    const inside = outdoors(world.name) ? 1 : 0.6;
     if (life.dusk) px(ctx, `rgb(255 130 90 / ${life.dusk * 0.14 * inside})`, cx - 1, cy - 1, vw, vh);
     if (life.night) px(ctx, `rgb(38 40 120 / ${life.night * 0.42 * inside})`, cx - 1, cy - 1, vw, vh);
     world.over.forEach((draw) => draw(ctx, time));
@@ -783,6 +889,7 @@ class Game implements Player {
     }
     for (const b of this.bits) {
       const [x, y] = [this.snap(b.x), this.snap(b.y)];
+      if (b.art) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.round((b.t * b.vx) / 12) * (Math.PI / 8)); ctx.drawImage(b.art, -6, -5); ctx.restore(); continue; }
       if (b.size) { px(ctx, b.color, x, y, b.size, b.size); continue; }
       px(ctx, b.color, x - 3, y - 2, 3, 3); px(ctx, b.color, x + 1, y - 2, 3, 3); px(ctx, b.color, x - 3, y, 7, 1); px(ctx, b.color, x - 2, y + 1, 5, 1); px(ctx, b.color, x - 1, y + 2, 3, 1); px(ctx, b.color, x, y + 3);
     }
@@ -811,8 +918,12 @@ class Game implements Player {
     this.curtain();
   }
 
-  private figures({ x, y, z, dir, step, cut = 42, asleep, blink, style, swing, frog, hop, flying, big }: Body): Thing[] {
-    const mine = this.x === x && this.y === y;
+  private figures({ x, y, z, dir, step, cut: legs, asleep, blink, style, swing, frog, hop, flying, big }: Body): Thing[] {
+    const floored = asleep && !legs;
+    const cut = legs || 42;
+    const mine = frog === this.frog;
+    if (legs === HIDING) return [{ y: z ?? y, draw: (ctx, time) => drawHiding(ctx, x, y, mine ? this.hidden : 9, style, DRESSES[style.dress] ?? DRESSES[0], time, calm.matches) }];
+    const out = mine && this.leapt < LEAP && !calm.matches ? 1 - this.leapt / LEAP : 0;
     const up = mine ? this.lifted : flying ? HEIGHT : 0;
     const beat = (frog.walked % HOP) / HOP;
     const lift = calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((hop / 0.5) * Math.PI * 2)) * 7);
@@ -822,14 +933,15 @@ class Game implements Player {
         y: (z ?? y) + (flying ? 60 : 0),
         draw: (ctx, time) => {
           const behind = swing?.dir === 'up';
-          const [sx, sy] = [this.snap(x), this.snap(y - (up > 0.5 ? up + (calm.matches ? 0 : Math.sin(time * 5) * 1.5) : 0))];
+          const [sx, sy] = [this.snap(x), this.snap(y - out * 30 - Math.sin(out * Math.PI) * 26 - (up > 0.5 ? up + (calm.matches ? 0 : Math.sin(time * 5) * 1.5) : 0))];
           const pace = swing ? 1 : flying ? 0 : step;
           if (up > 0.5) { ctx.fillStyle = 'rgb(70 30 70 / .22)'; ctx.fillRect(this.snap(x) - 6, this.snap(y) - 2, 12, 3); }
           if (swing && behind) this.tool(ctx, swing, x, y);
           ctx.save();
           ctx.translate(sx, sy);
           drawWear(ctx, style.wear, dir, pace, cut, time, 'back', flying);
-          drawArtist(ctx, 0, 0, dir, pace, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5);
+          if (floored) { ctx.translate(-20, -4); ctx.rotate(Math.PI / 2); }
+          drawArtist(ctx, 0, 0, dir, pace, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5 && !floored);
           drawWear(ctx, style.wear, dir, pace, cut, time, 'front', flying);
           ctx.restore();
           if (swing && !behind) this.tool(ctx, swing, x, y);
@@ -839,7 +951,7 @@ class Game implements Player {
         y: frog.y,
         draw: (ctx, time) => {
           ctx.save();
-          ctx.translate(this.snap(frog.x), this.snap(frog.y));
+          ctx.translate(this.snap(frog.x + out * 24), this.snap(frog.y - out * 34 - Math.sin(out * Math.PI) * 32));
           if (big) ctx.scale(2.4, 2.4);
           drawCritter(ctx, style.wear.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, frog.dir, squash, lift, (time + blink) % 3.4 < 0.13);
           drawFrogWear(ctx, style.wear, 0, -20 - lift - squash * 2);
@@ -917,25 +1029,30 @@ export async function startPreview(canvas: HTMLCanvasElement) {
 export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: string | null, live = '') {
   const data = readData();
   const life = new Life();
-  const inside = buildHome(data, await loadPixels(data.pieces), life);
+  let got = 0;
+  const pixels = await loadPixels(data.pieces, () => hooks.loaded?.(++got / (data.pieces.length + 1)));
+  const inside = buildHome(data, pixels, life);
   const walker = { x: 0, y: 0 };
   const garden = buildYard(data, life, walker);
+  const shop = buildGiftShop(data, pixels, life);
+  const farm = buildFarm(life, walker);
+  const cafe = buildCafe(life);
   const wanted = inside.spots.find((s) => s.piece?.id === at);
   const game = new Game(canvas, wanted ? inside : garden, life, hooks, 1, wanted && [wanted.x, wanted.y]);
   Object.defineProperties(walker, { x: { get: () => game.at.x }, y: { get: () => game.at.y } });
-  const gate = (garden.cols * T) / 2;
-  const hall = (inside.cols * T) / 2;
-  let indoors = Boolean(wanted);
-  game.onExit = () => {
-    indoors = !indoors;
-    if (indoors) game.enter(inside, [gate, 10.1 * T], [hall, inside.rows * T - 3], inside.start, 'up');
-    else game.enter(garden, [hall, inside.rows * T + 4], [gate, 10.3 * T], [gate, 12.7 * T], 'down');
+  game.places = { garden, inside, shop, farm, cafe };
+  life.gave = (item, at) => { game.burst('heart', at[0], at[1], 8); game.burst('spark', at[0], at[1], 8); play('pick'); game.hooks.did?.(`gave_${item}`); };
+  life.farm.worked = (role, cells) => game.place === 'farm' && role !== 'sell' && cells.slice(0, 4).forEach((cell) => game.puff(role, cell));
+  const slept = (Date.now() - life.s.at) / 1000;
+  const begin = () => {
+    if (live) game.join(live, !wanted);
+    game.start();
+    if (slept > 5) game.catchUp(slept);
   };
-  game.places = { garden, inside };
-  game.moved = (place) => { indoors = place === 'inside'; };
-  if (live) game.join(live, !wanted);
-  game.start();
+  hooks.loaded?.(1);
   addEventListener('pagehide', () => life.save());
-  const trips = () => [garden, inside].flatMap((world) => world.zones.map(({ title, x, y, w, h }) => ({ title, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
-  return { game, life, trips, pieces: data.pieces };
+  addEventListener('storage', (e) => e.key === KEY && life.reload());
+  addEventListener('pageshow', (e) => e.persisted && life.reload());
+  const trips = () => [garden, farm, shop, cafe, inside].flatMap((world) => world.zones.map(({ title, icon: art = 'frame', x, y, w, h }) => ({ title, art, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
+  return { game, life, begin, trips, pieces: data.pieces };
 }

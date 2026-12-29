@@ -108,6 +108,7 @@ export class Crowd {
   remove(id: string) { this.guests.delete(id); }
   clear() { this.guests.clear(); }
   get(id: string) { return this.guests.get(id); }
-  in(place: Place): Guest[] { return [...this.guests.values()].filter((g) => g.place === place); }
+  // Everyone has their own farm, so nobody else is ever on yours.
+  in(place: Place): Guest[] { return place === 'farm' ? [] : [...this.guests.values()].filter((g) => g.place === place); }
   update(dt: number, now: number, speed: number) { for (const guest of this.guests.values()) guest.update(dt, now, speed); }
 }

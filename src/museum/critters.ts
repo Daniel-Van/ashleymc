@@ -23,7 +23,7 @@ const SKIN: Record<'duck' | 'bunny', { main: string; light: string; shade: strin
   bunny: { main: '#fff4ec', light: '#ffffff', shade: '#ecd6d2', wear: '#8fc99b', wearDark: '#6aa878' },
 };
 
-function bigEye(ctx: Ctx, x: number, y: number, iris: string) {
+export function bigEye(ctx: Ctx, x: number, y: number, iris: string) {
   px(ctx, LINE, x + 1, y, 2, 6);
   px(ctx, LINE, x, y + 1, 4, 4);
   px(ctx, '#ffffff', x + 1, y + 1, 2, 2);
@@ -145,7 +145,7 @@ export function drawCritter(ctx: Ctx, kind: Kind, x: number, y: number, dir: Dir
 const HAIR = '#4c3430';
 const HAIR_LIGHT = '#785448';
 const FACE = '#f3cbaa';
-type Dress = { main: string; shade: string };
+export type Dress = { main: string; shade: string };
 
 function strand(ctx: Ctx, x: number, y: number, flip: 1 | -1) {
   px(ctx, HAIR_LIGHT, x, y, 1, 7);

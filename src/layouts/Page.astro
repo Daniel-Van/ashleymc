@@ -65,6 +65,22 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
       </div>
     </footer></slot>}
     <Analytics />
+    <script>
+      import { closeHeart } from '../museum/iris';
+
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      addEventListener('click', (e) => {
+        const a = (e.target as Element).closest?.('a');
+        if (!a || !a.pathname.endsWith('/museum/') || location.pathname.endsWith('/museum/') || a.target || calm.matches) return;
+        if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (document.querySelector('.closing')) return;
+        document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: a.href }));
+        const { x, y, width, height } = a.getBoundingClientRect();
+        closeHeart(e.detail ? e.clientX : x + width / 2, e.detail ? e.clientY : y + height / 2).then(() => { location.href = a.href; });
+      });
+      addEventListener('pageshow', (e) => { if (e.persisted) document.querySelector('.closing')?.remove(); });
+    </script>
   </body>
 </html>
 

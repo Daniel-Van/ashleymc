@@ -94,19 +94,30 @@ export function gardenTree(seed: number): HTMLCanvasElement {
   return canvas;
 }
 
+const TINY: Record<string, string> = { H: '557555', I: '722227', L: '444447', O: '255552' };
+
+export function tinyText(ctx: Ctx, text: string, cx: number, y: number, color: string) {
+  let x = Math.round(cx - (text.length * 4 - 1) / 2);
+  for (const c of text) {
+    [...TINY[c]].forEach((row, r) => { for (let b = 0; b < 3; b++) if (Number(row) & (4 >> b)) px(ctx, color, x + b, y + r); });
+    x += 4;
+  }
+}
+
+// Seven rows a letter, each a base-32 number whose five bits are the pixels.
 const GLYPHS: Record<string, string> = {
-  A: '757755', B: '656557', C: '344443', D: '655556', E: '746447', F: '746444', G: '345553', H: '557555', I: '722227', J: '111153', K: '556655', L: '444447', M: '577555', N: '655555', O: '255552', P: '656444', Q: '255563', R: '656655', S: '342116', T: '722222', U: '555557', V: '555552', W: '555775', X: '552255', Y: '552222', Z: '712447',
+  A: 'ehhvhhh', B: 'uhhuhhu', C: 'ehggghe', D: 'uhhhhhu', E: 'vgguggv', F: 'vgguggg', G: 'ehgnhhe', H: 'hhhvhhh', I: 's88888s', J: '72222ic', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh',
+  N: 'hhpljhh', O: 'ehhhhhe', P: 'uhhuggg', Q: 'ehhhlid', R: 'uhhukih', S: 'fgge11u', T: 'v444444', U: 'hhhhhhe', V: 'hhhhha4', W: 'hhhllla', X: 'hha4ahh', Y: 'hhha444', Z: 'v1248gv',
+  0: 'ehjlphe', 1: '8o8888s', 2: 'eh1248v', 3: 'v2421he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124888', 8: 'ehhehhe', 9: 'ehhf12c', '.': '00000oo', '!': 'ggggg0g', '+': '044v440', ' ': '0000000',
 };
+const WIDTHS: Record<string, number> = { I: 3, 1: 3, '.': 2, '!': 1, ' ': 2 };
+const letters = (text: string) => [...text.normalize('NFD').toUpperCase()].filter((c) => GLYPHS[c]);
+export const textWidth = (text: string) => letters(text).reduce((w, c) => w + (WIDTHS[c] ?? 5) + 1, -1);
 
 export function pixelText(ctx: Ctx, text: string, cx: number, y: number, color: string) {
-  const letters = [...text.normalize('NFD').toUpperCase()].filter((c) => c === ' ' || GLYPHS[c]);
-  let x = Math.round(cx - (letters.length * 4 - 1) / 2);
-  for (const c of letters) {
-    if (c !== ' ') {
-      [...GLYPHS[c]].forEach((row, r) => {
-        for (let b = 0; b < 3; b++) if (Number(row) & (4 >> b)) px(ctx, color, x + b, y + r);
-      });
-    }
-    x += 4;
+  let x = Math.round(cx - textWidth(text) / 2);
+  for (const c of letters(text)) {
+    [...GLYPHS[c]].forEach((row, r) => { const bits = parseInt(row, 32); for (let b = 0; b < 5; b++) if (bits & (16 >> b)) px(ctx, color, x + b, y + r); });
+    x += (WIDTHS[c] ?? 5) + 1;
   }
 }

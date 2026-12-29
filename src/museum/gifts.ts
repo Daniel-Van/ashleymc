@@ -1,4 +1,4 @@
-export type Slot = 'hair' | 'ears' | 'neck' | 'wrist' | 'charm' | 'back' | 'frog' | 'magic';
+export type Slot = 'hand' | 'hair' | 'ears' | 'neck' | 'wrist' | 'charm' | 'back' | 'frog' | 'magic';
 export interface Gift { id: string; name: string; slot: Slot; price?: number }
 
 export const GIFTS: Gift[] = [
@@ -10,6 +10,7 @@ export const GIFTS: Gift[] = [
   { id: 'beret', name: 'Artist beret', slot: 'hair' },
   { id: 'catears', name: 'Cat ears', slot: 'hair' },
   { id: 'duck', name: 'Rubber duck', slot: 'hair' },
+  { id: 'balloon', name: 'Heart balloon', slot: 'hand', price: 0 },
   { id: 'pearls', name: 'Pearl earrings', slot: 'ears', price: 120 },
   { id: 'stars', name: 'Star earrings', slot: 'ears', price: 180 },
   { id: 'berries', name: 'Strawberry earrings', slot: 'ears', price: 240 },
@@ -48,5 +49,6 @@ export const SECRETS: { id: string; name: string; coins: number; gift?: string }
   { id: 'books', name: 'Read the whole shelf', coins: 100 },
   { id: 'chef', name: 'Ate one of everything', coins: 400 },
   { id: 'together', name: 'Sat with a friend', coins: 200 },
+  { id: 'honey', name: 'Somebody opened the honey', coins: 2000 },
   { id: 'bigfrog', name: 'Big frog', coins: 200 },
 ];
