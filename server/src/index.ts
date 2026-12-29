@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CROPS, age, inSoil, tend, type Chore, type CropId, type Plot } from '../../src/museum/garden';
-import { DRESS_COUNT, LOOK_COUNT, PING, type Down, type Stance, type Style, type Up, type Visitor } from '../../src/museum/wire';
+import { DRESS_COUNT, PING, type Down, type Stance, type Style, type Up, type Visitor } from '../../src/museum/wire';
 
 const ROOM = 40;
 const PER_ADDRESS = 10;
@@ -11,7 +11,7 @@ const CHORES = ['dig', 'plant', 'water', 'pick'];
 const LAMP = /^[a-z0-9-]{1,20}$/;
 
 interface Stored { plot: Plot; since: number }
-interface Saved { visitor: Visitor; joined: number; artist: boolean }
+interface Saved { visitor: Visitor; joined: number }
 
 export default {
   async fetch(request, env) {
@@ -33,7 +33,7 @@ function readStance(raw: Stance): Stance {
     walking: raw?.walking === true, cut: whole(raw?.cut, 43), asleep: raw?.asleep === true,
   };
 }
-const readStyle = (raw: Style, artist: boolean): Style => ({ look: artist ? 0 : whole(raw?.look, LOOK_COUNT) || 1, dress: whole(raw?.dress, DRESS_COUNT), bow: raw?.bow === true });
+const readStyle = (raw: Style): Style => ({ dress: whole(raw?.dress, DRESS_COUNT), bow: raw?.bow === true });
 
 export class House extends DurableObject<Env> {
   private guests = new Map<WebSocket, Saved>();
@@ -63,13 +63,12 @@ export class House extends DurableObject<Env> {
     const params = new URL(request.url).searchParams;
     let style = {} as Style;
     let at = {} as Stance;
-    const artist = Boolean(this.env.ARTIST_KEY) && params.get('key') === this.env.ARTIST_KEY;
     try { ({ style, at } = JSON.parse(params.get('me') ?? '{}')); } catch { /* defaults */ }
-    const visitor: Visitor = { id: crypto.randomUUID().slice(0, 8), ...readStance(at), ...readStyle(style, artist) };
+    const visitor: Visitor = { id: crypto.randomUUID().slice(0, 8), ...readStance(at), ...readStyle(style) };
 
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [address]);
-    this.guests.set(server, { visitor, artist, joined: Date.now() });
+    this.guests.set(server, { visitor, joined: Date.now() });
     this.remember(server);
     this.settle();
     this.send(server, {
@@ -96,9 +95,9 @@ export class House extends DurableObject<Env> {
         if (!this.flushing) { this.flushing = true; setTimeout(() => this.flush(), FLUSH); }
         break;
       case 'style':
-        Object.assign(visitor, readStyle(message.style, guest.artist));
+        Object.assign(visitor, readStyle(message.style));
         this.remember(socket);
-        this.shout({ t: 'style', id, style: readStyle(message.style, guest.artist) }, socket);
+        this.shout({ t: 'style', id, style: readStyle(message.style) }, socket);
         break;
       case 'emote':
         this.shout({ t: 'emote', id, what: message.what === 'heart' ? 'heart' : 'hi' }, socket);

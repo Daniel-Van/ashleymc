@@ -56,8 +56,8 @@ class Guest implements Body {
   private walked = 0;
   private ahead: { due: number; at: Stance }[] = [];
 
-  constructor({ id: _, look, dress, bow, ...at }: Visitor) {
-    this.style = { look, dress, bow };
+  constructor({ id: _, dress, bow, ...at }: Visitor) {
+    this.style = { dress, bow };
     this.x = at.x; this.y = at.y; this.dir = at.dir; this.place = at.place;
     this.frog = newPet(at.x, at.y, at.dir);
     this.settle(at);

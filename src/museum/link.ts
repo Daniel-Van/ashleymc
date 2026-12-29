@@ -1,8 +1,6 @@
 import type { Chore, CropId, Plot } from './garden';
-import { LOOK_COUNT, PING, type Down, type Emote, type Stance, type Style, type Up, type Visitor } from './wire';
+import { PING, type Down, type Emote, type Stance, type Style, type Up, type Visitor } from './wire';
 
-const KEY = 'ashleymc-look';
-const ARTIST = 'ashleymc-key';
 const GIVE_UP = 6000;
 const HIDDEN = 30_000;
 
@@ -16,26 +14,6 @@ export interface Company {
   lamp(id: string, on: boolean): void;
   tend(news: Extract<Down, { t: 'tend' }>, mine: boolean): void;
   alone(): void;
-}
-
-function artistKey() {
-  const page = new URL(location.href);
-  const given = page.searchParams.get('key');
-  try {
-    if (given) localStorage.setItem(ARTIST, given);
-    if (given) { page.searchParams.delete('key'); history.replaceState(null, '', page); }
-    return localStorage.getItem(ARTIST) ?? '';
-  } catch { return given ?? ''; }
-}
-
-export function myLook() {
-  if (artistKey()) return 0;
-  let look = 0;
-  try { look = Number(localStorage.getItem(KEY)); } catch { /* private browsing */ }
-  if (Number.isInteger(look) && look > 0 && look < LOOK_COUNT) return look;
-  look = 1 + Math.floor(Math.random() * (LOOK_COUNT - 1));
-  try { localStorage.setItem(KEY, String(look)); } catch { /* private browsing */ }
-  return look;
 }
 
 export class Link {
@@ -71,7 +49,6 @@ export class Link {
     clearTimeout(this.retry);
     const url = new URL(this.url);
     url.searchParams.set('me', JSON.stringify(this.me));
-    if (artistKey()) url.searchParams.set('key', artistKey());
     const socket = new WebSocket(url);
     this.socket = socket;
     this.heard = performance.now();

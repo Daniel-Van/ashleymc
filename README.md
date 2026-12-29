@@ -59,7 +59,6 @@ To turn it on:
 
 1. In `server/`, run `npx wrangler login`, then `npm run deploy`.
 2. Set `liveHouse` to the address it prints, as `wss://…/house`, and publish the site.
-3. Run `npx wrangler secret put ARTIST_KEY` and choose a password. Opening `/museum/?key=<password>` once makes that browser the artist. Every other visitor gets a different look.
 
 A new site address must be added to `ORIGINS` in `server/wrangler.jsonc`.
 

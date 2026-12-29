@@ -65,13 +65,13 @@ interface State {
   bag: Partial<Record<ItemId, number>>; held: ItemId;
   plots: Record<string, Plot>;
   picked: string[]; owned: string[]; done: string[]; lit: string[];
-  dress: number; vase: boolean;
+  dress: number; dressed: boolean; vase: boolean;
 }
 
 const fresh = (): State => ({
   day: 1, minute: DAWN, coins: 15, can: 0,
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
-  plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, vase: false,
+  plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
 });
 
 function read(): State {
@@ -265,6 +265,6 @@ export class Life {
     return on;
   }
   lit(lamp: string) { return (this.shared ?? this.s).lit.includes(lamp); }
-  wear(i: number) { this.s.dress = i; this.touch(); }
+  wear(i: number) { this.s.dress = i; this.s.dressed = true; this.touch(); }
   setVase() { if (this.take('tulip')) { this.s.vase = true; this.touch(); return true; } return false; }
 }

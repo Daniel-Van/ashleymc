@@ -6,7 +6,7 @@ import { buildHome } from './home';
 import { icon } from './items';
 import { T, loadPixels, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
 import { DRESSES, ITEMS, Life } from './life';
-import { Link, myLook } from './link';
+import { Link } from './link';
 import { play } from './sound';
 import type { Emote, Stance, Style } from './wire';
 import { buildYard } from './yard';
@@ -59,7 +59,6 @@ class Game implements Player {
   private night: { t: number; slept: boolean } | null = null;
   private swing: Swing | null = null;
   private said: Said | null = null;
-  private look = 0;
   private link: Link | null = null;
   private crowd = new Crowd();
   private pending = new Map<string, number>();
@@ -518,7 +517,7 @@ class Game implements Player {
     }
   }
 
-  get style(): Style { return { look: this.look, dress: this.life.s.dress, bow: this.life.s.owned.includes('bow') }; }
+  get style(): Style { return { dress: this.life.s.dress, bow: this.life.s.owned.includes('bow') }; }
 
   private stance(): Stance {
     const tenth = (v: number) => Math.round(v * 10) / 10;
@@ -550,8 +549,8 @@ class Game implements Player {
 
   join(url: string, spread: boolean) {
     if (spread) this.scatter();
-    this.look = myLook();
     const { crowd, life, hooks } = this;
+    if (!life.s.dressed) life.wear(Math.floor(Math.random() * DRESSES.length));
     const count = () => hooks.company?.(crowd.size, link.open);
     const link = new Link(url, {
       arrive: (visitors, plots, lit) => {
@@ -718,7 +717,7 @@ class Game implements Player {
         draw: (ctx, time) => {
           const behind = swing?.dir === 'up';
           if (swing && behind) this.tool(ctx, swing, x, y);
-          drawArtist(ctx, this.snap(x), this.snap(y), dir, swing ? 1 : step, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, style.look);
+          drawArtist(ctx, this.snap(x), this.snap(y), dir, swing ? 1 : step, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut);
           if (swing && !behind) this.tool(ctx, swing, x, y);
         },
       },

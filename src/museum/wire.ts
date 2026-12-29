@@ -1,13 +1,12 @@
 import type { Chore, CropId, Plot } from './garden';
 
 export const PING = 25;
-export const LOOK_COUNT = 9;
 export const DRESS_COUNT = 5;
 
 export type Place = 'garden' | 'inside';
 export type Emote = 'hi' | 'heart';
 export interface Stance { place: Place; x: number; y: number; z: number; dir: 'up' | 'down' | 'left' | 'right'; walking: boolean; cut: number; asleep: boolean }
-export interface Style { look: number; dress: number; bow: boolean }
+export interface Style { dress: number; bow: boolean }
 export interface Visitor extends Stance, Style { id: string }
 
 export type Up =

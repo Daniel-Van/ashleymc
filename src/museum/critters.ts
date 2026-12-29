@@ -143,31 +143,21 @@ export function drawCritter(ctx: Ctx, kind: Kind, x: number, y: number, dir: Dir
   ctx.restore();
 }
 
-interface Look { hair: string; light: string; face: string; eye: string; short?: boolean }
-const LOOKS: Look[] = [
-  { hair: '#4c3430', light: '#785448', face: '#f3cbaa', eye: '#8a5a48' },
-  { hair: '#3a3448', light: '#625a78', face: '#e8b48c', eye: '#5c6aa8', short: true },
-  { hair: '#e2b45c', light: '#f7da8f', face: '#f8d8bd', eye: '#5b9bb8' },
-  { hair: '#2f2830', light: '#574a58', face: '#a86f4e', eye: '#7a4a34' },
-  { hair: '#b9603c', light: '#de8c5c', face: '#fadcc6', eye: '#6a9a68', short: true },
-  { hair: '#4a3336', light: '#76534f', face: '#8a573f', eye: '#5f3c2c', short: true },
-  { hair: '#e58ca2', light: '#f9b7c1', face: '#f3cbaa', eye: '#8c6ab0' },
-  { hair: '#8088c0', light: '#aab1e0', face: '#dba47c', eye: '#5a5fa0' },
-  { hair: '#7a5238', light: '#a87850', face: '#f3cbaa', eye: '#6f8a4a', short: true },
-];
+const HAIR = '#4c3430';
+const HAIR_LIGHT = '#785448';
+const FACE = '#f3cbaa';
 type Dress = { main: string; shade: string };
 
-function strand(ctx: Ctx, x: number, y: number, flip: 1 | -1, light: string) {
-  px(ctx, light, x, y, 1, 7);
-  px(ctx, light, x - flip, y + 7, 1, 2);
+function strand(ctx: Ctx, x: number, y: number, flip: 1 | -1) {
+  px(ctx, HAIR_LIGHT, x, y, 1, 7);
+  px(ctx, HAIR_LIGHT, x - flip, y + 7, 1, 2);
 }
 
-function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress, look: number): HTMLCanvasElement {
-  const key = `artist${dir}${step}${blink}${main}${look}`;
+function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress): HTMLCanvasElement {
+  const key = `artist${dir}${step}${blink}${main}`;
   const known = cache.get(key);
   if (known) return known;
   const [canvas, ctx] = sheet(33, 42);
-  const { hair: HAIR, light: HAIR_LIGHT, face: FACE, eye: iris, short } = LOOKS[look] ?? LOOKS[0];
   const side = dir === 'left' || dir === 'right';
   if (dir === 'left') { ctx.translate(33, 0); ctx.scale(-1, 1); }
 
@@ -194,37 +184,35 @@ function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress, 
 
   if (side) {
     dress();
-    blobs(ctx, [[15, 14, 9, 9, HAIR], ...(short ? [[9, 19, 3, 5, HAIR]] : [[9, 22, 3, 7, HAIR], [8, 29, 2, 2, HAIR]]) as Part[]]);
+    blobs(ctx, [[15, 14, 9, 9, HAIR], [9, 22, 3, 7, HAIR], [8, 29, 2, 2, HAIR]]);
     blob(ctx, 19, 18, 5, 6, FACE);
     blob(ctx, 18, 10, 5, 2, HAIR);
     blob(ctx, 13, 17, 2, 7, HAIR);
-    if (!short) strand(ctx, 8, 19, 1, HAIR_LIGHT);
+    strand(ctx, 8, 19, 1);
     px(ctx, HAIR_LIGHT, 12, 7, 6);
     if (blink) px(ctx, LINE, 20, 18, 3);
-    else bigEye(ctx, 20, 14, iris);
+    else bigEye(ctx, 20, 14, '#8a5a48');
     px(ctx, '#ee9aa7', 17, 21, 3, 2);
     px(ctx, '#c4566a', 22, 22, 2);
   } else if (dir === 'up') {
     dress();
-    blobs(ctx, [[16, 14, 10, 9, HAIR], ...(short ? [[16, 18, 10, 6, HAIR]] : [[16, 20, 10, 9, HAIR], [8, 28, 2, 2, HAIR], [24, 28, 2, 2, HAIR], [16, 29, 4, 1, HAIR]]) as Part[]]);
-    if (!short) strand(ctx, 10, 18, 1, HAIR_LIGHT); if (!short) strand(ctx, 22, 18, -1, HAIR_LIGHT); if (!short) strand(ctx, 16, 19, 1, HAIR_LIGHT);
+    blobs(ctx, [[16, 14, 10, 9, HAIR], [16, 20, 10, 9, HAIR], [8, 28, 2, 2, HAIR], [24, 28, 2, 2, HAIR], [16, 29, 4, 1, HAIR]]);
+    strand(ctx, 10, 18, 1); strand(ctx, 22, 18, -1); strand(ctx, 16, 19, 1);
     px(ctx, HAIR_LIGHT, 12, 7, 8);
   } else {
-    blobs(ctx, [[16, 14, 10, 9, HAIR], ...(short ? [[8, 19, 2, 5, HAIR], [24, 19, 2, 5, HAIR]] : [[8, 22, 2, 7, HAIR], [24, 22, 2, 7, HAIR]]) as Part[]]);
+    blobs(ctx, [[16, 14, 10, 9, HAIR], [8, 22, 2, 7, HAIR], [24, 22, 2, 7, HAIR]]);
     dress();
     px(ctx, FACE, 14, 26, 5); px(ctx, FACE, 15, 27, 3);
-    if (!short) {
-      blobs(ctx, [[8, 28, 1, 2, HAIR], [24, 28, 1, 2, HAIR]]);
-      px(ctx, HAIR, 6, 22, 4, 6); px(ctx, HAIR, 23, 22, 4, 6);
-    }
+    blobs(ctx, [[8, 28, 1, 2, HAIR], [24, 28, 1, 2, HAIR]]);
+    px(ctx, HAIR, 6, 22, 4, 6); px(ctx, HAIR, 23, 22, 4, 6);
     blob(ctx, 16, 18, 8, 7, FACE);
     blob(ctx, 11, 11, 5, 2, HAIR); blob(ctx, 21, 11, 5, 2, HAIR);
     px(ctx, HAIR, 7, 13, 2, 8); px(ctx, HAIR, 24, 13, 2, 8);
-    if (!short) strand(ctx, 7, 20, 1, HAIR_LIGHT); if (!short) strand(ctx, 25, 20, -1, HAIR_LIGHT);
+    strand(ctx, 7, 20, 1); strand(ctx, 25, 20, -1);
     px(ctx, HAIR_LIGHT, 10, 7, 4); px(ctx, HAIR_LIGHT, 19, 7, 4);
     for (const eye of [10, 19]) {
       if (blink) px(ctx, LINE, eye, 18, 4);
-      else bigEye(ctx, eye, 15, iris);
+      else bigEye(ctx, eye, 15, '#8a5a48');
     }
     px(ctx, '#ee9aa7', 9, 21, 3, 2); px(ctx, '#ee9aa7', 21, 21, 3, 2);
     px(ctx, '#c4566a', 15, 22); px(ctx, '#c4566a', 16, 23); px(ctx, '#c4566a', 17, 22);
@@ -233,7 +221,7 @@ function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress, 
   return canvas;
 }
 
-export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: number, blink: boolean, dress: Dress, cut = 42, look = 0) {
+export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: number, blink: boolean, dress: Dress, cut = 42) {
   ctx.save();
   ctx.translate(x, y);
   if (cut === 42) {
@@ -241,6 +229,6 @@ export function drawArtist(ctx: Ctx, x: number, y: number, dir: Dir, step: numbe
     ctx.fillRect(-8, -2, 16, 3);
     ctx.fillRect(-6, -3, 12, 5);
   }
-  ctx.drawImage(artist(dir, step, blink, dress, look), 0, 0, 33, cut, -16, -40, 33, cut);
+  ctx.drawImage(artist(dir, step, blink, dress), 0, 0, 33, cut, -16, -40, 33, cut);
   ctx.restore();
 }
