@@ -13,7 +13,7 @@ export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; 
 export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe';
 export interface Player {
   pop(item: string, from: [number, number]): void;
-  burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth', x: number, y: number, n?: number): void;
+  burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth' | 'dust', x: number, y: number, n?: number): void;
   tell(text: string): void;
   rest(pose: Pose): void;
   sleep(pose: Pose): void;
@@ -165,6 +165,20 @@ export function sign(ctx: Ctx, text: string, x: number, y: number, back = '#fff4
   pixelText(ctx, text, x, y + 5, ink);
 }
 
+export function drawStrip(ctx: Ctx, cx: number, from: number, to: number) {
+  px(ctx, LINE, cx * T, from, T, to - from);
+  px(ctx, '#f6dea9', cx * T + 2, from, T - 4, to - from);
+  px(ctx, '#d6b898', cx * T + T - 5, from, 3, to - from);
+}
+export function drawOpening(ctx: Ctx, cx: number, top: number, bottom: number) {
+  drawStrip(ctx, cx, top * T, bottom * T);
+  const y = (top + WALL) * T;
+  drawFloor(ctx, cx * T, y, T, 3 * T, cx);
+  px(ctx, LINE, cx * T, y - 48, T, 48);
+  px(ctx, '#e3cdb1', cx * T + 1, y - 47, T - 2, 46);
+  px(ctx, '#f6dea9', cx * T + 1, y - 12, T - 2, 11);
+  px(ctx, LINE, cx * T, y + 3 * T, T, 2);
+}
 export function drawLintel(ctx: Ctx, x: number, y: number, wall: string, text: string) {
   const c = WALLS[wall] ?? WALLS.green;
   px(ctx, c.base, x, y + 9, 32, 21);

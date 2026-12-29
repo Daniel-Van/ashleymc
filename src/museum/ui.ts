@@ -2,15 +2,17 @@ import { track } from '../lib/track';
 import { LOTS, RANK_BONUS, ROLES, TOP_FROG, rate } from './farm';
 import { CROPS } from './garden';
 import { iconUrl } from './items';
-import type { Panel } from './kit';
+import { drawArtist, drawCritter } from './critters';
+import { CALM, type Panel } from './kit';
 import { buildEasel } from './easel';
 import { GIFTS, PRINT_PRICE, RARE, SECRETS, STICKERS, STICKER_PRICE, giftById, type Slot } from './gifts';
 import { DRESSES, DRINKS, EXTRAS, ITEMS, RECIPES, TREATS, UPGRADES, short, type ItemId, type Life } from './life';
 import { drawSketch } from './sketch';
 import { play } from './sound';
+import { drawFrogWear, drawWear } from './wear';
 
 type Name = Panel | 'bag';
-const TITLES: Record<Name, string> = { bag: 'Bag', cook: 'Kitchen', shop: 'Shop', wardrobe: 'Clothes', gifts: 'Gift shop', prints: 'Your prints', easel: 'Easel', visitors: 'Visitor paintings', teleport: 'Teleport', farm: 'Your farm', order: 'Orders', cafe: 'Café menu' };
+const TITLES: Record<Name, string> = { bag: 'Bag', cook: 'Kitchen', shop: 'Shop', wardrobe: 'Closet', gifts: 'Gift shop', prints: 'Your prints', easel: 'Easel', visitors: 'Visitor paintings', teleport: 'Teleport', farm: 'Your farm', order: 'Orders', cafe: 'Café menu' };
 const SLOTS: [string, Slot[]][] = [['Magic', ['magic', 'back']], ['Free gift', ['hand']], ['Hair', ['hair']], ['Jewelry', ['ears', 'neck', 'wrist']], ['Keychains', ['charm']], ['For the frog', ['frog']]];
 
 export interface Trips { title: string; art: string; go(): void }
@@ -21,6 +23,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
   el.append(...kids);
   return el;
 };
+const RACKS: [string, Slot[]][] = [['Hair', ['hair']], ['Earrings', ['ears']], ['Necklaces', ['neck']], ['Bracelets', ['wrist']], ['Keychains', ['charm']], ['In hand', ['hand']], ['Magic', ['back', 'magic']], ['Frog', ['frog']]];
 const picture = (id: string) => make('img', { src: iconUrl(id), alt: '', width: 34, height: 34, draggable: false });
 
 export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, pause: (on: boolean) => void, prints: Print[], trips: () => Trips[]) {
@@ -89,6 +92,29 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     return row(id, name, [make('small', { textContent: says(level) }), ...(full ? [] : [price(cost)])], full ? button : costs(cost, button), badge(id === 'can' ? 'big-can' : id, level));
   });
   const speed = (n: number) => (n < 1 ? `${+(n * 60).toFixed(0)} a minute` : `${+n.toFixed(1)} a second`);
+
+  const glass = make('canvas', { width: 60, height: 74 });
+  glass.setAttribute('aria-hidden', 'true');
+  let looking = 0;
+  function look() {
+    cancelAnimationFrame(looking);
+    const c = glass.getContext('2d')!;
+    const step = (now: number) => {
+      const t = CALM.matches ? 1 : now / 1000;
+      const { on, dress } = life.s;
+      c.clearRect(0, 0, 60, 74);
+      c.save(); c.translate(24, 68);
+      drawWear(c, on, 'down', 0, 42, t, 'back');
+      drawArtist(c, 0, 0, 'down', 0, t % 4.1 < 0.13, DRESSES[dress] ?? DRESSES[0]);
+      drawWear(c, on, 'down', 0, 42, t, 'front');
+      c.translate(24, 2);
+      drawCritter(c, on.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, 'down', 0, 0, (t + 1) % 3.4 < 0.13);
+      drawFrogWear(c, on, 0, -20);
+      c.restore();
+      if (open === 'wardrobe' && !CALM.matches) looking = requestAnimationFrame(step);
+    };
+    looking = requestAnimationFrame(step);
+  }
 
   const PAGES: Record<Name, () => Node[]> = {
     bag: () => {
@@ -202,14 +228,37 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
       button.dataset.key = title;
       return button;
     }))],
-    wardrobe: () => [make('div', { className: 'dresses' }, ...DRESSES.map(({ name, main, shade }, i) => {
-      const button = make('button', { type: 'button', onclick: () => { life.wear(i); play('soft'); } }, make('i'), name);
-      button.style.setProperty('--main', main);
-      button.style.setProperty('--shade', shade);
-      button.dataset.key = name;
-      button.setAttribute('aria-pressed', String(life.s.dress === i));
-      return button;
-    })), ...(GIFTS.some(({ id }) => life.has(id)) ? [head('Accessories'), list(...GIFTS.filter(({ id }) => life.has(id)).map(({ id, name }) => row(id, name, [], wearing(id))))] : [])],
+    wardrobe: () => {
+      look();
+      const dresses = DRESSES.map(({ name, main, shade }, i) => {
+        const button = make('button', { type: 'button', onclick: () => { life.wear(i); play('soft'); } }, make('i'), name);
+        button.style.setProperty('--main', main);
+        button.style.setProperty('--shade', shade);
+        button.dataset.key = name;
+        button.setAttribute('aria-pressed', String(life.s.dress === i));
+        return button;
+      });
+      const racks = RACKS.flatMap(([title, slots]) => {
+        const mine = GIFTS.filter((g) => life.has(g.id) && slots.includes(g.slot));
+        if (!mine.length) return [];
+        return [head(title), make('div', { className: 'seeds' }, ...mine.map(({ id, name }) => {
+          const button = make('button', { type: 'button', className: 'slot', title: name, onclick: () => { life.put(id, !life.on(id)); play('pick'); } }, picture(id));
+          button.setAttribute('aria-label', name);
+          button.setAttribute('aria-pressed', String(life.on(id)));
+          button.dataset.key = `wear ${id}`;
+          return button;
+        }))];
+      });
+      const shuffle = make('button', { type: 'button', className: 'wide', textContent: 'Surprise me', onclick: () => {
+        const one = <V>(from: V[]) => from[Math.floor(Math.random() * from.length)];
+        for (const id of [...life.s.on]) life.put(id, false);
+        for (const [, slots] of RACKS) for (const slot of slots) { const pick = one([undefined, ...GIFTS.filter((g) => life.has(g.id) && g.slot === slot)]); if (pick) life.put(pick.id, true); }
+        life.wear(one(DRESSES.map((_, i) => i).filter((i) => i !== life.s.dress)));
+        play('secret');
+      } });
+      shuffle.dataset.key = 'surprise';
+      return [make('div', { className: 'closet' }, make('div', { className: 'fit' }, glass, shuffle), make('div', {}, make('div', { className: 'dresses' }, ...dresses), ...racks))];
+    },
   };
 
   function refresh() { drawBar(); if (open !== 'easel') fill(); }

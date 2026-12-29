@@ -26,6 +26,17 @@ const PASS_OUT = 26 * 60;
 const outdoors = (place: Place) => place === 'garden' || place === 'farm';
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 const glide = (t: number) => 1 - (1 - t) ** 3;
+const SETTLE = 0.45;
+const [SWAY, BUCKLE, LAND, STILL] = [1, 1.35, 1.9, 2.4];
+
+function faint(t: number) {
+  if (t < SWAY) return { angle: Math.sin(t * 7) * 0.1 * t, sink: 0, over: 0, bump: 0, shut: t % 0.5 > 0.28 };
+  if (t < BUCKLE) { const k = ease((t - SWAY) / (BUCKLE - SWAY)); return { angle: 0.06 + k * 0.08, sink: k * 7, over: 0, bump: 0, shut: true }; }
+  if (t < LAND) { const k = ((t - BUCKLE) / (LAND - BUCKLE)) ** 2; return { angle: 0.14 + (Math.PI / 2 - 0.14) * k, sink: 7 * (1 - k), over: k, bump: 0, shut: true }; }
+  const k = Math.min(1, (t - LAND) / (STILL - LAND));
+  const bump = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k);
+  return { angle: Math.PI / 2 - bump * 0.16, sink: 0, over: 1, bump: bump * 6, shut: true };
+}
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const AHEAD: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -55,6 +66,7 @@ const SPARKS: Record<Burst, { colors: string[]; up: number; fall: number; size: 
   leaf: { colors: ['#86bc7c', '#b6dd90', '#669e70'], up: 20, fall: 70, size: 3 },
   heart: { colors: ['#ff7fa3', '#f9b7c1'], up: 26, fall: -10, size: 0 },
   spark: { colors: ['#fff1ab', '#ffffff', '#f9c8d1'], up: 45, fall: 60, size: 2 },
+  dust: { colors: ['#fffaf0', '#e9ddcf', '#d8c9bd'], up: 16, fall: 6, size: 3 },
   coin: { colors: ['#efc04a', '#fff1ab', '#d39a2c'], up: 120, fall: 260, size: 3 },
   bubble: { colors: ['#ffffff', '#d5f0ee'], up: 22, fall: -20, size: 3 },
 };
@@ -73,6 +85,8 @@ class Game implements Player {
   private offered: Offer | null = null;
   private pose: Pose | null = null;
   private night: { t: number; slept: boolean } | null = null;
+  private drop = 99;
+  private shift: { x: number; y: number; t: number; down: boolean } | null = null;
   private yawned = 0;
   private hidden = 0;
   private leapt = 9;
@@ -175,8 +189,8 @@ class Game implements Player {
       const [x, y] = this.pose?.off ?? this.landing(this.x, this.y, 400) ?? [this.x, this.y];
       this.setFlying(false);
       this.setPose({ x, y, z: y, dir: 'down', cut: 0, asleep: true, off: [x, y] });
-      this.night = { t: -2.6, slept: false };
-      play('soft');
+      this.drop = calm.matches ? 99 : 0;
+      this.night = { t: calm.matches ? -2 : -3.8, slept: false };
       return;
     }
     if (minute - this.yawned < 28) return;
@@ -361,6 +375,8 @@ class Game implements Player {
   get idle() { return !this.walking && !this.path.length; }
 
   private setPose(pose: Pose | null) {
+    const from = [this.x, this.y];
+    const hiding = (pose ?? this.pose)?.cut === HIDING;
     if (this.pose?.cut === HIDING && !pose) this.leapt = 0;
     if (!pose && this.pose) [this.x, this.y] = this.pose.off;
     this.pose = pose;
@@ -368,6 +384,9 @@ class Game implements Player {
     this.goal = null;
     this.queue = [];
     if (pose) { this.x = pose.x; this.y = pose.y; this.dir = pose.dir; }
+    const [x, y] = [from[0] - this.x, from[1] - this.y];
+    const far = Math.hypot(x, y);
+    this.shift = !calm.matches && !hiding && far > 2 && far < 80 ? { x, y, t: 0, down: Boolean(pose) } : null;
   }
 
   private taken({ x, y }: Pose) {
@@ -396,7 +415,7 @@ class Game implements Player {
     if (!this.leapt) { this.burst('cloth', this.x, this.y - 42, 11); this.burst('heart', this.x, this.y - 54, 3); play('page'); play('soft'); this.callFrog(-17, 6); }
     this.leapt += dt;
   }
-  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(pose); this.night = { t: 0, slept: false }; play('soft'); }
+  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(pose); this.night = { t: calm.matches ? 0 : -1.4, slept: false }; play('soft'); }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
   pop(item: string, from: [number, number]) { this.pops.push({ item, from, t: 0 }); }
@@ -406,8 +425,18 @@ class Game implements Player {
     for (let i = 0; i < n; i++) this.bits.push({ art: kind === 'cloth' ? CLOTHES[Math.floor(Math.random() * CLOTHES.length)] : undefined, x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * (kind === 'cloth' ? 130 : 50), vy: -up * (0.5 + Math.random() * 0.7), fall, t: 0, color: colors[i % colors.length], size });
   }
 
+  private fall(dt: number) {
+    const before = this.drop;
+    this.drop += dt;
+    const past = (at: number) => before < at && this.drop >= at;
+    if (past(SWAY)) { this.hop = 0.5; play('soft'); }
+    if (past(LAND)) { this.burst('dust', this.x - 14, this.y - 2, 6); this.burst('dust', this.x + 16, this.y - 2, 8); this.hop = 0.5; play('dig'); }
+  }
+
   private fly(dt: number) {
     this.laundry(dt);
+    this.fall(dt);
+    if (this.shift && (this.shift.t += dt) > SETTLE) this.shift = null;
     for (const pop of this.pops) pop.t += dt;
     this.pops = this.pops.filter((p) => p.t < 1);
     for (const b of this.bits) { b.t += dt; b.vy += b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
@@ -431,6 +460,7 @@ class Game implements Player {
     this.setPose(null);
     if (this.world !== home) this.setWorld(home);
     this.setPose(home.bed);
+    this.shift = null;
     this.cam = null;
     this.callFrog(-17, 26);
   }
@@ -865,7 +895,8 @@ class Game implements Player {
     const { pose, life } = this;
     const me: Body = {
       x: this.x, y: this.y, z: pose?.z, dir: this.dir, step: this.walking || this.passage ? Math.floor(this.walked / 9) % 4 : 0,
-      cut: pose?.cut, asleep: Boolean(pose?.asleep), blink: 0, style: this.style, swing: this.swing, frog: this.frog, hop: this.hop, said: this.said, flying: this.flying, big: this.big > 0,
+      cut: pose?.cut, asleep: Boolean(pose?.asleep), blink: 0, style: this.style, swing: this.swing, frog: this.frog, hop: this.hop, said: this.said, flying: this.flying, big: this.big > 0, drop: this.drop,
+      glide: this.shift ? { x: this.shift.x, y: this.shift.y, k: ease(Math.min(1, this.shift.t / SETTLE)), down: this.shift.down } : undefined,
     };
     const everyone = [...this.crowd.in(world.name), me];
     [...world.things, ...everyone.flatMap((body) => this.figures(body))].sort((a, b) => a.y - b.y).forEach((t) => t.draw(ctx, time));
@@ -900,7 +931,7 @@ class Game implements Player {
       const y = from[1] + (this.y - 52 - from[1]) * k - Math.sin(k * Math.PI) * 14;
       ctx.drawImage(icon(item), this.snap(x - 8), this.snap(y - 8));
     }
-    for (const body of everyone) if (body.asleep) for (let i = 0; i < 3; i++) {
+    for (const body of everyone) if (body.asleep && !body.glide && (body.cut || body.drop > STILL + 0.3)) for (let i = 0; i < 3; i++) {
       const k = (time * 0.6 + i / 3) % 1;
       const [x, y] = [Math.round(body.x + 14 + k * 10), Math.round(body.y - 34 - k * 18)];
       const s = 3 + i;
@@ -914,14 +945,17 @@ class Game implements Player {
     if (this.night) {
       const t = this.night.t;
       const shut = Math.max(0, Math.min(1, t < 2 ? (t - 0.7) / 0.7 : (3 - t) / 0.8));
-      px(ctx, `rgb(30 26 66 / ${shut})`, cx - 1, cy - 1, vw, vh);
+      px(ctx, `rgb(30 26 66 / ${ease(shut)})`, cx - 1, cy - 1, vw, vh);
     }
     this.curtain();
   }
 
-  private figures({ x, y, z, dir, step, cut: legs, asleep, blink, style, swing, frog, hop, flying, big }: Body): Thing[] {
-    const floored = asleep && !legs;
-    const cut = legs || 42;
+  private figures({ x: atX, y: atY, z, dir, step, cut: legs, asleep, blink, style, swing, frog, hop, flying, big, drop, glide: move }: Body): Thing[] {
+    const fallen = asleep && !legs ? faint(calm.matches ? 99 : drop) : null;
+    const x = atX + (move ? move.x * (1 - move.k) : 0);
+    const y = atY + (move ? move.y * (1 - move.k) - Math.sin(move.k * Math.PI) * 9 : 0);
+    const cut = fallen ? 42 - Math.round(fallen.sink) : move && move.k < 0.8 ? 42 : legs || 42;
+    const shut = fallen ? fallen.shut : asleep && !move;
     const mine = frog === this.frog;
     if (legs === HIDING) return [{ y: z ?? y, draw: (ctx, time) => drawHiding(ctx, x, y, mine ? this.hidden : 9, style, DRESSES[style.dress] ?? DRESSES[0], time, calm.matches) }];
     const out = mine && this.leapt < LEAP && !calm.matches ? 1 - this.leapt / LEAP : 0;
@@ -931,7 +965,7 @@ class Game implements Player {
     const squash = !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
     return [
       {
-        y: (z ?? y) + (flying ? 60 : 0),
+        y: (move ? Math.max(z ?? atY, atY + move.y) + 1 : z ?? y) + (flying ? 60 : 0),
         draw: (ctx, time) => {
           const behind = swing?.dir === 'up';
           const [sx, sy] = [this.snap(x), this.snap(y - out * 30 - Math.sin(out * Math.PI) * 26 - (up > 0.5 ? up + (calm.matches ? 0 : Math.sin(time * 5) * 1.5) : 0))];
@@ -940,9 +974,15 @@ class Game implements Player {
           if (swing && behind) this.tool(ctx, swing, x, y);
           ctx.save();
           ctx.translate(sx, sy);
+          if (fallen) {
+            const wide = 8 + Math.round(fallen.over * 12);
+            ctx.fillStyle = 'rgb(70 30 70 / .22)';
+            ctx.fillRect(-wide, -2, wide * 2, 4);
+            ctx.translate(-20 * fallen.over, -4 * fallen.over + fallen.sink - fallen.bump);
+            ctx.rotate(fallen.angle);
+          }
           drawWear(ctx, style.wear, dir, pace, cut, time, 'back', flying);
-          if (floored) { ctx.translate(-20, -4); ctx.rotate(Math.PI / 2); }
-          drawArtist(ctx, 0, 0, dir, pace, asleep || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5 && !floored);
+          drawArtist(ctx, 0, 0, dir, pace, shut || (time + blink) % 4.1 < 0.13, DRESSES[style.dress] ?? DRESSES[0], cut, up < 0.5 && !fallen);
           drawWear(ctx, style.wear, dir, pace, cut, time, 'front', flying);
           ctx.restore();
           if (swing && !behind) this.tool(ctx, swing, x, y);

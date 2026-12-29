@@ -105,7 +105,8 @@ export const GOALS = [
 const DAWN = 7 * 60;
 const LATE = 26 * 60;
 const BEDTIME = 20 * 60;
-const LOOK_POT = 600;
+const LOOK_FIRST = 50;
+const LOOK_SPREAD = 300;
 export const KEY = 'ashleymc-home';
 
 interface State {
@@ -216,7 +217,7 @@ export class Life {
   get goal() {
     if (this.inCafe && this.s.done.includes('cafe') && this.tale.hint) return this.tale.hint;
     const next = GOALS.find(([id]) => !this.s.done.includes(id))?.[1];
-    if (next === GOALS[0][1]) return `${next}, ${this.pieces.filter((id) => this.s.seen.includes(id)).length} of ${this.pieces.length}`;
+    if (next === GOALS[0][1]) return `${next}, ${this.pieces.filter((id) => this.s.seen.includes(id)).length} of ${this.pieces.length}, next +${short(this.nextLook)}`;
     if (next || !this.unlooked.length) return next;
     return `Paintings today ${this.pieces.length - this.unlooked.length} of ${this.pieces.length}`;
   }
@@ -397,8 +398,14 @@ export class Life {
   }
   get unlooked() { return this.pieces.filter((id) => !this.s.looked.includes(id)); }
   shines(piece: string) { return !this.s.looked.includes(piece); }
-  // One day of looking pays about a tenth of everything ever sold, and the last painting doubles it.
-  get lookPay() { return Math.ceil((LOOK_POT + this.s.made * 0.1) / Math.max(1, this.pieces.length)); }
+  // Each painting in a day pays a fixed multiple of the one before, up to about 300 times the first.
+  lookPay(nth: number) {
+    const n = Math.max(1, this.pieces.length);
+    const grow = Math.min(2, LOOK_SPREAD ** (1 / Math.max(1, n - 1)));
+    const share = (this.s.made * 0.3 * (grow - 1)) / (grow ** n - 1);
+    return Math.round((LOOK_FIRST + share) * grow ** (nth - 1));
+  }
+  get nextLook() { return this.unlooked.length ? this.lookPay(this.pieces.length - this.unlooked.length + 1) : 0; }
   look(piece: string) {
     if (!this.shines(piece)) return { coins: 0, all: false, streak: 0 };
     this.s.looked.push(piece);
@@ -406,7 +413,7 @@ export class Life {
     if (this.pieces.every((id) => this.s.seen.includes(id))) this.finish('look');
     const all = !this.unlooked.length;
     const streak = this.pieces.length - this.unlooked.length;
-    const coins = Math.round(this.lookPay * (0.9 + Math.min(streak, 20) * 0.1)) + (all ? this.lookPay * this.pieces.length : 0);
+    const coins = this.lookPay(streak);
     this.earn(coins);
     if (this.pieces.every((id) => this.s.seen.includes(id))) this.secret('paintings');
     return { coins, all, streak };

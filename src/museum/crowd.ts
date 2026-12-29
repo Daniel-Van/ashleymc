@@ -13,6 +13,7 @@ export interface Said { what: Emote; t: number }
 export interface Body {
   x: number; y: number; z?: number; dir: Dir; step: number; cut?: number; asleep: boolean; blink: number;
   style: Style; swing: Swing | null; frog: Pet; hop: number; said: Said | null; flying: boolean; big?: boolean;
+  drop: number; glide?: { x: number; y: number; k: number; down: boolean };
 }
 
 export const newPet = (x: number, y: number, dir: Dir, dx = -17, dy = 13): Pet => ({ x: x + dx, y: y + dy, dir, walked: 0, still: 0, trail: [[x, y]] });
@@ -51,7 +52,8 @@ export function followPet(pet: Pet, x: number, y: number, speed: number, hurry: 
 
 class Guest implements Body {
   x: number; y: number; z?: number; dir: Dir; step = 0; cut?: number; asleep = false; blink = Math.random() * 4;
-  swing: Swing | null = null; hop = 0; said: Said | null = null;
+  swing: Swing | null = null; hop = 0; said: Said | null = null; glide?: Body['glide'];
+  drop = 99;
   frog: Pet; style: Style; place: Place; seated = false; flying = false;
   private walked = 0;
   private ahead: { due: number; at: Stance }[] = [];
@@ -61,6 +63,7 @@ class Guest implements Body {
     this.x = at.x; this.y = at.y; this.dir = at.dir; this.place = at.place;
     this.frog = newPet(at.x, at.y, at.dir);
     this.settle(at);
+    this.drop = 99;
   }
 
   private settle(at: Stance) {
@@ -68,6 +71,7 @@ class Guest implements Body {
     this.seated = at.cut > 0;
     this.cut = at.cut || undefined;
     this.z = this.seated ? at.z : undefined;
+    if (at.asleep && !at.cut && !this.asleep) this.drop = 0;
     this.asleep = at.asleep;
     this.flying = at.flying;
     if (at.place !== this.place) { this.place = at.place; this.frog = newPet(at.x, at.y, at.dir, 0, at.dir === 'up' ? LEASH : -LEASH); }
@@ -93,6 +97,7 @@ class Guest implements Body {
     const went = Math.hypot(this.x - px, this.y - py);
     this.walked += went;
     this.step = went > 0.05 ? Math.floor(this.walked / 9) % 4 : 0;
+    this.drop += dt;
     if (this.swing && (this.swing.t += dt) > SWING) this.swing = null;
     if (this.said && (this.said.t += dt) > 2.4) this.said = null;
     followPet(this.frog, this.x, this.y, speed, went / dt > speed * 1.2 ? 2 : 1.35, dt);

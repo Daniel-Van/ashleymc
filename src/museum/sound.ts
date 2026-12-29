@@ -88,6 +88,19 @@ export function play(name: Name) {
   SOUNDS[name]();
 }
 
+const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
+export function climb(step: number, streak: number, big: boolean) {
+  if (!audio || !on || audio.state !== 'running') return;
+  const up = 2 ** (Math.min(Math.max(streak, 1) - 1, 12) / 12);
+  const f = 330 * up * 2 ** (CLIMB[Math.min(step, 11)] / 12);
+  const loud = 0.035 + step * 0.006;
+  note(f, 0, 0.16, loud * 1.4);
+  if (!big) return;
+  note(f * 2, 0.03, 0.1, loud * 0.4, 'square');
+  noise(700 + step * 330, 0, 0.1, 0.02 + step * 0.006, 0.8);
+  if (step % 2 === 0) note(70 + step * 4, 0, 0.12, 0.16, 'sine', 0.7);
+}
+
 export function prize(streak: number, all: boolean) {
   if (!audio || !on || audio.state !== 'running') return;
   const up = 2 ** (Math.min(streak - 1, 12) / 12);

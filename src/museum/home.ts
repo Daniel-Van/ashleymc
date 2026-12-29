@@ -4,7 +4,7 @@ import { LINE, blob, blobs } from './critters';
 import { DRAW } from './wire';
 import { HOME_PLACES, furnisher, planRooms } from './rooms';
 import {
-  T, WALL, bench, box, cat, downDoor, drawDoorway, drawFloor, drawTiles, drawLintel, drawRug, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, shine, sprite, stand, stool,
+  T, WALL, bench, box, cat, downDoor, drawDoorway, drawFloor, drawTiles, drawLintel, drawOpening, drawRug, drawStrip, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, shine, sprite, stand, stool,
   type MuseumData, type Player, type Spot, type World,
 } from './kit';
 import { drawSketch } from './sketch';
@@ -425,23 +425,10 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
     world.under.push((c, t) => life.shines(piece.id) && shine(c, hit, t + i * 0.7));
   });
 
-  const strip = (cx: number, from: number, to: number) => {
-    px(ctx, LINE, cx * T, from, T, to - from);
-    px(ctx, '#f6dea9', cx * T + 2, from, T - 4, to - from);
-    px(ctx, '#d6b898', cx * T + T - 5, from, 3, to - from);
-  };
+  const strip = (cx: number, from: number, to: number) => drawStrip(ctx, cx, from, to);
   strip(0, (back - WALL - BACK) * T, rows * T);
   strip(COLS - 1, 0, rows * T);
-  const opening = (cx: number, top: number, bottom: number) => {
-    strip(cx, top * T, bottom * T);
-    const y = (top + WALL) * T;
-    drawFloor(ctx, cx * T, y, T, 3 * T, cx);
-    px(ctx, LINE, cx * T, y - 48, T, 48);
-    px(ctx, '#e3cdb1', cx * T + 1, y - 47, T - 2, 46);
-    px(ctx, '#f6dea9', cx * T + 1, y - 12, T - 2, 11);
-    px(ctx, LINE, cx * T, y + 3 * T, T, 2);
-    fill(0, cx * T, y, T, 3 * T);
-  };
+  const opening = (cx: number, top: number, bottom: number) => { drawOpening(ctx, cx, top, bottom); fill(0, cx * T, (top + WALL) * T, T, 3 * T); };
   plan.forEach((rooms, i) => {
     const top = back - (i + 2) * (WALL + BACK);
     rooms.forEach((_, k) => { if (k < rooms.length - 1) opening(38 - k * 19, top, top + WALL + BACK); else strip(38 - k * 19, top * T, (top + WALL + BACK) * T); });

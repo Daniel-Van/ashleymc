@@ -59,7 +59,7 @@ const CHARMS: Record<string, Paint> = {
   berrykey(c, x, y) { px(c, '#efc04a', x, y - 4, 1, 3); px(c, LINE, x - 3, y - 2, 7, 5); px(c, LINE, x - 2, y + 3, 5, 1); px(c, '#6fae6b', x - 2, y - 1, 5, 1); px(c, '#e8566d', x - 2, y, 5, 2); px(c, '#e8566d', x - 1, y + 2, 3, 1); },
 };
 
-const balloon: Paint = (c, x, y) => {
+export const balloon: Paint = (c, x, y) => {
   blobs(c, [[x - 3, y - 2, 3, 3, '#f0607c'], [x + 3, y - 2, 3, 3, '#f0607c'], [x, y + 1, 5, 3, '#f0607c'], [x, y + 4, 2, 2, '#f0607c']]);
   px(c, '#ffc0cc', x - 5, y - 4, 2, 2); px(c, LINE, x - 1, y + 7, 3, 2);
 };
