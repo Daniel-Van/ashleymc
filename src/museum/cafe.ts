@@ -1,7 +1,7 @@
 import { pixelText, px, sheet, type Ctx, type Dir } from './art';
 import { LINE, blob, drawCritter } from './critters';
 import { icon } from './items';
-import { T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, plant, shadow, sprite, stand, stool, type Spot, type World } from './kit';
+import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, plant, shadow, sprite, stand, stool, type Spot, type World } from './kit';
 import type { Life } from './life';
 import { drawPerson, type Mood, type Who } from './people';
 import { play } from './sound';
@@ -14,7 +14,6 @@ const AISLE = 170;
 const PACE = 62;
 const GLASS = [262, 12, 190, 52] as const;
 const PEOPLE: Who[] = ['Mina', 'Grace', 'Theo', 'Wren'];
-const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 
 interface Stand { at: [number, number]; dir: Dir; via?: [number, number][]; cut?: number; ask?: [number, number] }
 const door: [number, number][] = [[MID, AISLE], [MID, 296]];

@@ -4,6 +4,7 @@ import { LINE, blob, blobs, drawCritter, type Kind } from './critters';
 import type { Place } from './wire';
 
 export const T = 16;
+export const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 
 export interface Piece { id: string; title: string; alt: string; series: string; facts: string[]; text: string[]; ratio: number; small: string; full: string; href: string }
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }

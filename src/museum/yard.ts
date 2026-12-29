@@ -1,7 +1,7 @@
 import { gardenTree, px, random, sheet, type Ctx } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { icon } from './items';
-import { T, bench, box, heart, inView, shadow, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
+import { CALM, T, bench, box, heart, inView, shadow, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
 import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
 import { cropRows, drawBed, drawTilled } from './soil';
@@ -81,6 +81,20 @@ function drawCafe(ctx: Ctx, x: number, foot: number) {
     px(ctx, LINE, x + side - 22, foot - 74, 44, 10); for (let k = 0; k < 7; k++) px(ctx, k % 2 ? '#fffaf0' : '#c9566f', x + side - 21 + k * 6, foot - 73, 6, 8);
   }
 }
+
+const cambodia = () => sprite(50, 34, (c) => {
+  px(c, LINE, 0, 0, 50, 34); px(c, '#032ea1', 1, 1, 48, 32); px(c, '#e00025', 1, 9, 48, 16);
+  const temple = (x: number, y: number, w: number, h: number) => { px(c, LINE, 25 - w / 2 + x - 1, y - 1, w + 2, h + 2); };
+  const stone = (x: number, y: number, w: number, h: number) => px(c, '#fff', 25 - w / 2 + x, y, w, h);
+  const parts: [number, number, number, number][] = [
+    [0, 10, 2, 2], [0, 12, 4, 2], [0, 14, 6, 5], [-9, 13, 2, 1], [-9, 14, 4, 5], [9, 13, 2, 1], [9, 14, 4, 5], [0, 18, 24, 2], [0, 20, 28, 2], [0, 22, 32, 2],
+  ];
+  for (const part of parts) temple(...part);
+  for (const part of parts) stone(...part);
+  for (const x of [-9, 0, 9]) px(c, LINE, 24 + x, 16, 2, 2);
+  px(c, LINE, 24, 20, 2, 4);
+  for (const [y, w] of [[20, 24], [22, 28]]) { px(c, '#b9bccb', 25 - w / 2, y, w / 2 - 2, 1); px(c, '#b9bccb', 27, y, w / 2 - 2, 1); }
+});
 
 export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
   const wide = COLS * T;
@@ -331,6 +345,22 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   world.things.push(bench(seat[0] - 24, seat[1], '#9aca99'));
   block(35.8, 20.6, 3, 0.4);
   world.spots.push({ x: seat[0], y: seat[1] + 11, hit: [seat[0] - 24, seat[1] - 16, 48, 18], label: 'Sit by the pond', marker: [seat[0], seat[1] - 34], reach: 26, use(p) { p.rest({ x: seat[0], y: seat[1] - 3, z: seat[1] + 1, dir: 'down', cut: 36, off: [seat[0], seat[1] + 12] }); if (life.night > 0.6) life.secret('fireflies'); } });
+
+  const [poleX, poleY] = [19.8 * T, 11.9 * T];
+  const flag = cambodia();
+  world.things.push({
+    y: poleY,
+    draw(c, t) {
+      shadow(c, poleX - 7, poleY, 14);
+      px(c, LINE, poleX - 2, poleY - 82, 4, 82); px(c, '#fffaf0', poleX - 1, poleY - 81, 2, 80);
+      blob(c, poleX, poleY - 83, 3, 3, LINE); blob(c, poleX, poleY - 83, 2, 2, '#efc04a');
+      for (let i = 0; i < flag.width; i += 2) {
+        const lift = CALM.matches ? 0 : Math.round(Math.sin(t * 3 - i / 7) * (i / flag.width) * 2.4);
+        c.drawImage(flag, flag.width - 2 - i, 0, 2, flag.height, poleX - 4 - i, poleY - 78 + lift, 2, flag.height);
+      }
+    },
+  });
+  block(19, 11);
 
   const mail = [25.6 * T, 13 * T];
   world.things.push({
