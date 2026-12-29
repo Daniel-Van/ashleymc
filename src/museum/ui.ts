@@ -32,7 +32,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
   const title = panel.querySelector('h2')!;
   const purse = panel.querySelector<HTMLElement>('.purse')!;
   const touch = matchMedia('(pointer: coarse)').matches;
-  const room = () => (innerWidth < 640 ? 5 : 8);
+  const room = () => (innerWidth < 370 ? 4 : innerWidth < 640 ? 5 : 8);
 
   const slot = (id: ItemId, pick: () => void) => {
     const n = life.count(id);

@@ -217,9 +217,9 @@ export class Life {
   get goal() {
     if (this.inCafe && this.s.done.includes('cafe') && this.tale.hint) return this.tale.hint;
     const next = GOALS.find(([id]) => !this.s.done.includes(id))?.[1];
-    if (next === GOALS[0][1]) return `${next}, ${this.pieces.filter((id) => this.s.seen.includes(id)).length} of ${this.pieces.length}, next +${short(this.nextLook)}`;
+    if (next === GOALS[0][1]) return `${next}, ${this.pieces.filter((id) => this.s.seen.includes(id)).length} of ${this.pieces.length}${this.lure}`;
     if (next || !this.unlooked.length) return next;
-    return `Paintings today ${this.pieces.length - this.unlooked.length} of ${this.pieces.length}`;
+    return `Paintings today ${this.pieces.length - this.unlooked.length} of ${this.pieces.length}${this.lure}`;
   }
 
   get night() { return Math.max(0, Math.min(1, (this.s.minute - 18 * 60) / 120)); }
@@ -405,6 +405,7 @@ export class Life {
     const share = (this.s.made * 0.3 * (grow - 1)) / (grow ** n - 1);
     return Math.round((LOOK_FIRST + share) * grow ** (nth - 1));
   }
+  get lure() { return this.nextLook ? `, next +${short(this.nextLook)}` : ''; }
   get nextLook() { return this.unlooked.length ? this.lookPay(this.pieces.length - this.unlooked.length + 1) : 0; }
   look(piece: string) {
     if (!this.shines(piece)) return { coins: 0, all: false, streak: 0 };
