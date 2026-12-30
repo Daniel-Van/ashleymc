@@ -1,4 +1,4 @@
-export const CROPS = ['strawberry', 'carrot', 'tomato', 'pumpkin', 'tulip', 'sunflower', 'melon', 'starfruit', 'moonflower'] as const;
+export const CROPS = ['carrot', 'tulip', 'strawberry', 'tomato', 'pumpkin', 'sunflower', 'rice', 'melon', 'dragonfruit', 'starfruit', 'moonflower', 'goldlotus'] as const;
 export type CropId = (typeof CROPS)[number];
 export type Chore = 'dig' | 'plant' | 'water' | 'pick';
 export interface Plot { crop?: CropId; stage: number; left: number; wet: boolean; pace?: number; auto?: boolean; gold?: boolean }
@@ -10,8 +10,8 @@ export const BEDS: Bed[] = [{ cx: 4, cy: 14, w: 8, h: 4 }, { cx: 5, cy: 29, w: 1
 export const RIPE = 3;
 export const TOP_PACE = 5;
 const FALLOW = 600;
-const REGROWS: CropId[] = ['strawberry', 'tomato', 'starfruit'];
-const STAGE: Record<CropId, number> = { carrot: 14, tulip: 16, tomato: 16, strawberry: 18, pumpkin: 20, sunflower: 26, melon: 34, starfruit: 44, moonflower: 60 };
+const REGROWS: CropId[] = ['strawberry', 'tomato', 'dragonfruit', 'starfruit'];
+const STAGE: Record<CropId, number> = { carrot: 14, tulip: 16, tomato: 16, strawberry: 18, pumpkin: 20, sunflower: 24, rice: 26, melon: 32, dragonfruit: 36, starfruit: 44, moonflower: 52, goldlotus: 60 };
 
 export const inSoil = (x: number, y: number) => BEDS.some(({ cx, cy, w, h }) => x >= cx && y >= cy && x < cx + w && y < cy + h);
 const stageTime = (plot: Plot) => (plot.crop ? STAGE[plot.crop] / (plot.pace ?? 1) : FALLOW);

@@ -144,6 +144,7 @@ export function drawCritter(ctx: Ctx, kind: Kind, x: number, y: number, dir: Dir
 
 const HAIR = '#4c3430';
 const HAIR_LIGHT = '#785448';
+const PART = [0, 1, 2, 3, 4, 5, 7, 8];
 const FACE = '#f3cbaa';
 export type Dress = { main: string; shade: string };
 
@@ -185,8 +186,8 @@ function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress):
     dress();
     blobs(ctx, [[15, 14, 9, 9, HAIR], [9, 22, 3, 7, HAIR], [8, 29, 2, 2, HAIR]]);
     blob(ctx, 19, 18, 5, 6, FACE);
-    blob(ctx, 18, 10, 5, 2, HAIR);
-    blob(ctx, 13, 17, 2, 7, HAIR);
+    px(ctx, FACE, 19, 10, 3); px(ctx, FACE, 18, 11, 5); px(ctx, FACE, 17, 12, 7, 5);
+    blob(ctx, 14, 11, 3, 3, HAIR); blob(ctx, 13, 18, 2, 8, HAIR); px(ctx, HAIR, 15, 14, 1, 5);
     strand(ctx, 8, 19, 1);
     px(ctx, HAIR_LIGHT, 12, 7, 6);
     if (blink) px(ctx, LINE, 20, 18, 3);
@@ -205,10 +206,12 @@ function artist(dir: Dir, step: number, blink: boolean, { main, shade }: Dress):
     blobs(ctx, [[8, 28, 1, 2, HAIR], [24, 28, 1, 2, HAIR]]);
     px(ctx, HAIR, 6, 22, 4, 6); px(ctx, HAIR, 23, 22, 4, 6);
     blob(ctx, 16, 18, 8, 7, FACE);
-    blob(ctx, 11, 11, 5, 2, HAIR); blob(ctx, 21, 11, 5, 2, HAIR);
-    px(ctx, HAIR, 7, 13, 2, 8); px(ctx, HAIR, 24, 13, 2, 8);
+    px(ctx, HAIR, 8, 11, 17, 5);
+    PART.forEach((half, i) => px(ctx, FACE, 16 - half, 9 + i, half * 2 + 1));
+    px(ctx, HAIR_LIGHT, 16, 5, 1, 3);
+    px(ctx, HAIR, 7, 14, 2, 10); px(ctx, HAIR, 24, 14, 2, 10); px(ctx, HAIR, 9, 19, 1, 6); px(ctx, HAIR, 23, 19, 1, 6); px(ctx, HAIR, 10, 23, 1, 2); px(ctx, HAIR, 22, 23, 1, 2); px(ctx, HAIR, 11, 25, 2); px(ctx, HAIR, 20, 25, 2);
     strand(ctx, 7, 20, 1); strand(ctx, 25, 20, -1);
-    px(ctx, HAIR_LIGHT, 10, 7, 4); px(ctx, HAIR_LIGHT, 19, 7, 4);
+    for (const [dx, dy] of [[3, 8], [5, 10], [7, 13]]) { px(ctx, HAIR_LIGHT, 16 - dx - 1, dy, 2, 1); px(ctx, HAIR_LIGHT, 16 + dx, dy, 2, 1); }
     for (const eye of [10, 19]) {
       if (blink) px(ctx, LINE, eye, 18, 4);
       else bigEye(ctx, eye, 15, '#8a5a48');

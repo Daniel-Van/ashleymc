@@ -78,6 +78,21 @@ const ICONS: Record<string, (c: Ctx) => void> = {
     px(c, LINE, 7, 9, 3, 8); px(c, '#4d8a7a', 8, 10, 1, 7); px(c, LINE, 2, 11, 5, 4); px(c, '#6fae9b', 3, 12, 3, 2);
     blobs(c, [[4, 6, 3, 2, '#cfd8ff'], [12, 6, 3, 2, '#cfd8ff'], [8, 3, 2, 2, '#e8ecff'], [8, 9, 2, 2, '#aebcf5'], [8, 6, 3, 2, '#ffffff']]); px(c, '#fff1ab', 7, 5, 3, 3);
   },
+  rice(c) {
+    blobs(c, [[8, 6, 5, 3, '#fffdf6']]); px(c, '#f1e6d2', 5, 7, 7, 1); for (const [x, y] of [[6, 4], [9, 5], [11, 6]]) px(c, '#ffffff', x, y, 2, 1);
+    px(c, LINE, 1, 8, 15, 5); px(c, LINE, 3, 12, 11, 3); px(c, LINE, 5, 14, 7, 2); px(c, '#6f8fd0', 2, 9, 13, 3); px(c, '#6f8fd0', 4, 12, 9, 2); px(c, '#a9c0ec', 2, 9, 13, 1); px(c, '#fffaf4', 5, 11, 2, 1); px(c, '#fffaf4', 10, 11, 2, 1);
+  },
+  dragonfruit(c) {
+    blobs(c, [[8, 9, 5, 6, '#e8568f']]); blob(c, 9, 9, 3, 4, '#fffaf4');
+    for (const [x, y] of [[8, 7], [10, 8], [8, 10], [11, 11], [9, 12], [9, 5]]) px(c, LINE, x, y);
+    for (const [x, y] of [[2, 5], [1, 9], [3, 13]]) { px(c, LINE, x, y, 4, 3); px(c, '#9ad089', x + 1, y + 1, 2, 1); }
+    px(c, LINE, 5, 0, 3, 4); px(c, '#9ad089', 6, 1, 1, 3); px(c, LINE, 9, 0, 3, 4); px(c, '#6fae6b', 10, 1, 1, 3); px(c, '#f8a3c4', 5, 6, 1, 3);
+  },
+  goldlotus(c) {
+    blobs(c, [[3, 10, 2, 2, '#efc04a'], [13, 10, 2, 2, '#efc04a'], [5, 7, 2, 4, '#ffd95a'], [11, 7, 2, 4, '#ffd95a'], [8, 7, 2, 5, '#fff0a8']]);
+    px(c, '#fffbe0', 7, 4, 1, 5); px(c, '#c98a22', 4, 12, 9, 1); px(c, '#fffbe0', 5, 5, 1, 3);
+    px(c, LINE, 1, 13, 15, 3); px(c, LEAF, 2, 14, 13, 1); px(c, '#ffffff', 14, 2, 1, 3); px(c, '#ffffff', 13, 3, 3, 1);
+  },
   apple(c) { blobs(c, [[6, 9, 4, 4, '#e8606a'], [10, 9, 4, 4, '#e8606a']]); blob(c, 5, 8, 1, 2, '#f8a3a3'); px(c, LINE, 7, 1, 2, 5); px(c, LINE, 9, 1, 5, 4); px(c, LEAF_LIGHT, 10, 2, 3, 2); },
   egg(c) { blobs(c, [[8, 9, 4, 5, '#fbeedb']]); blob(c, 6, 7, 1, 2, '#ffffff'); px(c, '#e7cfb4', 6, 13, 5); },
   milk(c) {
@@ -116,6 +131,9 @@ Object.assign(ICONS, {
   'big-can'(c) { shrink(c, 'can', -1, 3, 14); arrow(c, 12, 1, '#86d06f'); },
   pace(c) { px(c, LINE, 4, 7, 3, 9); px(c, LEAF, 5, 8, 1, 7); blobs(c, [[3, 6, 2, 2, LEAF_LIGHT], [8, 5, 2, 2, LEAF_LIGHT]]); px(c, LINE, 1, 14, 9, 3); px(c, '#a57352', 2, 15, 7, 1); for (const [x, y, w] of [[13, 1, 3], [12, 3, 3], [11, 5, 5], [13, 7, 2], [12, 9, 2], [11, 11, 2]]) px(c, LINE, x - 1, y - 1, w + 2, 4); for (const [x, y, w] of [[13, 1, 3], [12, 3, 3], [11, 5, 5], [13, 7, 2], [12, 9, 2], [11, 11, 2]]) px(c, '#f7d154', x, y, w, 2); },
   lucky(c) { px(c, LINE, 8, 9, 3, 7); px(c, LEAF, 9, 9, 1, 6); blobs(c, [[5, 4, 2, 2, LEAF], [11, 4, 2, 2, LEAF], [5, 9, 2, 2, LEAF], [11, 9, 2, 2, LEAF]]); for (const [x, y] of [[4, 3], [10, 3], [4, 8], [10, 8]]) px(c, '#b6dd90', x, y, 2, 1); px(c, LEAF_LIGHT, 7, 6, 3, 2); },
+  golden(c) { shrink(c, 'carrot', -1, 1, 15); c.globalCompositeOperation = 'source-atop'; px(c, 'rgb(255 205 60 / .62)', 0, 0, 17, 17); c.globalCompositeOperation = 'source-over'; for (const [x, y] of [[13, 4], [14, 12]]) { px(c, '#fff0a8', x, y - 2, 1, 5); px(c, '#fff0a8', x - 2, y, 5, 1); } },
+  orders(c) { shrink(c, 'order', -1, 2, 14); arrow(c, 12, 1, '#86d06f'); },
+  jar(c) { px(c, LINE, 3, 1, 11, 4); px(c, '#c48f63', 4, 2, 9, 2); px(c, LINE, 2, 4, 13, 13); px(c, '#d5f0ee', 3, 5, 11, 11); px(c, '#efc04a', 3, 10, 11, 6); px(c, '#ffd95a', 3, 9, 4, 2); px(c, '#ffd95a', 9, 8, 4, 3); for (const [x, y] of [[5, 12], [9, 13], [11, 11]]) px(c, '#fff1ab', x, y, 2, 1); px(c, '#ffffff', 4, 6, 1, 8); },
   wide(c) { for (const x of [0, 6, 12]) { px(c, LINE, x, 11, 5, 6); px(c, '#a57352', x + 1, 12, 3, 4); } c.drawImage(icon('hoe'), 0, 0, 17, 17, 3, -1, 13, 13); },
   auto(c) { px(c, LINE, 7, 8, 3, 8); px(c, '#b9c4d8', 8, 8, 1, 7); px(c, LINE, 4, 14, 9, 3); px(c, '#94a2bd', 5, 15, 7, 1); px(c, LINE, 5, 5, 7, 4); px(c, '#5b9bd0', 6, 6, 5, 2); for (const [x, y] of [[1, 6], [3, 2], [8, 0], [13, 2], [15, 6]]) { px(c, LINE, x - 1, y - 1, 3, 4); px(c, '#8acad2', x, y, 1, 2); } },
   land(c) { px(c, LINE, 0, 11, 17, 6); px(c, '#86bc7c', 1, 12, 15, 2); px(c, '#a57352', 1, 14, 15, 2); px(c, LINE, 7, 7, 3, 6); px(c, '#c48f63', 8, 7, 1, 5); px(c, LINE, 2, 1, 13, 7); px(c, '#fff4d8', 3, 2, 11, 5); coin(c, 8, 4, 1); },
@@ -178,6 +196,19 @@ function plantSprite(crop: CropId, stage: number) {
     blobs(c, [[12, y - 6, 2, 3, LEAF], [7, y - 11, 3, 3, LEAF], [17, y - 11, 3, 3, LEAF], [12, y - 14, 3, 4, LEAF_LIGHT]]);
     for (const [dx, dy] of [[6, -12], [17, -13], [8, -9], [15, -9]]) px(c, LEAF_LIGHT, dx, y + dy, 2, 1);
     for (const [dx, dy] of [[11, -16], [13, -13], [11, -11]]) px(c, LEAF, dx, y + dy, 1, 2);
+  } else if (crop === 'rice') {
+    for (const [dx, tall] of [[6, 13], [9, 17], [12, 19], [15, 17], [18, 13]]) { px(c, LINE, dx - 1, y - tall, 3, tall + 1); px(c, dx % 2 ? LEAF_LIGHT : LEAF, dx, y - tall + 1, 1, tall - 1); }
+    if (stage === RIPE) for (const [dx, tall] of [[5, 15], [9, 20], [13, 22], [17, 18], [20, 13]]) { blob(c, dx, y - tall + 2, 2, 3, LINE); blob(c, dx, y - tall + 2, 1, 2, '#f3d27a'); px(c, '#fff1c4', dx, y - tall + 1); }
+  } else if (crop === 'dragonfruit') {
+    px(c, LINE, 10, y - 14, 5, 15); px(c, '#4f8f58', 11, y - 13, 3, 13);
+    for (const [dx, dy, h] of [[4, -13, 7], [8, -18, 6], [14, -18, 6], [18, -13, 7]]) { px(c, LINE, dx - 1, y + dy - 1, 4, h + 2); px(c, LEAF, dx, y + dy, 2, h); px(c, LEAF_LIGHT, dx, y + dy, 1, h - 1); }
+    if (stage === RIPE) for (const [dx, dy] of [[0, -11], [15, -11], [8, -26]]) c.drawImage(icon('dragonfruit'), 0, 0, 17, 17, dx, y + dy, 9, 9);
+    else for (const [dx, dy] of [[4, -7], [18, -7], [11, -19]]) px(c, '#fffaf4', dx, y + dy, 2, 2);
+  } else if (crop === 'goldlotus') {
+    blob(c, 12, y - 2, 11, 3, '#6aa9c9'); px(c, '#a9d5de', 5, y - 4, 6, 1);
+    blobs(c, [[6, y - 2, 4, 1, LEAF], [18, y - 1, 4, 1, LEAF_LIGHT]]); px(c, LINE, 11, y - 10, 3, 9); px(c, LEAF, 12, y - 10, 1, 8);
+    if (stage === RIPE) c.drawImage(icon('goldlotus'), 0, 0, 17, 13, 4, y - 21, 17, 13);
+    else blobs(c, [[12, y - 11, 2, 3, '#efc04a']]);
   } else if (crop === 'sunflower' || crop === 'moonflower') {
     const stem = crop === 'sunflower' ? LEAF : '#4d8a7a';
     px(c, LINE, 11, y - 16, 3, 17); px(c, stem, 12, y - 15, 1, 15);

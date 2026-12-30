@@ -1,4 +1,4 @@
-type Name = 'step' | 'dig' | 'plant' | 'water' | 'fill' | 'pick' | 'coin' | 'cook' | 'door' | 'soft' | 'page' | 'flush' | 'splash' | 'no' | 'morning' | 'eat' | 'fly' | 'teleport' | 'secret' | 'gold' | 'jackpot' | 'hire' | 'grand';
+type Name = 'step' | 'dig' | 'plant' | 'water' | 'fill' | 'pick' | 'coin' | 'cook' | 'door' | 'soft' | 'page' | 'flush' | 'gurgle' | 'burp' | 'splash' | 'no' | 'morning' | 'eat' | 'fly' | 'teleport' | 'secret' | 'gold' | 'jackpot' | 'hire' | 'grand';
 
 const KEY = 'ashleymc-sound';
 let audio: AudioContext | null = null;
@@ -70,6 +70,8 @@ const SOUNDS: Record<Name, () => void> = {
   soft: () => note(660, 0, 0.09, 0.09, 'sine', 1.2),
   page: () => noise(3000, 0, 0.16, 0.1, 0.6),
   flush: () => { noise(700, 0, 0.9, 0.22, 0.7); note(300, 0, 0.8, 0.06, 'sine', 0.4); },
+  gurgle: () => { for (let i = 0; i < 6; i++) note(110 + Math.random() * 90, i * 0.11, 0.12, 0.14, 'sine', 1.7); },
+  burp: () => { note(95, 0, 0.5, 0.2, 'sawtooth', 0.6); noise(260, 0, 0.6, 0.3, 0.7); for (let i = 0; i < 12; i++) noise(500 + Math.random() * 500, 0.1 + i * 0.13, 0.08, 0.14, 2); },
   splash: () => { noise(1200, 0, 0.35, 0.2, 0.8); note(300, 0.05, 0.2, 0.1, 'sine', 2); },
   no: () => { note(220, 0, 0.09, 0.12); note(180, 0.1, 0.12, 0.12); },
   morning: () => [392, 523, 587, 784].forEach((f, i) => note(f, i * 0.16, 0.4, 0.12)),

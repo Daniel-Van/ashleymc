@@ -1,11 +1,11 @@
-import { px, type Dir } from './art';
+import { pixelText, px, textWidth, type Ctx, type Dir } from './art';
 import { LINE, blobs, drawArtist, drawCritter } from './critters';
 import { FRIENDS, HUG, OFF, meeting, type Act } from './meet';
 import { CLOTHES, FROG_LAG, HIDING, LEAP, drawHiding } from './hamper';
 import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
 import { buildFarm } from './farmyard';
 import type { Chore } from './garden';
-import { GOLD_WORTH } from './farm';
+import { goldWorth } from './farm';
 import { buildDock } from './dock';
 import { buildCafe } from './cafe';
 import { buildGiftShop } from './giftshop';
@@ -17,6 +17,7 @@ import { Link } from './link';
 import { cafeMusic, play } from './sound';
 import { EMOTES, drawFrogWear, drawWear } from './wear';
 import type { Emote, Place, Stance, Style } from './wire';
+import { BATH, BED, POOP, drawBubbles, drawFoam } from './washroom';
 import { buildYard } from './yard';
 
 const SPEED = 98;
@@ -29,7 +30,16 @@ const outdoors = (place: Place) => place === 'garden' || place === 'farm';
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 const glide = (t: number) => 1 - (1 - t) ** 3;
 const SETTLE = 0.45;
+const PERCH = 0.5;
 const [SWAY, BUCKLE, LAND, STILL] = [1, 1.35, 1.9, 2.4];
+
+interface Perch { x: number; y: number; z: number }
+// The frog climbs into the bath and the bed with her.
+function perchOf({ x, y, z = y, cut }: { x: number; y: number; z?: number; cut?: number; asleep?: boolean }): Perch | null {
+  if (cut === BATH) return { x: x + 25, y: y - 7, z: z - 0.5 };
+  if (cut === BED) return { x: x + 9, y: y + 19, z: z + 2 };
+  return null;
+}
 
 function faint(t: number) {
   if (t < SWAY) return { angle: Math.sin(t * 7) * 0.1 * t, sink: 0, over: 0, bump: 0, shut: t % 0.5 > 0.28 };
@@ -76,6 +86,8 @@ const SPARKS: Record<Burst, { colors: string[]; up: number; fall: number; size: 
   dust: { colors: ['#fffaf0', '#e9ddcf', '#d8c9bd'], up: 16, fall: 6, size: 3 },
   coin: { colors: ['#efc04a', '#fff1ab', '#d39a2c'], up: 120, fall: 260, size: 3 },
   bubble: { colors: ['#ffffff', '#d5f0ee'], up: 22, fall: -20, size: 3 },
+  poop: { colors: [''], up: 150, fall: 230, size: 1 },
+  muck: { colors: ['#7a4f35', '#9a6a48', '#8acad2'], up: 95, fall: 260, size: 3 },
 };
 
 const readData = (): MuseumData => JSON.parse(document.getElementById('museum-data')!.textContent!);
@@ -108,6 +120,8 @@ class Game implements Player {
   private chore = '';
   private aim = '';
   private zoomies = 0;
+  private perch: Perch | null = null;
+  private perched = 0;
   private hop = 0;
   private flying = false;
   private lifted = 0;
@@ -172,7 +186,8 @@ class Game implements Player {
       this.drowse();
       this.update(dt);
       this.fly(dt);
-      if (!this.meet?.act) followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
+      if (this.worried) this.fret(dt);
+      else if (!this.meet?.act) followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
       this.crowd.update(dt, now / 1000, SPEED);
       this.twinkle(dt);
       this.link?.stand(this.stance());
@@ -199,7 +214,7 @@ class Game implements Player {
       this.setFlying(false);
       this.setPose({ x, y, z: y, dir: 'down', cut: 0, asleep: true, off: [x, y] });
       this.drop = calm.matches ? 99 : 0;
-      this.night = { t: calm.matches ? -2 : -3.8, slept: false };
+      this.night = { t: calm.matches ? -2 : -5.4, slept: false };
       return;
     }
     if (minute - this.yawned < 28) return;
@@ -222,7 +237,17 @@ class Game implements Player {
     if (this.hooks.day) this.life.changed();
     if (world.name === 'farm') this.life.finish('farm');
     this.zone = '';
+    if (world.name !== 'inside') this.shame();
     this.resize();
+  }
+
+  private shame() {
+    if (!this.life.dirty) return;
+    this.life.dirty = false;
+    this.tell('Disgusting.');
+    this.hop = 0.5;
+    play('gurgle');
+    this.hooks.did?.('unwashed');
   }
 
   private go(door: Door) {
@@ -426,14 +451,14 @@ class Game implements Player {
     if (!this.leapt) { this.burst('cloth', this.x, this.y - 42, 11); this.burst('heart', this.x, this.y - 54, 3); play('page'); play('soft'); this.callFrog(-17, 6); }
     this.leapt += dt;
   }
-  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(pose); this.night = { t: calm.matches ? 0 : -1.4, slept: false }; play('soft'); }
+  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(pose); this.night = { t: calm.matches ? 0 : -2.6, slept: false }; play('soft'); }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
   pop(item: string, from: [number, number]) { this.pops.push({ item, from, t: 0 }); }
   burst(kind: Burst, x: number, y: number, n = 6) {
     if (calm.matches && kind !== 'heart') return;
     const { colors, up, fall, size } = SPARKS[kind];
-    for (let i = 0; i < n; i++) this.bits.push({ art: kind === 'cloth' ? CLOTHES[Math.floor(Math.random() * CLOTHES.length)] : undefined, x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * (kind === 'cloth' ? 130 : 50), vy: -up * (0.5 + Math.random() * 0.7), fall, t: 0, color: colors[i % colors.length], size });
+    for (let i = 0; i < n; i++) this.bits.push({ art: kind === 'cloth' ? CLOTHES[Math.floor(Math.random() * CLOTHES.length)] : kind === 'poop' ? POOP : undefined, x: x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * (kind === 'cloth' ? 130 : kind === 'poop' ? 190 : kind === 'muck' ? 90 : 50), vy: -up * (0.5 + Math.random() * 0.7), fall, t: 0, color: colors[i % colors.length], size });
   }
 
   private fall(dt: number) {
@@ -444,7 +469,28 @@ class Game implements Player {
     if (past(LAND)) { this.burst('dust', this.x - 14, this.y - 2, 6); this.burst('dust', this.x + 16, this.y - 2, 8); this.hop = 0.5; play('dig'); }
   }
 
+  private get worried() { return Boolean(this.pose?.asleep && !this.pose.cut) && this.drop > LAND && !calm.matches; }
+  private fret(dt: number) {
+    const { frog } = this;
+    const a = (this.drop - LAND) * 2.4 + 2.6;
+    const [dx, dy] = [this.x - 8 + Math.cos(a) * 38 - frog.x, this.y + 6 + Math.sin(a) * 13 - frog.y];
+    const far = Math.hypot(dx, dy);
+    const move = Math.min(far, SPEED * 1.7 * dt);
+    if (far < 0.5) return;
+    frog.x += (dx / far) * move; frog.y += (dy / far) * move; frog.walked += move;
+    frog.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+  }
+
+  private climb(dt: number) {
+    const spot = this.pose && perchOf(this.pose);
+    if (spot) this.perch = spot;
+    const before = this.perched;
+    this.perched = calm.matches ? Number(Boolean(spot)) : Math.max(0, Math.min(1, before + ((spot && !this.shift ? 1 : spot ? 0 : -1) * dt) / PERCH));
+    if (before < 1 && this.perched === 1 && this.pose?.cut === BATH) { this.burst('water', this.perch!.x, this.perch!.y - 14, 8); this.burst('bubble', this.perch!.x, this.perch!.y - 16, 10); play('splash'); }
+  }
+
   private fly(dt: number) {
+    this.climb(dt);
     this.laundry(dt);
     this.fall(dt);
     if (this.shift && (this.shift.t += dt) > SETTLE) this.shift = null;
@@ -472,6 +518,7 @@ class Game implements Player {
     if (this.world !== home) this.setWorld(home);
     this.setPose(home.bed);
     this.shift = null;
+    this.perched = 1;
     this.cam = null;
     this.callFrog(-17, 26);
   }
@@ -521,7 +568,7 @@ class Game implements Player {
     const work = (at: string) => {
       const golden = this.life.plots[at]?.gold;
       const crop = this.life.work(at);
-      if (golden && crop) gold += GOLD_WORTH * Math.max(1, this.life.worth(crop));
+      if (golden && crop) gold += Math.round(goldWorth(this.life.level('golden')) * this.life.worth(crop));
       return crop;
     };
     const crop = work(cell);
@@ -806,6 +853,7 @@ class Game implements Player {
     if (this.holding && !this.swing && this.offered?.kind === this.chore && this.offered.cell) this.offered.run();
 
     const zone = this.world.name !== 'garden' && this.world.zones.find((z) => this.x >= z.x && this.x < z.x + z.w && this.y >= z.y && this.y < z.y + z.h);
+    if (zone && zone.title !== 'Washroom') this.shame();
     if (zone && zone.title !== this.zone) { this.zone = zone.title; this.hooks.room?.(zone.title); }
 
     if (this.flying && !this.canFly) this.toggleFlight();
@@ -995,12 +1043,17 @@ class Game implements Player {
       const y = from[1] + (this.y - 52 - from[1]) * k - Math.sin(k * Math.PI) * 14;
       ctx.drawImage(icon(item), this.snap(x - 8), this.snap(y - 8));
     }
-    for (const body of everyone) if (body.asleep && !body.glide && (body.cut || body.drop > STILL + 0.3)) for (let i = 0; i < 3; i++) {
-      const k = (time * 0.6 + i / 3) % 1;
-      const [x, y] = [Math.round(body.x + 14 + k * 10), Math.round(body.y - 34 - k * 18)];
+    const sleepers = everyone.filter((body) => body.asleep && !body.glide && (body.cut || body.drop > STILL + 0.3)).flatMap((body) => {
+      const perch = body !== me || this.perched === 1 ? perchOf(body) : null;
+      return [[body.x + 14, body.y - 34, 0], ...(perch ? [[perch.x + 10, perch.y - 22, 0.17]] : [])];
+    });
+    for (const [sx, sy, late] of sleepers) for (let i = 0; i < 3; i++) {
+      const k = (time * 0.6 + i / 3 + late) % 1;
+      const [x, y] = [Math.round(sx + k * 10), Math.round(sy - k * 18)];
       const s = 3 + i;
       px(ctx, '#fffaf0', x, y, s, 1); px(ctx, '#fffaf0', x, y + s - 1, s, 1); for (let j = 1; j < s - 1; j++) px(ctx, '#fffaf0', x + s - 1 - j, y + j);
     }
+    if (this.worried && this.drop < 99) this.ask("What's wrong?", this.frog.x, this.frog.y - 46);
     if (this.meet?.act?.frog.heart) this.bubble(this.frog.x, this.frog.y - 34, 'heart');
     for (const body of everyone) if (body.said) this.bubble(body.x, body.y - 47 - (body.flying ? HEIGHT : 0) - (calm.matches ? 0 : 4 * (1 - glide(Math.min(1, body.said.t / 0.2)))), body.said.what);
     if (this.offered && !this.offered.cell && this.offered.marker[1] > -99) {
@@ -1028,6 +1081,8 @@ class Game implements Player {
     const beat = (frog.walked % HOP) / HOP;
     const act = mine ? this.meet?.act : null;
     const lift = act ? this.snap(act.frog.lift) : calm.matches ? 0 : this.snap(Math.sin(beat * Math.PI) * 8 + Math.abs(Math.sin((hop / 0.5) * Math.PI * 2)) * 7);
+    const perch = mine ? this.perch : perchOf({ x: atX, y: atY, z: z ?? atY, cut: legs, asleep });
+    const near = perch ? (mine ? ease(this.perched) : 1) : 0;
     const squash = act ? Number(act.frog.lift > 6) : !beat || calm.matches ? 0 : beat < 0.12 || beat > 0.88 ? -1 : beat < 0.55 ? 1 : 0;
     return [
       {
@@ -1054,20 +1109,33 @@ class Game implements Player {
           if (swing && !behind) this.tool(ctx, swing, x, y);
         },
       },
+      ...(legs === BATH && !move ? [{ y: (z ?? y) + 2, draw: (ctx: Ctx, time: number) => { drawFoam(ctx, atX, atY - 39, 5); drawBubbles(ctx, atX + 10, atY, time, calm.matches); } }] : []),
       {
-        y: frog.y,
+        y: near > 0.5 ? perch!.z : frog.y,
         draw: (ctx, time) => {
           if (act && !act.frog.here) return;
+          const [fx, fy] = [frog.x + ((perch?.x ?? 0) - frog.x) * near, frog.y + ((perch?.y ?? 0) - frog.y) * near - Math.sin(near * Math.PI) * 24];
+          const dozing = asleep && near === 1;
+          const puff = dozing && !calm.matches && Math.sin(time * 1.7) > 0 ? 1 : squash;
           ctx.save();
-          ctx.translate(this.snap(frog.x + out * 24), this.snap(frog.y - out * 34 - Math.sin(out * Math.PI) * 32));
+          ctx.translate(this.snap(fx + out * 24), this.snap(fy - out * 34 - Math.sin(out * Math.PI) * 32));
           if (big) ctx.scale(2.4, 2.4);
-          drawCritter(ctx, style.wear.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, frog.dir, squash, lift, act?.hugging || (time + blink) % 3.4 < 0.13);
-          drawFrogWear(ctx, style.wear, 0, -20 - lift - squash * 2);
+          drawCritter(ctx, style.wear.includes('goldfrog') ? 'goldfrog' : 'frog', 0, 0, near ? 'down' : frog.dir, puff, near ? 0 : lift, dozing || act?.hugging || (time + blink) % 3.4 < 0.13);
+          if (legs === BATH && near === 1) drawFoam(ctx, 0, -24, 3);
+          drawFrogWear(ctx, style.wear, 0, -20 - (near ? 0 : lift) - puff * 2);
           if (act?.hugging) blobs(ctx, [[-5, -13, 5, 1, '#f3cbaa']]);
           ctx.restore();
         },
       },
     ];
+  }
+
+  private ask(text: string, x: number, y: number) {
+    const { ctx } = this;
+    const half = Math.ceil(textWidth(text) / 2) + 5;
+    const [cx, cy] = [this.snap(x), this.snap(y)];
+    px(ctx, LINE, cx - half, cy - 1, half * 2, 15); px(ctx, LINE, cx - half + 1, cy - 2, half * 2 - 2, 17); px(ctx, '#fffaf0', cx - half + 1, cy - 1, half * 2 - 2, 15); px(ctx, LINE, cx - 1, cy + 14, 3, 3);
+    pixelText(ctx, text, cx, cy + 3, '#7a1f45');
   }
 
   private bubble(x: number, y: number, what: Emote) {

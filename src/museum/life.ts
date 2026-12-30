@@ -1,5 +1,5 @@
-import { RIPE, TOP_PACE, age, grow, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
-import { Farm, RANK_BONUS, newAcre, type Acre } from './farm';
+import { CROPS, RIPE, TOP_PACE, age, grow, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
+import { Farm, RANK_BONUS, TOP_FROG, goldWorth, newAcre, type Acre } from './farm';
 import { Tale, newTale } from './tale';
 import { Cards, newDeck } from './cards';
 import { PRINT_PRICE, SECRETS, STICKER_PRICE, giftById } from './gifts';
@@ -18,30 +18,36 @@ export const ITEMS: Record<ItemId, { name: string; kind: 'tool' | 'seed' | 'good
   hoe: { name: 'Hoe', kind: 'tool' },
   can: { name: 'Watering can', kind: 'tool' },
   'carrot-seed': { name: 'Carrot seeds', kind: 'seed', buy: 2 },
-  'tulip-seed': { name: 'Tulip bulbs', kind: 'seed', buy: 3 },
-  'tomato-seed': { name: 'Tomato seeds', kind: 'seed', buy: 5 },
-  'strawberry-seed': { name: 'Strawberry seeds', kind: 'seed', buy: 7 },
-  'pumpkin-seed': { name: 'Pumpkin seeds', kind: 'seed', buy: 9 },
-  'sunflower-seed': { name: 'Sunflower seeds', kind: 'seed', buy: 45 },
-  'melon-seed': { name: 'Melon seeds', kind: 'seed', buy: 260 },
-  'starfruit-seed': { name: 'Starfruit seeds', kind: 'seed', buy: 1800 },
-  'moonflower-seed': { name: 'Moonflower seeds', kind: 'seed', buy: 9000 },
+  'tulip-seed': { name: 'Tulip bulbs', kind: 'seed', buy: 4 },
+  'strawberry-seed': { name: 'Strawberry seeds', kind: 'seed', buy: 12 },
+  'tomato-seed': { name: 'Tomato seeds', kind: 'seed', buy: 40 },
+  'pumpkin-seed': { name: 'Pumpkin seeds', kind: 'seed', buy: 40 },
+  'sunflower-seed': { name: 'Sunflower seeds', kind: 'seed', buy: 110 },
+  'rice-seed': { name: 'Rice seeds', kind: 'seed', buy: 250 },
+  'melon-seed': { name: 'Melon seeds', kind: 'seed', buy: 700 },
+  'dragonfruit-seed': { name: 'Dragon fruit seeds', kind: 'seed', buy: 5000 },
+  'starfruit-seed': { name: 'Starfruit seeds', kind: 'seed', buy: 14000 },
+  'moonflower-seed': { name: 'Moonflower seeds', kind: 'seed', buy: 12000 },
+  'goldlotus-seed': { name: 'Golden lotus seeds', kind: 'seed', buy: 30000 },
+  carrot: { name: 'Carrot', kind: 'good', sell: 6 },
+  tulip: { name: 'Tulip', kind: 'good', sell: 12 },
   strawberry: { name: 'Strawberry', kind: 'good', sell: 6 },
-  carrot: { name: 'Carrot', kind: 'good', sell: 5 },
-  tomato: { name: 'Tomato', kind: 'good', sell: 5 },
-  pumpkin: { name: 'Pumpkin', kind: 'good', sell: 20 },
-  tulip: { name: 'Tulip', kind: 'good', sell: 7 },
-  sunflower: { name: 'Sunflower', kind: 'good', sell: 105 },
-  melon: { name: 'Melon', kind: 'good', sell: 640 },
-  starfruit: { name: 'Starfruit', kind: 'good', sell: 1300 },
-  moonflower: { name: 'Moonflower', kind: 'good', sell: 24000 },
+  tomato: { name: 'Tomato', kind: 'good', sell: 14 },
+  pumpkin: { name: 'Pumpkin', kind: 'good', sell: 140 },
+  sunflower: { name: 'Sunflower', kind: 'good', sell: 400 },
+  rice: { name: 'Jasmine rice', kind: 'good', sell: 900 },
+  melon: { name: 'Melon', kind: 'good', sell: 2400 },
+  dragonfruit: { name: 'Dragon fruit', kind: 'good', sell: 1400 },
+  starfruit: { name: 'Starfruit', kind: 'good', sell: 3800 },
+  moonflower: { name: 'Moonflower', kind: 'good', sell: 42000 },
+  goldlotus: { name: 'Golden lotus', kind: 'good', sell: 105000 },
   apple: { name: 'Apple', kind: 'good', sell: 2 },
   egg: { name: 'Egg', kind: 'good', sell: 3 },
   milk: { name: 'Milk', kind: 'good', sell: 3 },
-  cake: { name: 'Strawberry cake', kind: 'food', sell: 32 },
-  soup: { name: 'Carrot soup', kind: 'food', sell: 16 },
-  eggs: { name: 'Tomato eggs', kind: 'food', sell: 20 },
-  pie: { name: 'Pumpkin pie', kind: 'food', sell: 42 },
+  cake: { name: 'Strawberry cake', kind: 'food', sell: 50 },
+  soup: { name: 'Carrot soup', kind: 'food', sell: 30 },
+  eggs: { name: 'Tomato eggs', kind: 'food', sell: 65 },
+  pie: { name: 'Pumpkin pie', kind: 'food', sell: 260 },
   crumble: { name: 'Apple crumble', kind: 'food', sell: 14 },
   espresso: { name: 'Espresso', kind: 'food', buy: 12 },
   latte: { name: 'Latte', kind: 'food', buy: 18 },
@@ -71,18 +77,24 @@ export const EXTRAS: { id: string; name: string; price: number }[] = [
   { id: 'lights', name: 'Fairy lights', price: 80 },
 ];
 
+const times = (n: number) => `×${short(n)}`;
+export const VALUE = 1.15;
+export const JAR = 1000;
 export const UPGRADES = [
-  { id: 'value', name: 'Sweeter crops', price: 40, rate: 2.1, top: 25, says: (n: number) => `Crops sell for ×${short(1.3 ** n)}` },
-  { id: 'can', name: 'Bigger can', price: 25, rate: 1.9, top: 8, says: (n: number) => `Holds ${12 + n * 8}` },
-  { id: 'pace', name: 'Quick roots', price: 60, rate: 2.3, top: 10, says: (n: number) => `Grows ×${short(1.15 ** n)} faster` },
-  { id: 'lucky', name: 'Lucky hands', price: 90, rate: 2.4, top: 8, says: (n: number) => `${n * 10}% chance of two` },
-  { id: 'wide', name: 'Wide tools', price: 300, rate: 7, top: 3, says: (n: number) => `Works ${1 + n * 2} squares` },
-  { id: 'auto', name: 'Sprinkler', price: 900, rate: 1, top: 1, says: (n: number) => (n ? 'Seeds you plant water themselves' : 'Water by hand') },
+  { id: 'value', name: 'Sweeter crops', price: 40, rate: 2.4, top: 34, says: 'Crops sell for', gives: (n: number) => times(VALUE ** n) },
+  { id: 'pace', name: 'Quick roots', price: 60, rate: 7, top: 11, says: 'Grows', gives: (n: number) => times(1.15 ** n) },
+  { id: 'lucky', name: 'Lucky hands', price: 90, rate: 8, top: 10, says: 'Chance of two', gives: (n: number) => `${n * 10}%` },
+  { id: 'golden', name: 'Golden touch', price: 150, rate: 8, top: 10, says: 'Golden crops pay', gives: (n: number) => times(goldWorth(n)) },
+  { id: 'orders', name: 'Happy customers', price: 200, rate: 8, top: 10, says: 'Orders pay', gives: (n: number) => times(3 + n / 2) },
+  { id: 'jar', name: 'Coin jar', price: 500, rate: 3, top: 20, says: 'Frogs save while you are away', gives: (n: number) => short(JAR * 3 ** n) },
+  { id: 'can', name: 'Bigger can', price: 25, rate: 1.9, top: 8, says: 'Holds', gives: (n: number) => `${12 + n * 8}` },
+  { id: 'wide', name: 'Wide tools', price: 300, rate: 7, top: 3, says: 'Squares at once', gives: (n: number) => `${1 + n * 2}` },
+  { id: 'auto', name: 'Sprinkler', price: 900, rate: 1, top: 1, says: 'Your seeds get watered', gives: (n: number) => (n ? 'by themselves' : 'by hand') },
 ] as const;
 export type UpgradeId = (typeof UPGRADES)[number]['id'];
 
 export function short(n: number) {
-  for (const [size, mark] of [[1e9, 'B'], [1e6, 'M'], [1e4, 'K']] as const) {
+  for (const [size, mark] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e4, 'K']] as const) {
     if (n < size) continue;
     const unit = mark === 'K' ? 1e3 : size;
     return `${+(Math.floor((n / unit) * 10) / 10).toFixed(1)}${mark}`;
@@ -102,7 +114,7 @@ export const GOALS = [
   ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open your free crate behind the gift shop'], ['cafe', 'Order a treat at the café'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
   ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed after 8 pm'],
   ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'],
-  ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['land', 'Buy more land'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
+  ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['land', 'Buy more land'], ['crop', 'Unlock a new crop'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
 ] as const;
 
 const DAWN = 7 * 60;
@@ -110,10 +122,15 @@ const LATE = 26 * 60;
 const BEDTIME = 20 * 60;
 const LOOK_FIRST = 50;
 const LOOK_SPREAD = 300;
+const LOOK_TOUR = 6000;
 const LOOK_DAYS = 7;
+export const MOST = 999e12;
+const SCALE = 2;
+const OLD_GOLD = 250_000;
 export const KEY = 'ashleymc-home';
 
 interface State {
+  scale: number;
   day: number; minute: number; coins: number; can: number;
   bag: Partial<Record<ItemId, number>>; held: ItemId;
   plots: Record<string, Plot>;
@@ -127,6 +144,7 @@ interface State {
 }
 
 const fresh = (): State => ({
+  scale: SCALE,
   day: 1, minute: DAWN, coins: 15, can: 0,
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
   plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
@@ -150,10 +168,25 @@ function read(): State {
     const base = fresh();
     if (!saved || typeof saved.day !== 'number' || !saved.bag || !saved.plots) return base;
     const on = saved.on ?? (saved.owned?.includes('bow') ? ['bow'] : []);
-    const plots = Object.fromEntries(Object.entries(saved.plots).filter(([at]) => { const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
+    const plots = Object.fromEntries(Object.entries(saved.plots).filter(([at, plot]) => { if (!plot) return false; const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
     const { made = 0, day } = saved;
-    return mend(base, { dawn: made, best: Math.round(made / Math.max(1, day)), ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
+    const life = mend(base, { dawn: made, best: Math.round(made / Math.max(1, day)), ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
+    life.farm.plots = Object.fromEntries(Object.entries(life.farm.plots).filter(([, plot]) => plot));
+    for (const key of ['coins', 'made', 'dawn', 'best'] as const) life[key] = Math.max(0, Math.min(MOST, life[key]));
+    return saved.scale === SCALE ? life : rescale(life, saved);
   } catch { return fresh(); }
+}
+
+// Saves from before the longer farm keep everything bought, but their gold is cut to fit the new prices.
+function rescale(life: State, saved: object): State {
+  try { localStorage.setItem(`${KEY}-before`, JSON.stringify(saved)); } catch { /* private browsing */ }
+  const { farm } = life;
+  const grown = [...Object.keys(life.bag), ...Object.keys(farm.crate), farm.seed, ...[...Object.values(life.plots), ...Object.values(farm.plots)].map((plot) => plot.crop)].map((id) => id?.replace('-seed', ''));
+  for (const crop of CROPS) if (grown.includes(crop)) farm.crops[crop] ??= 1;
+  for (const { id, top } of UPGRADES) if (life.levels[id]) life.levels[id] = Math.min(top, life.levels[id]!);
+  farm.order = null;
+  const made = Math.min(life.made, OLD_GOLD);
+  return { ...life, scale: SCALE, coins: Math.min(life.coins, OLD_GOLD), made, dawn: made, best: Math.min(life.best, OLD_GOLD / 10) };
 }
 
 export interface Shared {
@@ -177,6 +210,7 @@ export class Life {
   private due = 0;
   onFarm = false;
   inCafe = false;
+  dirty = false;
   farm = new Farm(this);
   tale = new Tale(this);
   cards = new Cards(this);
@@ -275,7 +309,7 @@ export class Life {
     if (!this.sleepy) return;
     for (const plots of [this.s.plots, this.s.farm.plots]) for (const [at, plot] of Object.entries(plots)) if (plot.wet) plots[at] = grow(plot);
     this.s.best = this.income;
-    this.s.dawn = this.s.made;
+    this.s.made = this.s.dawn = 0;
     this.s.day++;
     this.s.minute = DAWN;
     this.s.picked = [];
@@ -357,17 +391,18 @@ export class Life {
   level(id: UpgradeId) { return this.s.levels[id] ?? 0; }
   get canSize() { return 12 + this.level('can') * 8; }
   get boost(): Boost { return { pace: Math.min(TOP_PACE, 1.15 ** this.level('pace')), auto: this.level('auto') > 0 }; }
-  upgradePrice(id: UpgradeId) { const { price, rate } = UPGRADES.find((u) => u.id === id)!; return Math.round(price * rate ** this.level(id)); }
+  upgradePrice(id: UpgradeId, level = this.level(id)) { const { price, rate } = UPGRADES.find((u) => u.id === id)!; return Math.round(price * rate ** level); }
   upgrade(id: UpgradeId) {
     if (this.level(id) >= UPGRADES.find((u) => u.id === id)!.top || !this.pay(this.upgradePrice(id))) return false;
     this.s.levels[id] = this.level(id) + 1;
     this.finish('upgrade');
-    this.touch();
+    this.farm.grew();
     return true;
   }
-  worth(id: ItemId) { return Math.floor((ITEMS[id].sell ?? 0) * 1.3 ** this.level('value') * (1 + this.s.farm.rank * RANK_BONUS)); }
-  earn(coins: number) { this.s.coins += coins; this.touch(); }
-  sold(coins: number) { this.s.coins += coins; this.s.made += coins; }
+  worth(id: ItemId, level?: number) { return Math.floor((ITEMS[id].sell ?? 0) * this.farm.taste(id, level) * VALUE ** this.level('value') * (1 + this.s.farm.rank * RANK_BONUS)); }
+  gain(coins: number) { this.s.coins = Math.min(MOST, this.s.coins + coins); }
+  earn(coins: number) { this.gain(coins); this.touch(); }
+  sold(coins: number) { this.gain(coins); this.s.made = Math.min(MOST, this.s.made + coins); }
   pay(price: number) {
     if (this.s.coins < price) return false;
     this.s.coins -= price;
@@ -413,9 +448,9 @@ export class Life {
   lookPay(nth: number) {
     const n = Math.max(1, this.pieces.length);
     const grow = Math.min(2, LOOK_SPREAD ** (1 / Math.max(1, n - 1)));
-    const day = Math.max(this.s.made * 0.3, this.income * LOOK_DAYS);
+    const day = Math.max(LOOK_TOUR, this.income * LOOK_DAYS);
     const share = (day * (grow - 1)) / (grow ** n - 1);
-    return Math.round((LOOK_FIRST + share) * grow ** (nth - 1) * (1 + this.s.looks / (10 * n)));
+    return Math.round((LOOK_FIRST + share * grow ** (nth - 1)) * (1 + this.s.looks / (10 * n)));
   }
   get lure() { return this.nextLook ? `, next +${short(this.nextLook)}` : ''; }
   get nextLook() { return this.unlooked.length ? this.lookPay(this.pieces.length - this.unlooked.length + 1) : 0; }

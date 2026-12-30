@@ -108,9 +108,9 @@ export function tinyText(ctx: Ctx, text: string, cx: number, y: number, color: s
 const GLYPHS: Record<string, string> = {
   A: 'ehhvhhh', B: 'uhhuhhu', C: 'ehggghe', D: 'uhhhhhu', E: 'vgguggv', F: 'vgguggg', G: 'ehgnhhe', H: 'hhhvhhh', I: 's88888s', J: '72222ic', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh',
   N: 'hhpljhh', O: 'ehhhhhe', P: 'uhhuggg', Q: 'ehhhlid', R: 'uhhukih', S: 'fgge11u', T: 'v444444', U: 'hhhhhhe', V: 'hhhhha4', W: 'hhhllla', X: 'hha4ahh', Y: 'hhha444', Z: 'v1248gv',
-  0: 'ehjlphe', 1: '8o8888s', 2: 'eh1248v', 3: 'v2421he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124888', 8: 'ehhehhe', 9: 'ehhf12c', '.': '00000oo', '!': 'ggggg0g', '+': '044v440', ' ': '0000000',
+  0: 'ehjlphe', 1: '8o8888s', 2: 'eh1248v', 3: 'v2421he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124888', 8: 'ehhehhe', 9: 'ehhf12c', '.': '00000oo', '!': 'ggggg0g', '?': 'eh12404', '\'': 'gg00000', '+': '044v440', ' ': '0000000',
 };
-const WIDTHS: Record<string, number> = { I: 3, 1: 3, '.': 2, '!': 1, ' ': 2 };
+const WIDTHS: Record<string, number> = { I: 3, 1: 3, '.': 2, '!': 1, '\'': 1, ' ': 2 };
 const letters = (text: string) => [...text.normalize('NFD').toUpperCase()].filter((c) => GLYPHS[c]);
 export const textWidth = (text: string) => letters(text).reduce((w, c) => w + (WIDTHS[c] ?? 5) + 1, -1);
 

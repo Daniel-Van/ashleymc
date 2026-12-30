@@ -1,41 +1,46 @@
 import { CROPS, RIPE, age, tend, type CropId, type Plot } from './garden';
-import { ITEMS, type Life } from './life';
+import { ITEMS, JAR, UPGRADES, type Life } from './life';
 
 export const ROLES = [
-  { id: 'dig', name: 'Digger frog', does: 'Digs', idle: 'Digs up bare grass', price: 80, speed: 1 },
-  { id: 'water', name: 'Water frog', does: 'Waters', idle: 'Waters dry seeds', price: 160, speed: 3 },
-  { id: 'plant', name: 'Planter frog', does: 'Plants', idle: 'Buys and plants seeds', price: 400, speed: 1 },
-  { id: 'pick', name: 'Picker frog', does: 'Picks', idle: 'Fills the crate', price: 1000, speed: 1 },
-  { id: 'sell', name: 'Seller frog', does: 'Sells', idle: 'Sells from the crate', price: 2500, speed: 2 },
+  { id: 'dig', name: 'Digger frog', does: 'Digs', idle: 'Digs up bare grass', price: 60, speed: 1 },
+  { id: 'water', name: 'Water frog', does: 'Waters', idle: 'Waters dry seeds', price: 120, speed: 3 },
+  { id: 'plant', name: 'Planter frog', does: 'Plants', idle: 'Buys and plants seeds', price: 300, speed: 1 },
+  { id: 'pick', name: 'Picker frog', does: 'Picks', idle: 'Fills the crate', price: 800, speed: 1 },
+  { id: 'sell', name: 'Seller frog', does: 'Sells', idle: 'Sells from the crate', price: 1800, speed: 2 },
 ] as const;
 export type Role = (typeof ROLES)[number]['id'];
-export const TOP_FROG = 12;
-export const rate = (role: Role, level: number) => (level ? 0.5 * 1.55 ** (level - 1) * ROLES.find((r) => r.id === role)!.speed : 0);
-export const frogsFor = (level: number) => (level ? Math.min(4, 1 + Math.floor(level / 3)) : 0);
+export const TOP_FROG = 20;
+export const rate = (role: Role, level: number) => (level ? 0.5 * 1.25 ** (level - 1) * ROLES.find((r) => r.id === role)!.speed : 0);
+export const frogsFor = (level: number) => (level ? Math.min(4, 1 + Math.floor(level / 4)) : 0);
 
 export interface Lot { cx: number; cy: number; w: number; h: number }
 export const LOTS: Lot[] = [[12, 25], [24, 25], [3, 25], [33, 25], [12, 11], [24, 11], [3, 11], [33, 11], [12, 4], [24, 4], [3, 4], [33, 4]].map(([cx, cy]) => ({ cx, cy, w: 8, h: 5 }));
 const FIRST_LAND = 120;
-const LAND_RATE = 5.5;
+const LAND_RATE = 12;
+const FROG_RATE = 3.5;
+export const TOP_CROP = 10;
+const TASTE = 1.2;
+const CROP_RATE = 3.2;
+const UNLOCK: Record<CropId, number> = { carrot: 30, tulip: 60, strawberry: 90, tomato: 150, pumpkin: 1500, sunflower: 12_000, rice: 100_000, melon: 900_000, dragonfruit: 8e6, starfruit: 80e6, moonflower: 800e6, goldlotus: 5e9 };
 
 export const RANK_BONUS = 0.05;
 const rankAt = (rank: number) => 25 * 3 ** rank;
-const rankPrize = (rank: number) => 100 * 5 ** rank;
+const rankPrize = (rank: number) => 100 * 4 ** rank;
 
 const TICK = 0.2;
 const PACE = 0.7;
-const GOLDEN = 0.04;
+const GOLD_EVERY = 30;
 const MOST_GOLD = 4;
-export const GOLD_WORTH = 25;
+export const goldWorth = (level: number) => 25 * 1.25 ** level;
 const SAMPLE = 600;
 export const LONGEST = 8 * 3600;
 
-export interface Order { crop: CropId; n: number; pay: number }
+export interface Order { crop: CropId; n: number }
 export interface Acre {
   plots: Record<string, Plot>; lots: number[]; crew: Partial<Record<Role, number>>; seed: CropId;
-  crate: Partial<Record<CropId, number>>; picked: number; rank: number; order: Order | null;
+  crate: Partial<Record<CropId, number>>; picked: number; rank: number; order: Order | null; crops: Partial<Record<CropId, number>>;
 }
-export const newAcre = (): Acre => ({ plots: {}, lots: [0], crew: {}, seed: 'carrot', crate: {}, picked: 0, rank: 0, order: null });
+export const newAcre = (): Acre => ({ plots: {}, lots: [0], crew: {}, seed: 'carrot', crate: {}, picked: 0, rank: 0, order: null, crops: { carrot: 1, tulip: 1, strawberry: 1 } });
 
 interface Shift { cells: string[]; owe: number; wait: number; from: [number, number] }
 const middle = (cell: string) => cell.split(',').map(Number) as [number, number];
@@ -44,6 +49,7 @@ export class Farm {
   shifts = Object.fromEntries(ROLES.map(({ id }) => [id, { cells: [], owe: 0, wait: 0, from: [16, 27] }])) as unknown as Record<Role, Shift>;
   worked: (role: Role, cells: string[]) => void = () => {};
   private due = 0;
+  private shine = 0;
   private skipping = false;
   private cells: string[] = [];
   private known = 0;
@@ -68,25 +74,50 @@ export class Farm {
     if (i < 0 || this.s.lots.includes(i) || !this.life.pay(this.landPrice)) return false;
     this.s.lots.push(i);
     this.life.finish('land');
-    this.life.touch();
+    this.grew();
     return true;
   }
 
-  frogPrice(role: Role) { return Math.round(ROLES.find((r) => r.id === role)!.price * 2.6 ** this.level(role)); }
+  frogPrice(role: Role, level = this.level(role)) { return Math.round(ROLES.find((r) => r.id === role)!.price * FROG_RATE ** level); }
   hire(role: Role) {
     if (this.level(role) >= TOP_FROG || !this.life.pay(this.frogPrice(role))) return false;
     this.s.crew[role] = this.level(role) + 1;
     this.life.finish('frog');
     if (ROLES.every(({ id }) => this.level(id))) this.life.finish('crew');
-    this.life.touch();
+    this.grew();
     return true;
+  }
+
+  cropLevel(crop: CropId) { return this.s.crops[crop] ?? 0; }
+  get crops() { return CROPS.filter((crop) => this.cropLevel(crop)); }
+  get nextCrop() { return CROPS.find((crop) => !this.cropLevel(crop)); }
+  taste(id: string, level = this.s.crops[id as CropId] ?? 1) { return TASTE ** (level - 1); }
+  cropPrice(crop: CropId, level = this.cropLevel(crop)) { return Math.round(UNLOCK[crop] * CROP_RATE ** level); }
+  raise(crop: CropId) {
+    const level = this.cropLevel(crop);
+    if (level >= TOP_CROP || !this.life.pay(this.cropPrice(crop))) return false;
+    this.s.crops[crop] = level + 1;
+    if (!level) { this.life.finish('crop'); this.s.seed = crop; }
+    this.grew();
+    return true;
+  }
+
+  get done() {
+    const { levels } = this.life.s;
+    const has = (from: Partial<Record<string, number>>) => Object.values(from).reduce<number>((sum, n) => sum + n!, 0);
+    const all = LOTS.length + ROLES.length * TOP_FROG + CROPS.length * TOP_CROP + UPGRADES.reduce((sum, { top }) => sum + top, 0);
+    return (this.s.lots.length + has(this.s.crew) + has(this.s.crops) + has(levels)) / all;
+  }
+  grew() {
+    if (this.done >= 1) this.life.secret('farm');
+    this.life.touch();
   }
 
   choose(seed: CropId) { this.s.seed = seed; this.life.touch(); }
   private get seed(): CropId | undefined {
     const cost = (crop: CropId) => ITEMS[`${crop}-seed`].buy!;
     if (cost(this.s.seed) <= this.life.s.coins) return this.s.seed;
-    return CROPS.filter((c) => cost(c) <= this.life.s.coins && cost(c) < cost(this.s.seed)).sort((a, b) => cost(b) - cost(a))[0];
+    return this.crops.filter((c) => cost(c) <= this.life.s.coins && cost(c) < cost(this.s.seed)).sort((a, b) => cost(b) - cost(a))[0];
   }
 
   get crated() { return Object.values(this.s.crate).reduce((sum, n) => sum + n!, 0); }
@@ -101,14 +132,15 @@ export class Farm {
     return coins;
   }
 
-  get order(): Order { return (this.s.order ??= this.newOrder()); }
+  get order() {
+    const { crop, n } = (this.s.order ??= this.newOrder());
+    return { crop, n, pay: Math.round((3 + this.life.level('orders') / 2) * n * this.life.worth(crop)) };
+  }
   private newOrder(): Order {
-    const purse = Math.max(12, this.life.s.coins / 12);
-    const can = CROPS.filter((c) => ITEMS[`${c}-seed`].buy! <= purse && c !== this.s.order?.crop);
-    const good = can.sort((a, b) => ITEMS[b].sell! - ITEMS[a].sell!).slice(0, 4);
+    const good = this.crops.filter((c) => c !== this.s.order?.crop).slice(-3);
     const crop = good[Math.floor(Math.random() * good.length)];
-    const n = Math.round((4 + Math.random() * 4) * (1 + this.s.lots.length * 0.75));
-    return { crop, n, pay: 3 * n * this.life.worth(crop) };
+    const n = Math.round((4 + Math.random() * 4) * (1 + this.s.lots.length * 0.75 + rate('pick', this.level('pick')) * 3));
+    return { crop, n };
   }
   swapOrder() { this.s.order = this.newOrder(); this.life.touch(); }
   get ready() { return (this.s.crate[this.order.crop] ?? 0) + this.life.count(this.order.crop); }
@@ -131,7 +163,7 @@ export class Farm {
     this.s.picked += n;
     while (this.s.picked >= this.nextRank) {
       const prize = rankPrize(this.s.rank++);
-      this.life.s.coins += prize;
+      this.life.gain(prize);
       this.prizes += prize;
       this.life.cheer(`Farm level ${this.s.rank + 1}`, prize);
     }
@@ -148,12 +180,13 @@ export class Farm {
 
   private step(dt: number) {
     let gold = 0;
+    this.shine += dt;
     for (const at in this.s.plots) if (this.s.plots[at].gold) gold++;
     for (const at in this.s.plots) {
       const plot = this.s.plots[at];
       if (!plot.wet) continue;
       const next = age(plot, dt)!;
-      if (next.stage === RIPE && plot.stage < RIPE && gold < MOST_GOLD && Math.random() < GOLDEN) { next.gold = true; gold++; }
+      if (next.stage === RIPE && plot.stage < RIPE && gold < MOST_GOLD && this.shine > GOLD_EVERY) { next.gold = true; gold++; this.shine = 0; }
       this.s.plots[at] = next;
     }
     for (const { id } of ROLES) if (this.level(id)) this.shift(id, dt);
@@ -211,7 +244,7 @@ export class Farm {
   }
 
   private sellSome(n: number) {
-    for (const crop of CROPS) {
+    for (const crop of [...CROPS].reverse()) {
       const spare = (this.s.crate[crop] ?? 0) - (crop === this.order.crop ? this.order.n : 0);
       const take = Math.min(n, spare);
       if (take <= 0) continue;
@@ -222,9 +255,13 @@ export class Farm {
     }
   }
 
-  // Plays the first ten minutes for real, then repeats what the second half of them earned.
+  get jar() { return JAR * 3 ** this.life.level('jar'); }
+
+  // Plays the first ten minutes for real, then repeats what the second half of them earned, up to what the coin jar holds.
   away(seconds: number) {
-    const before = this.life.s.coins;
+    const { s } = this.life;
+    const { coins: before, made } = s;
+    const worth = this.crateWorth;
     const real = Math.min(seconds, SAMPLE);
     const note = () => ({ coins: this.life.s.coins - this.prizes, picked: this.s.picked, crate: { ...this.s.crate } });
     let half = note();
@@ -240,6 +277,12 @@ export class Farm {
       }
       this.count(Math.floor((this.s.picked - half.picked) * times));
     }
-    return this.life.s.coins - before;
+    const most = worth + this.jar;
+    s.coins = Math.min(s.coins, before + most);
+    s.made = made;
+    const room = most - Math.max(0, s.coins - before);
+    const extra = room / Math.max(1, this.crateWorth);
+    if (extra < 1) for (const crop of CROPS) if (this.s.crate[crop]) this.s.crate[crop] = Math.floor(this.s.crate[crop]! * extra);
+    return s.coins - before;
   }
 }

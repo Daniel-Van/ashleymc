@@ -13,7 +13,7 @@ export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; 
 export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe' | 'fuse';
 export interface Player {
   pop(item: string, from: [number, number]): void;
-  burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth' | 'dust', x: number, y: number, n?: number): void;
+  burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth' | 'dust' | 'poop' | 'muck', x: number, y: number, n?: number): void;
   tell(text: string): void;
   rest(pose: Pose): void;
   sleep(pose: Pose): void;

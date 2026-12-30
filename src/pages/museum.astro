@@ -678,6 +678,20 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .body :global(progress::-webkit-progress-bar) { background: #ead7bd; }
   .body :global(progress::-webkit-progress-value) { background: #efc04a; }
   .body :global(progress::-moz-progress-bar) { background: #efc04a; }
+  .body :global(.tabs) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; margin: .1rem 0 .7rem; }
+  .body :global(.tabs button) { min-height: 2.75rem; border: 3px solid #4d3048; border-radius: .65rem; box-shadow: inset 0 -4px 0 rgb(60 20 40 / .2); background: #fffaf0; color: #4d3048; font: 400 1.15rem var(--hand); cursor: pointer; }
+  .body :global(.tabs button[aria-pressed=true]) { background: var(--butter); box-shadow: inset 0 3px 0 rgb(60 20 40 / .18); }
+  .body :global(.tabs.small) { width: 60%; margin-left: auto; }
+  .body :global(:is(.tabs, li) button) { white-space: nowrap; }
+  @media (max-width: 24rem) {
+    .panel header { gap: .5rem; padding-inline: 1rem .7rem; }
+    .body :global(.tabs) { gap: .25rem; }
+    .body :global(.tabs button) { padding-inline: .2rem; font-size: 1rem; }
+    .body :global(li) { gap: .4rem; }
+    .body :global(li > img) { flex-shrink: 0; }
+    .body :global(li > span) { min-width: 0; }
+    .body :global(li > button) { padding-inline: .45rem; font-size: 1rem; }
+  }
   .body :global(.seeds) { display: flex; flex-wrap: wrap; gap: .4rem; padding: .3rem 0; }
   .body :global(.rare) { background: #f8e6ae; margin-inline: -.6rem; padding-inline: .6rem; border-radius: .7rem; }
   .body :global(.print) { width: 44px; height: 44px; object-fit: cover; image-rendering: auto; border: 2px solid #4d3048; }

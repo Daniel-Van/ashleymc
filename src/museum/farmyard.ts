@@ -177,6 +177,7 @@ export function buildFarm(life: Life, walker: { x: number; y: number }): World {
   let made = life.s.made;
   let told = 0;
   world.over.push((c, t) => {
+    if (life.s.made < made) made = life.s.made;
     if (life.s.made !== made && t - told > 0.9) { if (told) rises.push({ text: `+${short(life.s.made - made).replace(',', '')}`, t }); made = life.s.made; told = t; }
     if (!told) told = t;
     while (rises.length && t - rises[0].t > 1.4) rises.shift();

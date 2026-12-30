@@ -8,6 +8,7 @@ import {
   type MuseumData, type Player, type Spot, type World,
 } from './kit';
 import { drawSketch } from './sketch';
+import { BATH, BED as IN_BED, CLOG, drawMess } from './washroom';
 import type { Life } from './life';
 import { LOTUS_JAR, PALM_TRAY, SILVER_BOWL, TINY_TEMPLE, drawKrama, drawSilk } from './lotus';
 import { play, playing, toggleTune } from './sound';
@@ -360,7 +361,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   world.glow.push({ x: bx + 112, y: by - 12, r: 44, on: () => life.lit('bed') });
   block(bx + 48, by, 52, 58); block(bx + 104, by, 18); block(bx + 206, by, 44); block(bx + 320, by, 38);
   block(bx + 242, by + 64, 14); block(bx, by + 80, 16); block(bx + 288, by + 80, 14);
-  world.bed = { x: bed, y: by + 34, z: by + 59, dir: 'down', cut: 28, asleep: true, off: [bx + 122, by + 40] };
+  world.bed = { x: bed, y: by + 34, z: by + 59, dir: 'down', cut: IN_BED, asleep: true, off: [bx + 122, by + 40] };
   spot({ x: bx + 122, y: by + 40, label: () => (life.sleepy ? 'Go to sleep' : 'Rest in bed'), marker: [bed, by - 10], hit: [bed - 26, by - 14, 52, 74], reach: 20, use(p) {
     if (!life.sleepy) p.tell('Sleep opens at 8 pm');
     (life.sleepy ? p.sleep : p.rest).call(p, world.bed!);
@@ -388,9 +389,43 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
     stand(wx + 88, wy + T, TOILET), stand(wx + 113, wy + T, BASIN), hamper(wx + 176, wy + 60), plant(wx + 14, wy + 92, '#8d9cd6'),
   );
   block(wx + 14, wy, 64, 38); block(wx + 82, wy, 44); block(wx + 160, wy + 44, 32); block(wx, wy + 80, 16);
-  spot({ x: tub, y: wy + 59, label: 'Take a bath', marker: [tub, wy - 8], hit: [tub - 33, wy - 6, 66, 44], use(p) { p.rest({ x: tub, y: rim - 2, z: rim - 1, dir: 'down', cut: 27, off: [tub, wy + 60] }); p.burst('bubble', tub, rim - 26, 14); play('splash'); } });
-  spot({ x: wx + 88, y: wy + 27, label: 'Flush', marker: [wx + 88, wy - 28], hit: [wx + 76, wy - 26, 24, 42], reach: 15, use(p) { p.burst('water', wx + 88, wy, 6); play('flush'); life.repeat('flush', 'flush', 5); } });
-  spot({ x: wx + 113, y: wy + 27, label: 'Wash your hands', marker: [wx + 113, wy - 28], hit: [wx + 100, wy - 26, 26, 42], reach: 15, use(p) { p.burst('bubble', wx + 113, wy - 10, 8); play('water'); } });
+  spot({ x: tub, y: wy + 59, label: 'Take a bath', marker: [tub, wy - 8], hit: [tub - 33, wy - 6, 66, 44], use(p) { p.rest({ x: tub - 11, y: rim - 13, z: rim - 1, dir: 'down', cut: BATH, off: [tub, wy + 60] }); p.burst('bubble', tub, rim - 26, 14); play('splash'); life.dirty = false; } });
+  const loo = wx + 88;
+  let flushes = 0;
+  let flushed = 0;
+  let plunges = 0;
+  let clogged = 0;
+  let spat = 0;
+  let mess: Player | null = null;
+  world.things.push({ y: wy + T + 0.5, draw: (c) => { if (mess) drawMess(c, loo, wy + T); } });
+  world.over.push((_, t) => {
+    if (!mess) return;
+    clogged ||= t;
+    if (t - clogged > 3.2 || t - spat < 0.09) return;
+    spat = t;
+    mess.burst('poop', loo, wy - 4, 2); mess.burst('muck', loo, wy - 2, 5);
+  });
+  spot({
+    x: loo, y: wy + 27, label: () => (mess ? 'Unclog the toilet' : 'Flush'), marker: [loo, wy - 28], hit: [wx + 76, wy - 26, 24, 42], reach: 15,
+    use(p) {
+      life.dirty = true;
+      if (mess) {
+        p.burst('muck', loo, wy, 8); play('gurgle');
+        if (++plunges < 4) return;
+        mess = null; flushes = 0;
+        p.burst('spark', loo, wy, 20); p.tell('Good as new'); play('flush');
+        return;
+      }
+      const now = performance.now();
+      flushes = now - flushed < 6000 ? flushes + 1 : 1;
+      flushed = now;
+      p.burst('water', loo, wy, 6); play('flush'); life.repeat('flush', 'flush', 5);
+      if (flushes < CLOG) { if (flushes > CLOG - 4) { play('gurgle'); p.burst('muck', loo, wy, (flushes - CLOG + 4) * 3); } return; }
+      mess = p; plunges = 0; clogged = 0;
+      play('burp'); life.secret('clog');
+    },
+  });
+  spot({ x: wx + 113, y: wy + 27, label: 'Wash your hands', marker: [wx + 113, wy - 28], hit: [wx + 100, wy - 26, 26, 42], reach: 15, use(p) { p.burst('bubble', wx + 113, wy - 10, 8); play('water'); if (life.dirty) p.tell('Squeaky clean'); life.dirty = false; } });
 
   spot({ x: wx + 176, y: wy + 78, label: 'Hide in the laundry', marker: [wx + 176, wy + 20], hit: [wx + 152, wy + 24, 48, 38], use: (p) => p.hide({ x: wx + 176, y: wy + 60, z: wy + 61, dir: 'down', cut: HIDING, off: [wx + 176, wy + 78] }) });
 
