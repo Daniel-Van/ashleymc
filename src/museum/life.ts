@@ -1,5 +1,5 @@
 import { CROPS, RIPE, TOP_PACE, age, grow, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
-import { Farm, RANK_BONUS, TOP_FROG, goldWorth, newAcre, type Acre } from './farm';
+import { Farm, RANK_BONUS, goldWorth, newAcre, type Acre } from './farm';
 import { Tale, newTale } from './tale';
 import { Cards, newDeck } from './cards';
 import { PRINT_PRICE, SECRETS, STICKER_PRICE, giftById } from './gifts';

@@ -21,7 +21,7 @@
 
 .wall-green { --wall: var(--green); --ink: #fffdf4; --soft: #d5e3c8; --mark: var(--butter); }
 .wall-indigo { --wall: var(--indigo); --ink: #fffdf4; --soft: #cfd0ef; --mark: var(--butter); }
-.wall-pink { --wall: var(--pink); --ink: #fffdf4; --soft: #ffe3ea; --mark: var(--butter); }
+.wall-pink { --wall: var(--pink); --ink: #fffdf4; --soft: #ffe8ee; --mark: var(--butter); }
 .wall-butter { --wall: var(--butter); --ink: var(--green-deep); --soft: #3f5a2f; --mark: var(--pink); }
 
 *, *::before, *::after { box-sizing: border-box; }

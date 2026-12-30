@@ -48,11 +48,15 @@ npm install
 npm run dev
 ```
 
-Pushing to the default branch publishes the site through GitHub Pages. For a custom domain, set it under Settings, Pages, then set `SITE_URL` to the domain and `SITE_BASE` to `/` in `.github/workflows/deploy.yml`.
+Every push runs the types, unit tests, crowd simulation, 400 live connections to the shared house, a security scan, and the browser tests on desktop, Safari and phone. On the default branch, if all of that passes, the same build goes to GitHub Pages and the live site is checked. If that check fails, the last good version is put back.
+
+`npm test` runs the tests here. The first time, run `npx playwright install chromium webkit` and `npm ci` in `server/`.
+
+For a custom domain, set it under Settings, Pages, then set `SITE_URL` to the domain and `SITE_BASE` to `/` in `.github/workflows/deploy.yml`.
 
 ## The shared house
 
-`server/` is a small Cloudflare Worker that lets everyone in the house see each other, share one garden and hang drawings for others to see. It also runs the editing page. Each house holds 40 people, and up to 8 houses open as they fill. While `liveHouse` in `src/site.json` is empty, or the server can't be reached, each visitor plays alone with their own garden.
+`server/` is a small Cloudflare Worker that lets everyone in the house see each other, share one garden and hang drawings for others to see. It also runs the editing page. Each house holds 40 people. When it fills, two more open, then four, then eight, up to `FLOORS` in `server/wrangler.jsonc` (8 floors is 255 houses, about 10,000 people). Raising it raises the most the server can cost. While `liveHouse` in `src/site.json` is empty, or the server can't be reached, each visitor plays alone with their own garden.
 
 To try it, run these in two terminals and open two windows:
 

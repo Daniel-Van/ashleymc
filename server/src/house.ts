@@ -1,9 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CROPS, TOP_PACE, age, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from '../../src/museum/garden';
 import { STICKERS, giftById } from '../../src/museum/gifts';
+import { SEATS } from './lobby';
 import { DRESS_COUNT, PING, PLACES, isDrawing, type Down, type Drawing, type Stance, type Style, type Up, type Visitor } from '../../src/museum/wire';
 
-const ROOM = 40;
 const STALE = PING * 3000;
 const FLUSH = 100;
 const DIRS = ['up', 'down', 'left', 'right'];
@@ -37,6 +37,7 @@ export class House extends DurableObject<Env> {
   private lit: string[] = ['fire'];
   private flushing = false;
   private drawings: Drawing[] | null = null;
+  private entering = 0;
   private drew = new WeakMap<WebSocket, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -54,8 +55,16 @@ export class House extends DurableObject<Env> {
 
   async fetch(request: Request) {
     this.sweep();
-    this.drawings ??= await this.env.WALL.getByName('wall').hung();
-    if (this.guests.size >= ROOM) return new Response('Full', { status: 503 });
+    if (this.guests.size >= SEATS) return new Response('Full', { status: 503 });
+    if (!this.drawings) {
+      this.entering++;
+      try {
+        const hung = await this.env.WALL.getByName('wall').open(this.ctx.id.name!);
+        this.drawings ??= hung;
+      } finally { this.entering--; }
+    }
+    const { drawings } = this;
+    if (this.guests.size >= SEATS) return new Response('Full', { status: 503 });
     const params = new URL(request.url).searchParams;
     let style = {} as Style;
     let at = {} as Stance;
@@ -68,7 +77,7 @@ export class House extends DurableObject<Env> {
     this.remember(server);
     this.settle();
     this.send(server, {
-      t: 'hello', id: visitor.id, lit: this.lit, drawings: this.drawings,
+      t: 'hello', id: visitor.id, lit: this.lit, drawings,
       visitors: [...this.guests.values()].map((g) => g.visitor).filter((v) => v.id !== visitor.id),
       plots: Object.fromEntries(Object.entries(this.plots).map(([cell, { plot }]) => [cell, plot])),
     });
@@ -136,8 +145,10 @@ export class House extends DurableObject<Env> {
   }
 
   redraw(all: Drawing[]) {
-    this.drawings = all;
+    this.drawings = this.guests.size || this.entering ? all : null;
+    if (!this.drawings) return false;
     this.shout({ t: 'drawings', all });
+    return true;
   }
 
   private settle() {

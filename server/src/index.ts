@@ -1,9 +1,10 @@
 import { admin } from './admin';
+import { Lobby } from './lobby';
 
 export { House } from './house';
 export { Wall } from './wall';
 
-const HOUSES = 8;
+let lobby: Lobby | null = null;
 
 export default {
   async fetch(request, env) {
@@ -13,9 +14,11 @@ export default {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     if (!env.ORIGINS.split(' ').includes(request.headers.get('Origin') ?? '')) return new Response('Not allowed', { status: 403 });
     let answer = new Response('Full', { status: 503 });
-    for (let i = 1; i <= HOUSES && answer.status === 503; i++) answer = await env.HOUSE.getByName(`ashley-${i}`).fetch(request);
+    lobby ??= new Lobby(Number(env.FLOORS) - 1);
+    await lobby.seat(async (house) => {
+      answer = await env.HOUSE.getByName(`ashley-${house}`).fetch(request);
+      return answer.status !== 503;
+    });
     return answer;
   },
 } satisfies ExportedHandler<Env>;
-
-export const houses = (env: Env) => Array.from({ length: HOUSES }, (_, i) => env.HOUSE.getByName(`ashley-${i + 1}`));

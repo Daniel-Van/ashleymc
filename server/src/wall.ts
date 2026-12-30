@@ -1,6 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DRAW, type Drawing } from '../../src/museum/wire';
-import { houses } from './index';
 
 const WAITING = 60;
 const TRIES = 10;
@@ -10,6 +9,8 @@ interface State { hung: Drawing[]; waiting: Drawing[]; check: boolean }
 
 export class Wall extends DurableObject<Env> {
   private state: State = { hung: [], waiting: [], check: false };
+  private houses = new Set<string>();
+  private opened: Record<string, number> = {};
   private last = 0;
   private tries: Record<string, { n: number; until: number }> = {};
 
@@ -17,11 +18,16 @@ export class Wall extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<State>('wall')) ?? this.state;
+      this.houses = new Set(await ctx.storage.get<string[]>('houses'));
       this.tries = (await ctx.storage.get<typeof this.tries>('tries')) ?? {};
     });
   }
 
-  hung() { return this.state.hung; }
+  async open(house: string) {
+    this.opened[house] = (this.opened[house] ?? 0) + 1;
+    if (!this.houses.has(house)) { this.houses.add(house); await this.ctx.storage.put('houses', [...this.houses]); }
+    return this.state.hung;
+  }
   everything() { return this.state; }
 
   async hang(ink: string): Promise<'hung' | 'waiting' | 'soon'> {
@@ -64,6 +70,12 @@ export class Wall extends DurableObject<Env> {
   private save() { return this.ctx.storage.put('wall', this.state); }
   private async share() {
     await this.save();
-    await Promise.allSettled(houses(this.env).map((house) => house.redraw(this.state.hung)));
+    const { size } = this.houses;
+    await Promise.allSettled([...this.houses].map(async (house) => {
+      const before = this.opened[house];
+      const lived = await this.env.HOUSE.getByName(house).redraw(this.state.hung);
+      if (!lived && this.opened[house] === before) this.houses.delete(house);
+    }));
+    if (this.houses.size < size) await this.ctx.storage.put('houses', [...this.houses]);
   }
 }

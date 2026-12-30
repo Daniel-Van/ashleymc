@@ -4,7 +4,13 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro check && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check": "astro check && tsc -p tests",
+    "test": "npm run test:unit && npm run test:house && npm run test:e2e",
+    "test:unit": "vitest run --coverage",
+    "test:crowd": "node tests/load/report.ts",
+    "test:house": "node tests/load/house.mjs",
+    "test:e2e": "SITE_BASE=/ashleymc astro build && playwright test"
   },
   "type": "module",
   "dependencies": {
@@ -13,6 +19,13 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "typescript": "^5.9.3"
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^5.0.1",
+    "typescript": "^5.9.3",
+    "undici": "^8.14.1",
+    "vitest": "^5.1.2"
   }
 }

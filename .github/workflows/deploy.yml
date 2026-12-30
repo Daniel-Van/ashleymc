@@ -1,38 +1,201 @@
-name: Publish site
+name: Test and publish
 on:
   push:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ github.ref }}
+env:
+  SITE_URL: https://daniel-van.github.io
+  SITE_BASE: /ashleymc
 jobs:
-  build:
-    if: github.ref_name == github.event.repository.default_branch
+  types:
+    name: Types
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
+      - run: npm run check
+      - run: npm ci && npm run check
+        working-directory: server
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run test:unit
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          node-version: 24
-          cache: npm
+          name: coverage
+          path: coverage
+          if-no-files-found: ignore
+
+  crowd:
+    name: 100 billion visitors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run -s test:crowd | tee "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  house:
+    name: 400 real connections
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - run: npm ci
-      - run: npm run build
-        env:
-          SITE_URL: https://daniel-van.github.io
-          SITE_BASE: /ashleymc
+        working-directory: server
+      - run: npm run test:house
+
+  audit:
+    name: Dependency audit
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm audit --omit=dev --audit-level=high
+
+  scan:
+    name: Security scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript, actions
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npx astro build
+      - run: echo "$GITHUB_SHA" > dist/version.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-  publish:
+
+  browsers:
+    name: ${{ matrix.device }} ${{ matrix.part }}/2
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, safari, phone]
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: dist
+      - run: npx playwright install --with-deps ${{ matrix.device == 'desktop' && 'chromium' || 'webkit' }}
+      - run: npx playwright test --project=${{ matrix.device }} --shard=${{ matrix.part }}/2
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: browser-${{ matrix.device }}-${{ matrix.part }}
+          path: blob-report
+          if-no-files-found: ignore
+
+  report:
+    name: Browser report
+    if: always() && needs.browsers.result != 'skipped'
+    needs: browsers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: browser-*
+          path: reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter html reports
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-report
+          path: playwright-report
+
+  publish:
+    name: Publish
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: [types, unit, crowd, house, scan, browsers]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    outputs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - id: pages
         uses: actions/deploy-pages@v5
+
+  live:
+    name: Check the live site
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=desktop --grep @smoke
+        env:
+          LIVE_URL: ${{ needs.publish.outputs.url }}
+          VERSION: ${{ github.sha }}
+
+  rollback:
+    name: Put the last good version back
+    if: failure() && needs.live.result == 'failure'
+    needs: live
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - id: good
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          test -n "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.good.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npx astro build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          name: last-good
+          path: dist
+      - uses: actions/deploy-pages@v5
+        with:
+          artifact_name: last-good

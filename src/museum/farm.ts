@@ -244,8 +244,9 @@ export class Farm {
   }
 
   private sellSome(n: number) {
+    const keep = this.seed ? this.order.n : 0;
     for (const crop of [...CROPS].reverse()) {
-      const spare = (this.s.crate[crop] ?? 0) - (crop === this.order.crop ? this.order.n : 0);
+      const spare = (this.s.crate[crop] ?? 0) - (crop === this.order.crop ? keep : 0);
       const take = Math.min(n, spare);
       if (take <= 0) continue;
       this.s.crate[crop]! -= take;

@@ -230,6 +230,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     new URLSearchParams(location.search).get('at'),
     $('.view').dataset.live,
   );
+  // Only for browsers driven by the tests.
+  if (navigator.webdriver) Object.assign(window, { museum: { game, life } });
   const pause = (on: boolean) => { game.paused = on; if (on) game.keys.clear(); };
   const crates = buildCrates($<HTMLDialogElement>('.crate'), life, pieces, pause);
   const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), pause, pieces, trips, async (piece, tier) => {
