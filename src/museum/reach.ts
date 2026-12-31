@@ -1,4 +1,10 @@
+import type { Dir } from './art';
+import { AHEAD } from './figures';
 import { T, type Spot, type World } from './kit';
+import { tileAt } from './walk';
+
+const EXACT = 9;
+const NEAR = 24;
 
 export interface Sides { body: Set<number>; ring: Set<number> }
 
@@ -33,4 +39,48 @@ export function sidesOf({ cols, rows, solid }: Pick<World, 'cols' | 'rows' | 'so
 export function gap(at: number, cols: number, x: number, y: number) {
   const [left, top] = [(at % cols) * T, Math.floor(at / cols) * T];
   return Math.hypot(Math.max(left - x, 0, x - left - T), Math.max(top - y, 0, y - top - T));
+}
+
+interface Stood { x: number; y: number; dir: Dir; world: World }
+
+// Finds what she can use from where she stands.
+export class Reach {
+  private sides = new Map<Spot, Sides>();
+
+  constructor(private her: Stood) {}
+
+  // Call when she changes rooms.
+  reset() { this.sides.clear(); }
+
+  private of(spot: Spot) {
+    let sides = this.sides.get(spot);
+    if (!sides) this.sides.set(spot, (sides = sidesOf(this.her.world, spot)));
+    return sides;
+  }
+
+  beside(spot: Spot) { return this.of(spot).ring.has(tileAt(this.her.world, this.her.x, this.her.y)); }
+
+  // Her exact spot wins, then what she is facing, then the closest spot, then anything she is standing next to.
+  nearest(): Spot | null {
+    const { x, y, dir, world } = this.her;
+    const [fx, fy] = AHEAD[dir];
+    const ahead = [9, 16].map((far) => tileAt(world, x + fx * far, y + fy * far));
+    const rank = (spot: Spot): [number, number] | null => {
+      const far = Math.hypot(spot.x - x, (spot.y - y) * 1.1);
+      if (far < EXACT) return [0, far];
+      const beside = this.beside(spot);
+      const { body } = this.of(spot);
+      if (beside && ahead.some((at) => body.has(at))) return [1, far];
+      if (far < (spot.reach ?? NEAR)) return [2, far];
+      if (!beside) return null;
+      return [3, body.size ? Math.min(...[...body].map((at) => gap(at, world.cols, x, y - 2))) + far / 1000 : far];
+    };
+    let best: Spot | null = null;
+    let least = [9, 0];
+    for (const spot of world.spots) {
+      const at = spot.off?.() ? null : rank(spot);
+      if (at && (at[0] < least[0] || (at[0] === least[0] && at[1] < least[1]))) { least = at; best = spot; }
+    }
+    return best;
+  }
 }

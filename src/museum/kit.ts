@@ -6,6 +6,7 @@ import type { Place } from './wire';
 
 export const T = 16;
 export const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+export const outdoors = (place: Place) => place === 'garden' || place === 'farm';
 
 export interface Piece { id: string; title: string; alt: string; series: string; facts: string[]; text: string[]; ratio: number; small: string; full: string; href: string; print?: string }
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }

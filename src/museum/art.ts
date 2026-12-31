@@ -15,6 +15,11 @@ export const px = (ctx: Ctx, color: string, x: number, y: number, w = 1, h = 1) 
   ctx.fillRect(Math.round(x), Math.round(y), w, h);
 };
 
+export const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+export const glide = (t: number) => 1 - (1 - t) ** 3;
+// The way from one point to another.
+export const facing = (dx: number, dy: number): Dir => (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down');
+
 // Remembers what was drawn before, so it is only ever drawn once. Forgets everything when full.
 export function kept<V>(most: number) {
   const all = new Map<string, V>();

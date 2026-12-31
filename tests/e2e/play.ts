@@ -2,7 +2,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 import type { Life } from '../../src/museum/life.ts';
 
 interface Spot { hit: [number, number, number, number]; label: string | (() => string); x: number; y: number; piece?: unknown; print?: boolean }
-interface Museum { life: Life; game: { last: number; x: number; y: number; dir: string; place: string; path: [number, number][]; route(x: number, y: number): void; pose: unknown; night: unknown; world: { cols: number; solid: Uint8Array; spots: Spot[]; doors: { to: string; land: [number, number] }[] }; places: Record<string, { start: [number, number] }>; hooks: { panel(name: string): void }; visit(place: string, x: number, y: number): void } }
+interface Museum { life: Life; game: { last: number; x: number; y: number; dir: string; place: string; path: [number, number][]; route(x: number, y: number): void; repose: { pose: unknown; night: unknown }; world: { cols: number; solid: Uint8Array; spots: Spot[]; doors: { to: string; land: [number, number] }[] }; places: Record<string, { start: [number, number] }>; hooks: { panel(name: string): void }; visit(place: string, x: number, y: number): void } }
 declare global { interface Window { museum: Museum } }
 
 const SAVE = {
@@ -26,7 +26,7 @@ export class Play {
 
   save() { return this.page.evaluate(() => structuredClone(window.museum.life.s)); }
   async put(x: number, y: number, dir = 'down') {
-    await this.page.evaluate(([x, y, dir]) => Object.assign(window.museum.game, { path: [], pose: null, x, y, dir }), [x, y, dir] as const);
+    await this.page.evaluate(([x, y, dir]) => { const { game } = window.museum; game.repose.pose = null; Object.assign(game, { path: [], x, y, dir }); }, [x, y, dir] as const);
   }
   async visit(place: string) {
     await this.page.evaluate((place) => { const { game } = window.museum; game.visit(place, ...game.places[place].start); }, place);

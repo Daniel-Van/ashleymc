@@ -69,7 +69,7 @@ const hero = rooms.map((r) => r.works.find((w) => w.data.featured) ?? r.works[0]
   const watcher = new IntersectionObserver(async ([entry]) => {
     if (!entry.isIntersecting) return;
     watcher.disconnect();
-    const { startPreview } = await import('../museum/game');
+    const { startPreview } = await import('../museum/start');
     startPreview(canvas);
   }, { rootMargin: '400px' });
   watcher.observe(canvas);

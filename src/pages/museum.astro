@@ -67,167 +67,83 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 </Page>
 
 <script>
-  import { startMuseum } from '../museum/game';
-  import { about, lastThing, plain, track, watched } from '../lib/track';
-  import type { Dir } from '../museum/art';
-  import type { Ask, Line, Spot } from '../museum/kit';
-  import type { Emote } from '../museum/wire';
-  import { STICKERS } from '../museum/gifts';
-  import { iconUrl } from '../museum/items';
-  import { GRANDEST } from '../museum/prints';
+  import { startMuseum } from '../museum/start';
+  import { track } from '../lib/track';
   import { playEntrance } from '../museum/entrance';
+  import { CALM } from '../museum/kit';
   import { short } from '../museum/life';
-  import { climb, play, prize, setSound, soundOn, stopTune, wake } from '../museum/sound';
+  import { play, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
   import { buildCrates } from '../museum/crate';
-  import { TIERS } from '../museum/cards';
+  import { buildCompany } from '../museum/page/company';
+  import { buildControls } from '../museum/page/controls';
+  import { $, buttonIcon, key } from '../museum/page/dom';
+  import { buildFuse } from '../museum/page/fuse';
+  import { buildDay, buildMissions, buildNotices, buildPowers, buildSoundButton } from '../museum/page/hud';
+  import { announceNews } from '../museum/page/news';
+  import { buildPainting } from '../museum/page/painting';
+  import { buildTalk } from '../museum/page/talk';
+  import { buildVisits } from '../museum/page/visits';
 
-  const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
   const act = $<HTMLButtonElement>('.act');
   const hint = $('.hint');
-  const banner = $('.banner');
   const say = $('#say');
-  const talk = $('.talk');
-  const talkText = talk.querySelector('p')!;
-  const talkNext = talk.querySelector('button')!;
-  const talkRow = talk.querySelector('div')!;
-  const dialog = $<HTMLDialogElement>('.piece');
-  const stage = $('.stage');
-  const pixels = stage.querySelector('canvas')!;
-  const photo = stage.querySelector('img')!;
-  const gold = stage.querySelector<HTMLElement>('.gold')!;
-  const today = $('.today');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const touch = matchMedia('(pointer: coarse)').matches;
-  const seen = new Set<string>();
-
   const bar = $('.bar');
-  const toast = $('.toast');
-  const goal = $('.goal');
-  const missions = $<HTMLButtonElement>('.missions');
-  for (const [el, art] of [[missions, 'order'], [$('.list'), 'frame']] as const) el.prepend(Object.assign(document.createElement('img'), { src: iconUrl(art), alt: '', width: 26, height: 26, draggable: false }));
-  missions.addEventListener('click', () => {
-    missions.ariaExpanded = String(missions.ariaExpanded === 'false');
-    missions.classList.remove('fresh');
-    play('page');
-    missions.blur();
-  });
-  const day = $('.day');
-  const here = $('.here');
-  const wave = $('.wave');
-  const says = $('.says');
-  const chat = $<HTMLButtonElement>('.chat');
-  chat.append(Object.assign(document.createElement('img'), { src: iconUrl('chat'), alt: '', width: 34, height: 34, draggable: false }));
-  chat.addEventListener('click', () => { chat.ariaExpanded = String(chat.ariaExpanded === 'false'); play('soft'); chat.blur(); });
-  $('.view').addEventListener('pointerdown', () => { chat.ariaExpanded = 'false'; });
-  const sound = $<HTMLButtonElement>('.sound');
+  const touch = matchMedia('(pointer: coarse)').matches;
+
+  const missions = buildMissions();
+  $('.list').prepend(buttonIcon('frame', 26));
+  const company = buildCompany();
   hint.textContent = touch ? 'Tap or hold to walk' : 'Arrow keys, WASD or click to walk';
-
-  const PLACE_NAMES: Record<string, string> = { garden: 'garden', inside: 'house', shop: 'gift shop', farm: 'private farm', cafe: 'cafe', dock: 'crate room', gallery: 'my gallery' };
-  let acts = 0;
-  let offered = { item: '', at: 0, used: false };
-  let room = { name: '', at: watched() };
-  let goalSince = watched();
-  const secondsFrom = (at: number) => Math.round((watched() - at) / 1000);
-  const passed = () => { if (offered.item && !offered.used && watched() - offered.at > 1500) track('house_passed', { item: offered.item, seconds: secondsFrom(offered.at) }); offered = { item: '', at: 0, used: false }; };
-  const did = (what: string) => { acts++; offered.used = true; track('house_did', { item: plain(what) }); };
-  const leaveRoom = () => { if (room.name) track('house_place_left', { item: room.name, seconds: secondsFrom(room.at) }); room.at = watched(); };
-  addEventListener('refused', () => track('house_refused', { item: offered.item || lastThing() }));
-
-  let near = 0;
-  let spoken = '';
-  function speak() {
-    const words = near || life.s.stickers.length ? ['hi', 'heart', ...life.s.stickers] : [];
-    wave.hidden = !words.length;
-    if (words.join() === spoken) return;
-    spoken = words.join();
-    says.replaceChildren(...words.map((word) => {
-      const name = word === 'hi' ? 'Say hi' : word === 'heart' ? 'Heart' : STICKERS.find(({ id }) => id === word)!.name;
-      const button = Object.assign(document.createElement('button'), { type: 'button', value: word, title: name });
-      button.setAttribute('aria-label', name);
-      button.append(Object.assign(document.createElement('img'), { src: iconUrl(`sticker-${word}`), alt: '', width: 34, height: 34, draggable: false }));
-      return button;
-    }));
-  }
-  const fly = $<HTMLButtonElement>('.fly');
-  const jump = $<HTMLButtonElement>('.jump');
-  function power() {
-    fly.hidden = !game.canFly;
-    jump.hidden = !game.canJump;
-    fly.querySelector('span')!.textContent = game.airborne ? 'Land' : 'Fly';
-  }
-  fly.addEventListener('click', () => { game.toggleFlight(); fly.blur(); });
-  jump.addEventListener('click', () => { ui.show('teleport'); jump.blur(); });
-  for (const [button, art] of [[fly, 'wings'], [jump, 'charm']] as const) button.prepend(Object.assign(document.createElement('img'), { src: iconUrl(art), alt: '', width: 26, height: 26, draggable: false }));
-  if (!touch) for (const [button, key] of [[fly, 'F'], [jump, 'T']] as const) button.append(Object.assign(document.createElement('kbd'), { textContent: key }));
-
-  async function shout(text: string) {
-    await entrance.done;
-    banner.textContent = text;
-    banner.getAnimations().forEach((a) => a.cancel());
-    banner.animate(
-      [{ opacity: 0, transform: 'translate(-50%, -12px)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, 0)' }],
-      { duration: 2200, easing: 'ease-out' },
-    );
-  }
+  const visits = buildVisits();
+  const refreshPowers = buildPowers(touch, () => game.toggleFlight(), () => ui.show('teleport'));
 
   const loading = $('.loading');
   let part = 0;
   wake();
-  const entrance = playEntrance(loading.querySelector('canvas')!, () => part, calm.matches);
+  const entrance = playEntrance(loading.querySelector('canvas')!, () => part, CALM.matches);
   loading.querySelector('span')!.remove();
   loading.style.background = 'none';
+  const { shout, tell } = buildNotices(entrance.done);
 
-  let welcome = () => {};
   const { game, life, spin, begin, trips, greeting, pieces } = await startMuseum(
     $<HTMLCanvasElement>('.view canvas'),
     {
       loaded: (now) => (part = now * 0.999),
       offer(label) {
         act.hidden = !label;
-        passed();
-        if (label) offered = { item: plain(label), at: watched(), used: false };
+        visits.offer(label);
         if (!label) return;
         act.textContent = label;
-        if (!touch) act.append(Object.assign(document.createElement('kbd'), { textContent: 'E' }));
+        if (!touch) act.append(key('E'));
         say.textContent = label;
       },
-      async tell(text) {
-        await entrance.done;
-        toast.textContent = text;
-        toast.getAnimations().forEach((a) => a.cancel());
-        toast.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 1600 + text.length * 45 });
-      },
+      tell,
       panel: (name) => ui.show(name),
       day() { shout(`Day ${life.s.day}`); game.tell('The paintings are shining again'); },
-      away(coins, from) { shout(`+${short(coins)}`); game.tell(`Your ${from} earned while you were away`); entrance.done.then(() => play('gold')); track('house_away', { coins }); },
-      did,
-      open: (spot) => (offered.used = true, spot.piece ? showPiece(spot) : spot.talk ? startTalk(spot) : spot.href && (location.href = spot.href)),
-      room(title) {
-        say.textContent = title;
-        track('museum_room', { item: title });
-        shout(title);
+      away(coins, from) {
+        shout(`+${short(coins)}`);
+        game.tell(`Your ${from} earned while you were away`);
+        entrance.done.then(() => play('gold'));
+        track('house_away', { coins });
       },
+      did: visits.did,
+      open: (spot) => (visits.used(), spot.piece ? painting.show(spot) : spot.talk ? talk.start(spot) : spot.href && (location.href = spot.href)),
+      room(title) { say.textContent = title; track('museum_room', { item: title }); shout(title); },
       moved: () => (hint.hidden = true),
-      company(others, live) {
-        here.hidden = !live;
-        here.textContent = `${others + 1} here`;
-        near = others;
-        speak();
-      },
-      flight: () => power(),
+      company(others, live) { company.count(others, live); company.refresh(life.s.stickers); },
+      flight: () => refreshPowers(game),
       friends: () => shout('Best friends'),
-      place(place) { document.body.classList.toggle('quiet', place === 'dock'); leaveRoom(); room.name = PLACE_NAMES[place]; about({ place: room.name }); track('house_place', { item: room.name }); },
+      place(place) { document.body.classList.toggle('quiet', place === 'dock'); visits.enter(place); },
       crate: () => crates.open(),
       card: (piece, tier) => crates.look(piece, tier),
       met() {
         document.body.classList.remove('scene');
-        missions.ariaExpanded = 'true';
-        missions.classList.remove('fresh');
+        missions.open();
         hint.hidden = false;
-        goal.animate(calm.matches ? [] : [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.5 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' });
+        missions.pop();
         track('house_met_frog');
-        setTimeout(() => welcome(), 1400);
+        setTimeout(welcome, 1400);
       },
     },
     new URLSearchParams(location.search).get('at'),
@@ -235,369 +151,52 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   );
   // Only for browsers driven by the tests.
   if (navigator.webdriver) Object.assign(window, { museum: { game, life } });
+
   const pause = (on: boolean) => { game.paused = on; if (on) game.keys.clear(); };
   const crates = buildCrates($<HTMLDialogElement>('.crate'), life, pieces, pause);
-  const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), pause, pieces, trips, async (sets) => {
-    const won = life.cards.fuse(sets);
-    if (!won) return;
-    const spun = sets.reduce((sum, { times }) => sum + times, 0);
-    track('house_fused', { item: sets.length > 1 ? 'Everything' : TIERS[sets[0].tier], won: String(won.length > 0), sets: spun });
-    await spin(won.length > 0);
-    if (won.length && !game.paused && game.place === 'dock') crates.won(won);
-    else if (won.length) { play('jackpot'); game.tell(spun > 1 ? `You won ${spun} better cards` : `You won a ${TIERS[won[0].tier]} card`); }
-    else { play('no'); game.tell(spun > 1 ? `Lost ${spun * 2} cards` : 'Lost two cards'); }
-  }, () => { game.party(); play('jackpot'); track('house_welcomed'); });
-  welcome = () => { if (game.paused || document.querySelector('dialog[open]')) setTimeout(welcome, 1000); else if (life.welcome()) ui.show('welcome'); };
-  let aimed: string | undefined = life.goal;
-  life.found = ({ name, coins }) => {
-    shout('Secret found');
-    game.tell(`${name}. ${short(coins)} coins`);
-    play('secret');
-    track('house_secret', { item: name });
-  };
-  life.cheer = (title, coins, bars) => { shout(title); game.party(); game.tell(`+${short(coins)} gold, +${bars} gold bar${bars > 1 ? 's' : ''}`); play('jackpot'); track('house_level', { item: title }); };
-  life.gossip = () => game.tell('Something is happening at the café');
-  life.trickle = () => { ui.trickle(); crates.refresh(); day.querySelector('.coins')!.textContent = short(life.s.coins); };
-  const bars = day.querySelector<HTMLElement>('.bars')!;
-  bars.append(Object.assign(document.createElement('img'), { src: iconUrl('bar'), alt: 'Gold bars', width: 26, height: 26 }), '');
+  const fuse = buildFuse({ life, game, spin, showWon: (won) => crates.won(won) });
+  const welcomed = () => { game.party(); play('jackpot'); track('house_welcomed'); };
+  const ui = buildUi(life, bar, $<HTMLDialogElement>('.panel'), pause, pieces, trips, fuse, welcomed);
+  function welcome() {
+    if (game.paused || document.querySelector('dialog[open]')) setTimeout(welcome, 1000);
+    else if (life.welcome()) ui.show('welcome');
+  }
+
+  const refreshGoal = missions.follow(life, visits.goalDone);
+  announceNews({ life, game, shout });
+  const day = buildDay(life);
+  life.trickle = () => { ui.trickle(); crates.refresh(); day.coins(); };
   life.changed = () => {
-    bars.lastChild!.textContent = String(life.cards.s.bars);
+    day.bars();
     ui.refresh();
     crates.refresh();
-    speak();
-    power();
-    day.querySelector('i')!.textContent = `Day ${life.s.day}, `;
-    day.querySelector('span b')!.textContent = life.clock;
-    day.querySelector('.coins')!.textContent = short(life.s.coins);
-    if (life.goal?.replace(/\d+/g, '') !== aimed?.replace(/\d+/g, '')) {
-      if (!calm.matches) goal.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 350, easing: 'ease-out' });
-      if (aimed) track('house_goal_done', { item: plain(aimed), seconds: secondsFrom(goalSince) });
-      if (!life.goal) track('house_goals_done');
-      goalSince = watched();
-      aimed = life.goal;
-      about({ goal: life.goal ? plain(life.goal) : 'none' });
-      missions.classList.toggle('fresh', missions.ariaExpanded === 'false');
-    }
-    goal.hidden = missions.hidden = !life.goal;
-    goal.textContent = life.goal ?? '';
+    company.refresh(life.s.stickers);
+    refreshPowers(game);
+    day.clock();
+    refreshGoal();
   };
   life.changed();
-  about({ place: PLACE_NAMES[game.place], goal: life.goal ? plain(life.goal) : 'none' });
-  room.name = PLACE_NAMES[game.place];
+  visits.start(game.place, life.goal);
   document.body.classList.toggle('scene', greeting);
-  for (const el of [bar, day, sound]) el.hidden = false;
-  const label = () => {
-    sound.querySelector('span')!.textContent = soundOn() ? 'Sound on' : 'Sound off';
-    sound.querySelector('img')!.src = iconUrl(soundOn() ? 'sound-on' : 'sound-off');
-  };
-  label();
-  sound.addEventListener('click', () => { setSound(!soundOn()); if (!soundOn()) stopTune(); label(); sound.blur(); });
+  for (const el of [bar, $('.day'), $('.sound')]) el.hidden = false;
+  buildSoundButton();
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true });
 
   game.render();
   part = 1;
   entrance.opening.then(begin);
-  entrance.done.then(() => { track('house_ready', { item: life.s.day > 1 ? 'back again' : 'first day', seconds: Math.round(performance.now() / 1000), day: life.s.day }); loading.remove(); hint.hidden = document.body.classList.contains('scene'); if (life.s.met) welcome(); });
-
-  const ways: Record<string, Dir> = {
-    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  };
-
-  let run = 0;
-  let openedAt = 0;
-  let openPiece = '';
-  let finished = false;
-  let owed: { coins: number; all: boolean; streak: number; spot: Spot } | null = null;
-  function tally(n: number) {
-    today.querySelector('span')!.textContent = `${n} of ${life.pieces.length} today${life.nextLook && !owed ? `, next +${short(life.nextLook)}` : ''}`;
-    today.querySelector('b')!.style.scale = `${n / life.pieces.length} 1`;
-  }
-  // Fills the wait while the picture sharpens: light, sound and the coin count all climb until the burst.
-  function heat(step: number) {
-    const k = Math.min(1, step / 11);
-    climb(step, owed?.streak ?? 1, Boolean(owed));
-    dialog.classList.add('rising');
-    stage.style.setProperty('--heat', String(owed ? k : k * 0.35));
-    if (!owed) return;
-    const count = gold.querySelector('b') ?? gold.appendChild(document.createElement('b'));
-    count.textContent = `+${short(Math.max(1, Math.round(owed.coins ** (k * 0.92))))}`;
-    count.style.scale = String(0.4 + k * 0.45);
-    count.animate([{ transform: `scale(1.35) rotate(${step % 2 ? 4 : -4}deg)` }, { transform: 'none' }], { duration: 110, easing: 'ease-out' });
-    const { width, height } = stage.getBoundingClientRect();
-    for (let i = 0; i < 3 + step / 2; i++) {
-      const spark = Object.assign(document.createElement('i'), { className: 'spark' });
-      gold.append(spark);
-      const turn = Math.random() * Math.PI * 2;
-      const [x, y] = [Math.cos(turn) * (width * 0.62 + 90), Math.sin(turn) * (height * 0.62 + 90)];
-      spark.animate([{ transform: `translate(${x}px, ${y}px) scale(.3)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: `translate(${x * 0.12}px, ${y * 0.12}px) scale(1.2) rotate(180deg)`, opacity: 0 }], { duration: 420 - k * 140, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }).onfinish = () => spark.remove();
-    }
-  }
-  const cool = () => { dialog.classList.remove('rising'); stage.style.removeProperty('--heat'); };
-
-  let sealed = 0;
-  const links = dialog.querySelector<HTMLElement>('.ways')!;
-  function seal(ms: number) {
-    clearTimeout(sealed);
-    links.inert = ms > 0;
-    sealed = ms > 0 ? window.setTimeout(() => seal(0), ms) : 0;
-  }
-
-  function pay() {
-    cool();
-    if (!owed) return seal(0);
-    const { coins, all, streak } = owed;
-    owed = null;
-    prize(streak, all);
-    tally(streak);
-    const started = calm.matches ? 0 : Math.round(coins ** 0.92);
-    const total = Object.assign(document.createElement('b'), { textContent: `+${short(coins)}` });
-    const cheer = all ? 'Every painting today!' : streak > 1 ? `${streak} in a row` : '';
-    const ingot = Object.assign(document.createElement('em'), { textContent: '+1 gold bar' });
-    ingot.prepend(Object.assign(document.createElement('img'), { src: iconUrl('bar'), alt: '', width: 40, height: 40 }));
-    gold.replaceChildren(total, ...(cheer ? [Object.assign(document.createElement('span'), { textContent: cheer })] : []), ingot);
-    if (calm.matches) return seal(0);
-    seal(all ? 2300 : 1200);
-    dialog.classList.toggle('all', all);
-    dialog.classList.add('won');
-    total.animate([{ transform: 'scale(.85)' }, { transform: 'scale(1.5) rotate(-4deg)', offset: 0.25 }, { transform: 'scale(.92) rotate(1deg)', offset: 0.75 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
-    const from = performance.now();
-    const roll = (now: number) => {
-      const k = Math.min(1, (now - from) / (all ? 1800 : 650));
-      total.textContent = `+${short(Math.round(started + (coins - started) * (1 - (1 - k) ** 3)))}`;
-      if (k < 1 && total.isConnected) requestAnimationFrame(roll);
-    };
-    requestAnimationFrame(roll);
-    const { width, height } = stage.getBoundingClientRect();
-    const reach = Math.max(width, 320);
-    const waves = all ? 4 : 2;
-    for (let i = 0; i < waves * 34; i++) {
-      const drop = document.createElement('i');
-      if (i % 4 === 3) drop.className = 'spark';
-      gold.append(drop);
-      const x = (Math.random() - 0.5) * reach * 1.9;
-      const up = -height * (0.25 + Math.random() * 0.6);
-      const spin = () => `rotateY(${Math.round(Math.random() * 900)}deg)`;
-      drop.animate(
-        [{ transform: 'translate(0, 0) scale(.3)', opacity: 1, easing: 'cubic-bezier(.15,.7,.4,1)' }, { transform: `translate(${x * 0.7}px, ${up}px) scale(1.15) ${spin()}`, opacity: 1, offset: 0.38, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${x}px, ${height * 0.8}px) ${spin()}`, opacity: 0 }],
-        { duration: 1100 + Math.random() * 800, delay: (i % waves) * 380 + Math.random() * 160, fill: 'both' },
-      ).onfinish = () => drop.remove();
-    }
-  }
-
-  const buy = dialog.querySelector<HTMLButtonElement>('.buy')!;
-  const order = dialog.querySelector<HTMLAnchorElement>('.order')!;
-  let inGallery = false;
-  const priced = () => {
-    const grade = life.grade(buy.value);
-    const full = grade >= GRANDEST;
-    buy.disabled = grade > 0 && (full || !inGallery);
-    buy.textContent = !grade ? `Buy a print, ${short(life.printPrice(buy.value))}` : !inGallery ? 'Print is yours' : full ? 'As grand as it gets' : `Make it grander, ${short(life.liftPrice(buy.value))}`;
-  };
-  buy.addEventListener('click', () => {
-    const { coins } = life.s;
-    const grade = life.grade(buy.value);
-    const cost = grade ? life.liftPrice(buy.value) : life.printPrice(buy.value);
-    if (!(grade ? life.lift(buy.value) : life.buyPrint(buy.value))) { play('no'); buy.textContent = `${short(cost - coins)} more coins to go`; return; }
-    play(grade ? 'secret' : 'jackpot');
-    track(grade ? 'museum_print_lifted' : 'museum_print_bought', { item: openPiece, level: grade + 1 });
-    if (inGallery) { dialog.close(); return; }
-    priced();
-    shout('Print is yours');
-  });
-  order.addEventListener('click', () => track('print_order_opened', { item: openPiece }));
-
-  async function showPiece(spot: Spot) {
-    const piece = spot.piece!;
-    const mine = ++run;
-    game.paused = true;
-    game.keys.clear();
-    seen.add(piece.id);
-    const paid = life.look(piece.id);
-    owed = paid.coins ? { ...paid, spot } : null;
-    gold.replaceChildren();
-    dialog.classList.remove('won', 'all');
-    cool();
-    tally(life.pieces.length - life.unlooked.length - (owed ? 1 : 0));
-    openedAt = watched();
-    openPiece = piece.title;
-    track('museum_artwork_opened', { item: piece.title, seen: seen.size, day: life.s.day });
-    if (seen.size === pieces.length && !finished) { finished = true; track('museum_all_seen', { seen: pieces.length }); }
-    $('#piece-title').textContent = piece.title;
-    dialog.querySelector('.facts')!.textContent = piece.facts.join(', ');
-    dialog.querySelector('.words')!.replaceChildren(...piece.text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
-    dialog.querySelector<HTMLAnchorElement>('.more')!.href = piece.href;
-    order.hidden = !piece.print;
-    if (piece.print) order.href = piece.print;
-    buy.hidden = !spot.print;
-    inGallery = Boolean(spot.mine);
-    buy.value = piece.id;
-    priced();
-    stage.style.setProperty('--ratio', String(piece.ratio));
-    photo.alt = piece.alt;
-    photo.style.opacity = '0';
-    const small = spot.pixels!;
-    const draw = (source: CanvasImageSource, w: number) => {
-      pixels.width = w;
-      pixels.height = Math.max(1, Math.round(w / piece.ratio));
-      const ctx = pixels.getContext('2d')!;
-      ctx.imageSmoothingEnabled = source !== small;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(source, 0, 0, pixels.width, pixels.height);
-    };
-    draw(small, small.width);
-    dialog.showModal();
-    dialog.focus();
-    // A slow connection still lets her leave after five seconds.
-    seal(calm.matches ? 0 : 5000);
-    photo.src = piece.full;
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    let step = 0;
-    const still = calm.matches;
-    if (!still) heat(step++);
-    const pulse = still ? 0 : window.setInterval(() => (mine === run ? heat(step < 5 ? step++ : (step = 4)) : clearInterval(pulse)), 75);
-    const [loaded] = await Promise.all([photo.decode().then(() => true, () => false), wait(still ? 0 : 360)]);
-    clearInterval(pulse);
-    if (mine !== run) return;
-    if (!loaded) return pay();
-    if (!calm.matches) {
-      for (const [i, w] of [72, 104, 152, 224, 340, 520].entries()) {
-        draw(photo, w);
-        heat(6 + i);
-        await wait(100 - i * 7);
-        if (mine !== run) return;
-      }
-    }
-    photo.style.opacity = '1';
-    pay();
-  }
-
-  dialog.addEventListener('close', () => {
-    run++;
-    seal(0);
-    cool();
-    game.paused = false;
-    if (owed) { const { coins, all, spot } = owed; owed = null; play(all ? 'jackpot' : 'gold'); game.burst('coin', spot.x, spot.y - 50, all ? 90 : 34); game.tell(`${all ? 'Every painting today! ' : ''}+${short(coins)} coins and a gold bar`); }
-    track('museum_artwork_closed', { item: openPiece, seconds: Math.round((watched() - openedAt) / 1000) });
-  });
-  dialog.querySelector('.back')!.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => (e.target as HTMLElement).matches('.piece, .hang') && !sealed && dialog.close());
-  dialog.addEventListener('cancel', (e) => sealed && e.preventDefault());
-  addEventListener('keydown', (e) => {
-    if (!dialog.open) return;
-    if (e.code === 'Escape' && sealed) e.preventDefault();
-    const dir = ways[e.code];
-    if (!dir || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault();
-    if (sealed || e.repeat) return;
-    dialog.close();
-    game.keys.add(dir);
-  }, { capture: true });
-
-  let lines: Line[] = [];
-  let asks: Ask[] = [];
-  let speaker = '';
-  let heard: (() => void) | undefined;
-  let typing = 0;
-  function sayLine() {
-    const next = lines.shift()!;
-    const [who, line] = typeof next === 'string' ? [speaker, next] : next;
-    speaker = who;
-    $('#talk-who').textContent = who;
-    clearInterval(typing);
-    talkText.textContent = calm.matches ? line : '';
-    const over = !lines.length;
-    talkNext.textContent = !over ? 'Next' : 'Bye';
-    talkRow.replaceChildren(...(over ? asks.map((ask) => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'ask', textContent: ask.q });
-      button.addEventListener('click', () => {
-        asks = ask.done ? [] : asks.filter((other) => other !== ask);
-        heard = ask.done;
-        lines = [...ask.a];
-        play('soft');
-        sayLine();
-      });
-      return button;
-    }) : []), talkNext);
-    if (over) { heard?.(); heard = undefined; }
-    (talkRow.querySelector('button')!).focus({ preventScroll: true });
-    let i = 0;
-    if (!calm.matches) typing = window.setInterval(() => {
-      talkText.textContent = line.slice(0, ++i);
-      if (i >= line.length) clearInterval(typing);
-    }, 24);
-  }
-  function startTalk(spot: Spot) {
-    const words = typeof spot.talk === 'function' ? spot.talk() : spot.talk!;
-    game.paused = true;
-    game.keys.clear();
-    track('museum_talked', { item: words.who });
-    lines = [...words.lines];
-    asks = [...(words.asks ?? [])];
-    heard = undefined;
-    speaker = words.who;
-    talk.hidden = false;
-    act.classList.add('away');
-    sayLine();
-  }
-  function endTalk() {
-    clearInterval(typing);
-    talk.hidden = true;
-    act.classList.remove('away');
-    game.paused = false;
-  }
-  talkNext.addEventListener('click', () => (lines.length ? sayLine() : endTalk()));
-
-  says.addEventListener('click', (e) => {
-    const button = (e.target as HTMLElement).closest('button');
-    if (!button) return;
-    acts++;
-    game.emote(button.value as Emote);
-    track('house_emote', { item: button.value });
-    button.blur();
+  entrance.done.then(() => {
+    track('house_ready', { item: life.s.day > 1 ? 'back again' : 'first day', seconds: Math.round(performance.now() / 1000), day: life.s.day });
+    loading.remove();
+    hint.hidden = document.body.classList.contains('scene');
+    if (life.s.met) welcome();
   });
 
-  const goodbye = () => {
-    if (!document.hidden) { room.at = watched(); return; }
-    leaveRoom();
-    track('house_left', { item: lastThing(), day: life.s.day, coins: Math.round(life.s.coins), seen: seen.size, crates: life.cards.s.opened, actions: acts, goal_seconds: secondsFrom(goalSince) });
-  };
-  document.addEventListener('visibilitychange', goodbye);
-  let keyed = false;
-  const letGo = () => { game.holding = false; };
-  act.addEventListener('pointerdown', (e) => { e.preventDefault(); game.act(); game.holding = true; });
-  act.addEventListener('click', (e) => { if (!e.detail) game.act(); act.blur(); });
-  const view = $('.view');
-  view.addEventListener('pointerdown', (e) => {
-    if (!talk.hidden || !e.isPrimary) return;
-    view.setPointerCapture(e.pointerId);
-    track('house_tap', { item: offered.item || 'ground', x: Math.round((e.clientX / innerWidth) * 100), y: Math.round((e.clientY / innerHeight) * 100) });
-    game.press(e.clientX, e.clientY);
-  });
-  view.addEventListener('pointermove', (e) => e.isPrimary && game.drag(e.clientX, e.clientY));
-  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, (e) => { if (e.isPrimary) { letGo(); game.release(); } });
-  view.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 4) ui.turn(e.deltaY > 0 ? 1 : -1); }, { passive: true });
-  view.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  addEventListener('keydown', (e) => {
-    if (document.body.classList.contains('scene')) { game.hurry ||= e.code === 'Escape' && !document.querySelector('.loading'); return; }
-    if (document.querySelector('dialog[open], .loading') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!talk.hidden) {
-      if (e.code === 'Escape') endTalk();
-      if (e.code === 'KeyE' && !e.repeat) talkRow.querySelector('button')!.click();
-      return;
-    }
-    if (!e.repeat && e.key.length === 1 && game.type(e.key)) return;
-    const dir = ways[e.code];
-    if (dir) { if (!keyed) { keyed = true; track('house_keys'); } e.preventDefault(); game.keys.add(dir); return; }
-    if (!e.repeat && (e.code === 'KeyB' || e.code === 'KeyI')) { e.preventDefault(); ui.show('bag'); return; }
-    if (!e.repeat && e.code === 'KeyF') { game.toggleFlight(); return; }
-    if (!e.repeat && e.code === 'KeyT' && game.canJump) { e.preventDefault(); ui.show('teleport'); return; }
-    if (/^Digit[1-8]$/.test(e.code)) { ui.pick(Number(e.code.at(-1)) - 1); return; }
-    const onControl = (e.target as HTMLElement).closest('a, button');
-    if (!e.repeat && (e.code === 'KeyE' || (!onControl && (e.code === 'Space' || e.code === 'Enter')))) { e.preventDefault(); game.act(); game.holding = true; }
-  });
-  addEventListener('keyup', (e) => { if (ways[e.code]) game.keys.delete(ways[e.code]); else letGo(); });
-  addEventListener('blur', () => { game.keys.clear(); letGo(); game.release(); });
+  const painting = buildPainting({ life, game, total: pieces.length, shout });
+  const talk = buildTalk(game, act);
+  company.listen((emote) => { visits.emoted(); game.emote(emote); track('house_emote', { item: emote }); });
+  visits.watchLeaving(life, painting.seen);
+  buildControls({ game, ui, talk, act, offered: () => visits.offered });
 </script>
 
 <style>

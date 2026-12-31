@@ -1,4 +1,6 @@
-import type { Dir } from './art';
+import { facing, type Dir } from './art';
+import type { Act } from './meet';
+import type { Perch } from './poses';
 import type { Emote, Place, Stance, Style, Visitor } from './wire';
 
 export const ALONE: Place[] = ['farm', 'gallery'];
@@ -11,10 +13,12 @@ const JUMP = 90;
 export interface Pet { x: number; y: number; dir: Dir; walked: number; still: number; trail: [number, number][] }
 export interface Swing { t: number; tool: string; dir: Dir }
 export interface Said { what: Emote; t: number }
+// What only her own picture needs, never a visitor's.
+export interface Mine { hidden: number; leapt: number; lifted: number; perch: Perch | null; perched: number; act: Act | null }
 export interface Body {
   x: number; y: number; z?: number; dir: Dir; step: number; cut?: number; asleep: boolean; blink: number;
   style: Style; swing: Swing | null; frog: Pet; hop: number; said: Said | null; flying: boolean; big?: boolean;
-  drop: number; glide?: { x: number; y: number; k: number; down: boolean };
+  drop: number; glide?: { x: number; y: number; k: number; down: boolean }; mine?: Mine;
 }
 
 export const newPet = (x: number, y: number, dir: Dir, dx = -17, dy = 13): Pet => ({ x: x + dx, y: y + dy, dir, walked: 0, still: 0, trail: [[x, y]] });
@@ -34,7 +38,7 @@ export function followPet(pet: Pet, x: number, y: number, speed: number, hurry: 
       const dx = trail[0][0] - pet.x;
       const dy = trail[0][1] - pet.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > 0.5) pet.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      if (dist > 0.5) pet.dir = facing(dx, dy);
       if (dist > move) { pet.x += (dx / dist) * move; pet.y += (dy / dist) * move; break; }
       [pet.x, pet.y] = trail[0];
       move -= dist;

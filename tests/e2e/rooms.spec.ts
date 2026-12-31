@@ -6,7 +6,7 @@ test('the lotus, piano, tea, star and fish rooms all do something', async ({ pla
   for (const label of ['Make a wish', 'Play the piano', 'Feed the fish', 'Look at the stars', 'Sit for tea']) {
     await play.at(label);
     await play.use();
-    if (/stars|tea/.test(label)) await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.pose))).toBe(true);
+    if (/stars|tea/.test(label)) await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.repose.pose))).toBe(true);
   }
 });
 

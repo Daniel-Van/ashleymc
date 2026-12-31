@@ -42,7 +42,7 @@ test('sleep brings the next day', async ({ play }) => {
   await play.at('Go to sleep');
   await play.use();
   await expect.poll(async () => (await play.save()).day, { timeout: 15_000 }).toBe(3);
-  await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.night)), { timeout: 15_000 }).toBe(false);
+  await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.repose.night)), { timeout: 15_000 }).toBe(false);
 });
 
 test('take a bath and get out again', async ({ play }) => {
@@ -50,7 +50,7 @@ test('take a bath and get out again', async ({ play }) => {
   await play.use();
   await expect(play.act).toContainText('Get up');
   await play.use();
-  await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.pose))).toBe(false);
+  await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.repose.pose))).toBe(false);
 });
 
 for (const [side, dir] of [['left', 'right'], ['right', 'left'], ['foot', 'up']] as const) {
