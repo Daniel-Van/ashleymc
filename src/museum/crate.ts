@@ -283,7 +283,8 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   }
   async function finish() {
     const mine = run;
-    track('house_card_won', { item: TIERS[cards[2].tier], piece: cards[2].piece });
+    const { tier: won, piece } = cards.at(-1)!;
+    track('house_card_won', { item: TIERS[won], piece });
     setMode('end');
     dialog.classList.add('over');
     refresh();
