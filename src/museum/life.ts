@@ -1,4 +1,4 @@
-import { CROPS, RIPE, TOP_PACE, age, grow, inSoil, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
+import { CROPS, RIPE, TOP_PACE, age, grow, inSoil, replot, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
 import { Farm, RANK_BONUS, goldWorth, newAcre, type Acre } from './farm';
 import { Tale, newTale } from './tale';
 import { Cards, newDeck } from './cards';
@@ -126,11 +126,12 @@ const LOOK_TOUR = 6000;
 const LOOK_DAYS = 7;
 export const MOST = 999e12;
 const SCALE = 2;
+const MAP = 2;
 const OLD_GOLD = 250_000;
 export const KEY = 'ashleymc-home';
 
 interface State {
-  scale: number;
+  scale: number; map: number;
   day: number; minute: number; coins: number; can: number;
   bag: Partial<Record<ItemId, number>>; held: ItemId;
   plots: Record<string, Plot>;
@@ -144,7 +145,7 @@ interface State {
 }
 
 const fresh = (): State => ({
-  scale: SCALE,
+  scale: SCALE, map: MAP,
   day: 1, minute: DAWN, coins: 15, can: 0,
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
   plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
@@ -168,9 +169,9 @@ function read(): State {
     const base = fresh();
     if (!saved || typeof saved.day !== 'number' || !saved.bag || !saved.plots) return base;
     const on = saved.on ?? (saved.owned?.includes('bow') ? ['bow'] : []);
-    const plots = Object.fromEntries(Object.entries(saved.plots).filter(([at, plot]) => { if (!plot) return false; const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
+    const plots = Object.fromEntries(Object.entries(saved.plots).map(([at, plot]) => [saved.map === MAP ? at : replot(at), plot] as const).filter(([at, plot]) => { if (!plot) return false; const [x, y] = at.split(','); return inSoil(Number(x), Number(y)); }));
     const { made = 0, day } = saved;
-    const life = mend(base, { dawn: made, best: Math.round(made / Math.max(1, day)), ...saved, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
+    const life = mend(base, { dawn: made, best: Math.round(made / Math.max(1, day)), ...saved, map: MAP, plots, on, tale: mend(base.tale, saved.tale), farm: mend(base.farm, saved.farm), cards: mend(base.cards, saved.cards) });
     life.farm.plots = Object.fromEntries(Object.entries(life.farm.plots).filter(([, plot]) => plot));
     for (const key of ['coins', 'made', 'dawn', 'best'] as const) life[key] = Math.max(0, Math.min(MOST, life[key]));
     return saved.scale === SCALE ? life : rescale(life, saved);

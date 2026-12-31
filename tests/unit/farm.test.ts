@@ -141,6 +141,15 @@ describe('saves', () => {
     expect(JSON.parse(localStorage.getItem(`${KEY}-before`)!).coins).toBe(9e12);
   });
 
+  it('from the old map bring their crops along', () => {
+    const plot = { crop: 'carrot', stage: 2, left: 5, wet: true };
+    const old = { ...life.s, map: undefined, plots: { '4,14': plot, '11,17': plot, '18,33': plot, '25,29': plot, '47,23': plot, '96,33': plot, '50,10': plot } };
+    const { s } = saveAs(old);
+    expect(Object.keys(s.plots).sort()).toEqual(['17,60', '24,46', '31,49', '43,58', '50,54', '74,70']);
+    localStorage.setItem(KEY, JSON.stringify(s));
+    expect(new Life().s.plots).toEqual(s.plots);
+  });
+
   it('are only moved over once', () => {
     const first = saveAs(old);
     first.s.coins = 5e6;

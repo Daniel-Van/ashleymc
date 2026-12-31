@@ -5,8 +5,9 @@ export interface Plot { crop?: CropId; stage: number; left: number; wet: boolean
 export interface Boost { pace: number; auto: boolean }
 
 export interface Bed { cx: number; cy: number; w: number; h: number }
-const FIELD = [47, 60, 73, 86].flatMap((cx) => [[17, 7], [28, 6]].map(([cy, h]) => ({ cx, cy, w: 11, h })));
-export const BEDS: Bed[] = [{ cx: 4, cy: 14, w: 8, h: 4 }, { cx: 5, cy: 29, w: 14, h: 5 }, { cx: 25, cy: 29, w: 14, h: 5 }, ...FIELD];
+const lay = (spots: [cx: number, cy: number][]): Bed[] => spots.map(([cx, cy], i) => ({ cx, cy, ...(i ? i < 3 ? { w: 14, h: 5 } : { w: 11, h: i % 2 ? 7 : 6 } : { w: 8, h: 4 }) }));
+export const BEDS = lay([[24, 46], [30, 54], [50, 54], [17, 54], [32, 65], [66, 54], [51, 65], [4, 54], [19, 65], [79, 54], [64, 65]]);
+const OLD_BEDS = lay([[4, 14], [5, 29], [25, 29], [47, 17], [47, 28], [60, 17], [60, 28], [73, 17], [73, 28], [86, 17], [86, 28]]);
 export const RIPE = 3;
 export const TOP_PACE = 5;
 const FALLOW = 600;
@@ -14,6 +15,11 @@ const REGROWS: CropId[] = ['strawberry', 'tomato', 'dragonfruit', 'starfruit'];
 const STAGE: Record<CropId, number> = { carrot: 14, tulip: 16, tomato: 16, strawberry: 18, pumpkin: 20, sunflower: 24, rice: 26, melon: 32, dragonfruit: 36, starfruit: 44, moonflower: 52, goldlotus: 60 };
 
 export const inSoil = (x: number, y: number) => BEDS.some(({ cx, cy, w, h }) => x >= cx && y >= cy && x < cx + w && y < cy + h);
+export function replot(at: string) {
+  const [x, y] = at.split(',').map(Number);
+  const i = OLD_BEDS.findIndex(({ cx, cy, w, h }) => x >= cx && y >= cy && x < cx + w && y < cy + h);
+  return i < 0 ? at : `${x - OLD_BEDS[i].cx + BEDS[i].cx},${y - OLD_BEDS[i].cy + BEDS[i].cy}`;
+}
 const stageTime = (plot: Plot) => (plot.crop ? STAGE[plot.crop] / (plot.pace ?? 1) : FALLOW);
 const at = (plot: Plot, stage: number, wet: boolean): Plot => ({ ...plot, stage, wet, left: stageTime(plot) });
 const bare = (): Plot => ({ stage: 0, left: FALLOW, wet: false });

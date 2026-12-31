@@ -7,7 +7,7 @@ test('the museum opens @smoke', async ({ play }) => {
 
 test('dig, plant, water, grow, pick, and still be there tomorrow', async ({ play }) => {
   await play.open({ can: 5 });
-  await play.put(72, 222);
+  await play.put(392, 734);
   for (const step of ['Dig', 'Plant', 'Water']) await play.job(step);
   await play.page.evaluate(() => { const { plots } = window.museum.life.s; for (const at in plots) if (plots[at].crop) Object.assign(plots[at], { stage: 3, wet: false, left: 0 }); });
   await expect(play.act).toContainText('Pick');
