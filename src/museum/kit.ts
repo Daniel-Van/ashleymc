@@ -1,4 +1,4 @@
-import { pixelText, pixelate, px, random, sheet, textWidth, type Ctx, type Dir } from './art';
+import { kept, pixelText, pixelate, px, random, sheet, textWidth, type Ctx, type Dir } from './art';
 import { LINE, blob, blobs, drawCritter, type Kind } from './critters';
 
 import type { Life } from './life';
@@ -234,10 +234,22 @@ export function frame(c: Ctx, art: HTMLCanvasElement, [x, y, w, h]: Rect) {
   px(c, LINE, x, y + 1, w, h - 2); px(c, LINE, x + 1, y, w - 2, h);
   px(c, '#e6bf67', x + 1, y + 1, w - 2, h - 2); px(c, '#f3dd90', x + 1, y + 1, w - 2, 1); px(c, '#ca9951', x + 1, y + h - 2, w - 2, 1);
   px(c, LINE, x + 3, y + 3, w - 6, h - 6);
-  c.save();
-  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-  c.drawImage(PHOTOS.get(art) ?? art, x + 4, y + 4, w - 8, h - 8);
-  c.restore();
+  c.drawImage(sized(art, w - 8, h - 8, c.getTransform().a), x + 4, y + 4, w - 8, h - 8);
+}
+
+// Shrinking a photo well is slow, so each one is shrunk once to the exact size it hangs at.
+const SIZED = new WeakMap<HTMLCanvasElement, ReturnType<typeof kept<HTMLCanvasElement>>>();
+function sized(art: HTMLCanvasElement, w: number, h: number, scale: number) {
+  const photo = PHOTOS.get(art);
+  if (!photo) return art;
+  let sizes = SIZED.get(art);
+  if (!sizes) SIZED.set(art, (sizes = kept(4)));
+  return sizes(`${w} ${h} ${scale}`, () => {
+    const [canvas, c] = sheet(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  });
 }
 
 const EYE = 38;
@@ -291,18 +303,25 @@ export function show(world: World, pieces: Piece[], pixels: Map<string, HTMLCanv
   });
 }
 
+const halos = kept<HTMLCanvasElement>(60);
+const halo = (w: number, h: number, pulse: number) => halos(`${w} ${h} ${pulse}`, () => sprite(w + 12, h + 12, (c) => {
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) { const g = 1 + i * 2 + pulse; c.fillStyle = `rgb(255 186 60 / ${0.13 - i * 0.03})`; c.fillRect(6 - g, 6 - g, w + g * 2, h + g * 2); }
+  c.clearRect(10, 10, w - 8, h - 8);
+}));
+const gleams = kept<HTMLCanvasElement>(60);
+const gleam = (h: number) => gleams(String(h), () => sprite(h + 7, h, (c) => { for (let v = 0; v < h; v += 2) px(c, 'rgb(255 250 215 / .2)', h - v, v, 7, 2); }));
+
 export function shine(c: Ctx, [x, y, w, h]: [number, number, number, number], t: number) {
   if (!inView(x - 16, y - 16, w + 32, h + 32)) return;
   c.save();
   c.globalCompositeOperation = 'lighter';
   const pulse = 0.5 + Math.sin(t * 2.4) * 0.5;
-  c.save(); c.beginPath(); c.rect(x - 20, y - 20, w + 40, h + 40); c.rect(x + 4, y + 4, w - 8, h - 8); c.clip('evenodd');
-  for (let i = 0; i < 3; i++) { const g = 1 + i * 2 + Math.round(pulse); c.fillStyle = `rgb(255 186 60 / ${0.13 - i * 0.03})`; c.fillRect(x - g, y - g, w + g * 2, h + g * 2); }
-  c.restore();
-  c.beginPath(); c.rect(x + 1, y + 1, w - 2, h - 2); c.clip();
-  const band = ((t * 0.3 + x / 90) % 1) * (w + h) * 2.6 - 30;
-  c.fillStyle = 'rgb(255 250 215 / .2)';
-  for (let v = 0; v < h; v += 2) { c.fillRect(x + band - v, y + v, 7, 2); }
+  c.drawImage(halo(w, h, Math.round(pulse)), x - 6, y - 6);
+  const left = Math.round(((t * 0.3 + x / 90) % 1) * (w + h) * 2.6 - 30) - h;
+  const from = Math.max(1, left);
+  const to = Math.min(w - 1, left + h + 7);
+  if (to > from) c.drawImage(gleam(h), from - left, 1, to - from, h - 2, x + from, y + 1, to - from, h - 2);
   c.restore();
   for (let i = 0; i < 7; i++) {
     const k = (t * 0.6 + i * 0.37) % 1;

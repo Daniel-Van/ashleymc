@@ -15,6 +15,38 @@ export const px = (ctx: Ctx, color: string, x: number, y: number, w = 1, h = 1) 
   ctx.fillRect(Math.round(x), Math.round(y), w, h);
 };
 
+// Remembers what was drawn before, so it is only ever drawn once. Forgets everything when full.
+export function kept<V>(most: number) {
+  const all = new Map<string, V>();
+  return (key: string, make: () => V): V => {
+    let value = all.get(key);
+    if (value === undefined) {
+      if (all.size >= most) all.clear();
+      all.set(key, (value = make()));
+    }
+    return value;
+  };
+}
+
+// Paints every pixel that passes the test, a whole run at a time.
+export function fillWhere(ctx: Ctx, color: string, [x0, y0, x1, y1]: [number, number, number, number], test: (x: number, y: number) => boolean) {
+  for (let y = y0; y < y1; y++) {
+    let from = -1;
+    for (let x = x0; x <= x1; x++) {
+      const on = x < x1 && test(x, y);
+      if (on && from < 0) from = x;
+      else if (!on && from >= 0) { px(ctx, color, from, y, x - from); from = -1; }
+    }
+  }
+}
+
+// The edge of a path. Whole pixels are looked up, because working them out is slow.
+export function waves(size: number) {
+  const at = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
+  const all = Float64Array.from({ length: size }, (_, v) => at(v));
+  return (v: number) => all[v] ?? at(v);
+}
+
 export function random(seed: number) {
   return () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -31,30 +63,35 @@ export function pixelate(image: HTMLImageElement, w: number, h: number): HTMLCan
   const data = ctx.getImageData(0, 0, w, h);
   const d = data.data;
   const count = 20;
-  const centers = Array.from({ length: count }, (_, i) => {
+  const centers = new Float64Array(count * 3);
+  for (let i = 0; i < count; i++) {
     const o = Math.floor(((i + 0.5) / count) * w * h) * 4;
-    return [d[o], d[o + 1], d[o + 2]];
-  });
-  const nearest = (o: number) => {
+    centers[i * 3] = d[o]; centers[i * 3 + 1] = d[o + 1]; centers[i * 3 + 2] = d[o + 2];
+  }
+  const nearest = (r: number, g: number, b: number) => {
     let best = 0;
     let least = Infinity;
-    centers.forEach(([r, g, b], i) => {
-      const dist = (d[o] - r) ** 2 * 0.3 + (d[o + 1] - g) ** 2 * 0.5 + (d[o + 2] - b) ** 2 * 0.2;
+    for (let i = 0; i < count * 3; i += 3) {
+      const [dr, dg, db] = [r - centers[i], g - centers[i + 1], b - centers[i + 2]];
+      const dist = dr * dr * 0.3 + dg * dg * 0.5 + db * db * 0.2;
       if (dist < least) { least = dist; best = i; }
-    });
+    }
     return best;
   };
+  const sums = new Float64Array(count * 3);
+  const found = new Uint32Array(count);
   for (let round = 0; round < 6; round++) {
-    const sums = centers.map(() => [0, 0, 0, 0]);
+    sums.fill(0);
+    found.fill(0);
     for (let o = 0; o < d.length; o += 4) {
-      const s = sums[nearest(o)];
-      s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; s[3]++;
+      const i = nearest(d[o], d[o + 1], d[o + 2]);
+      sums[i] += d[o]; sums[i + 1] += d[o + 1]; sums[i + 2] += d[o + 2]; found[i / 3]++;
     }
-    sums.forEach((s, i) => { if (s[3]) centers[i] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+    for (let i = 0; i < count * 3; i++) if (found[Math.floor(i / 3)]) centers[i] = sums[i] / found[Math.floor(i / 3)];
   }
   for (let o = 0; o < d.length; o += 4) {
-    const [r, g, b] = centers[nearest(o)];
-    d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+    const i = nearest(d[o], d[o + 1], d[o + 2]);
+    d[o] = centers[i]; d[o + 1] = centers[i + 1]; d[o + 2] = centers[i + 2]; d[o + 3] = 255;
   }
   ctx.putImageData(data, 0, 0);
   return canvas;
@@ -114,10 +151,17 @@ const WIDTHS: Record<string, number> = { I: 3, 1: 3, '.': 2, '!': 1, '\'': 1, ' 
 const letters = (text: string) => [...text.normalize('NFD').toUpperCase()].filter((c) => GLYPHS[c]);
 export const textWidth = (text: string) => letters(text).reduce((w, c) => w + (WIDTHS[c] ?? 5) + 1, -1);
 
+const words = kept<HTMLCanvasElement>(300);
 export function pixelText(ctx: Ctx, text: string, cx: number, y: number, color: string) {
-  let x = Math.round(cx - textWidth(text) / 2);
-  for (const c of letters(text)) {
-    [...GLYPHS[c]].forEach((row, r) => { const bits = parseInt(row, 32); for (let b = 0; b < 5; b++) if (bits & (16 >> b)) px(ctx, color, x + b, y + r); });
-    x += (WIDTHS[c] ?? 5) + 1;
-  }
+  const image = words(color + text, () => {
+    const all = letters(text);
+    const [canvas, c] = sheet(Math.max(1, textWidth(text) + 5), 7);
+    let x = 0;
+    for (const letter of all) {
+      for (let r = 0; r < 7; r++) { const bits = parseInt(GLYPHS[letter][r], 32); for (let b = 0; b < 5; b++) if (bits & (16 >> b)) px(c, color, x + b, r); }
+      x += (WIDTHS[letter] ?? 5) + 1;
+    }
+    return canvas;
+  });
+  ctx.drawImage(image, Math.round(cx - (image.width - 5) / 2), Math.round(y));
 }

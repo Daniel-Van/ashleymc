@@ -16,12 +16,14 @@ import { T, loadPixels, view, type Door, type MuseumData, type Panel, type Playe
 import { DRESSES, DRINKS, ITEMS, KEY, Life, short } from './life';
 import { Link } from './link';
 import { gap, sidesOf, type Sides } from './reach';
+import { Pace, SHORTEST, lamplight } from './pace';
 import { cafeMusic, play } from './sound';
 import { EMOTES, drawFrogWear, drawWear } from './wear';
 import type { Emote, Place, Stance, Style } from './wire';
 import { BATH, BED, POOP, drawBubbles, drawFoam } from './washroom';
 import { buildYard } from './yard';
 
+const LONGEST = 0.05;
 const SPEED = 98;
 const REACH = 27;
 const HEIGHT = 16;
@@ -147,12 +149,16 @@ class Game implements Player {
   private time = 0;
   private frame = 0;
   private scale = 2;
+  private grain = 2;
+  private pace = new Pace();
+  private drawn = 0;
+  private stood = '';
   keys = new Set<Dir>();
   paused = false;
   seen = new Set<string>();
 
   constructor(private canvas: HTMLCanvasElement, private world: World, readonly life: Life, readonly hooks: Hooks = {}, private zoom = 1, at?: [number, number]) {
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = canvas.getContext('2d', { alpha: false })!;
     [this.x, this.y] = at ?? world.start;
     this.callFrog(-17, 13);
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
@@ -163,10 +169,12 @@ class Game implements Player {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
     if (!w || !h) return;
     this.scale = Math.max(2, Math.min(8, Math.round(Math.min(w / 330, h / 205) * this.zoom * 0.84)));
-    this.canvas.width = w;
-    this.canvas.height = h;
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
+    // One pixel of the art covers `scale` pixels of the screen and is drawn with `grain` of them. Slow computers draw fewer.
+    this.grain = this.pace.grain(this.scale);
+    this.canvas.width = Math.ceil((w * this.grain) / this.scale);
+    this.canvas.height = Math.ceil((h * this.grain) / this.scale);
+    this.canvas.style.width = `${(this.canvas.width * this.scale) / this.grain}px`;
+    this.canvas.style.height = `${(this.canvas.height * this.scale) / this.grain}px`;
     this.canvas.style.maxWidth = 'none';
     this.cam = null;
     this.render();
@@ -179,28 +187,35 @@ class Game implements Player {
     if (this.frame) return;
     this.last = performance.now();
     const loop = (now: number) => {
+      if (now - this.last < SHORTEST) { this.frame = requestAnimationFrame(loop); return; }
       const gone = (now - this.last) / 1000;
-      const dt = Math.min(0.05, gone);
       if (gone > 5) this.catchUp(Math.min(gone, this.life.idle));
       if (now - this.aged > 200) { this.aged = now; this.life.tickShared(now); }
       if (this.hooks.day) { const real = gone > 5 ? 0 : gone; this.life.farm.tick(real); this.life.collect(real); }
       this.last = now;
-      this.time += dt;
-      if (!this.paused && !this.meet) this.life.tick(dt);
-      this.drowse();
-      this.update(dt);
-      this.fly(dt);
-      if (this.worried) this.fret(dt);
-      else if (!this.meet?.act) followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
-      this.crowd.update(dt, now / 1000, SPEED);
-      this.twinkle(dt);
+      // A slow computer takes several small turns, so the day passes and she walks at the same speed.
+      for (let left = Math.min(0.2, gone); left > 0; left -= LONGEST) this.turn(Math.min(LONGEST, left), now);
       this.link?.stand(this.stance());
       this.link?.dress(this.style);
-      this.pan(dt);
-      this.render();
+      const rest = this.paused ? 120 : this.still() ? 30 : 0;
+      if (now - this.drawn >= rest) { this.drawn = now; this.render(); }
+      if (!rest && this.pace.slow(gone, this.scale)) this.resize();
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);
+  }
+
+  private turn(dt: number, now: number) {
+    this.time += dt;
+    if (!this.paused && !this.meet) this.life.tick(dt);
+    this.drowse();
+    this.update(dt);
+    this.fly(dt);
+    if (this.worried) this.fret(dt);
+    else if (!this.meet?.act) followPet(this.frog, this.x, this.y, SPEED, this.zoomies > 0 || this.flying ? 2.2 : 1.35, dt);
+    this.crowd.update(dt, now / 1000, SPEED);
+    this.twinkle(dt);
+    this.pan(dt);
   }
 
   catchUp(seconds: number) {
@@ -325,7 +340,7 @@ class Game implements Player {
     const [cx, cy] = this.camera();
     const x = (this.x - cx) * this.scale;
     const y = (this.y - cy - 12) * this.scale;
-    const { width: w, height: h } = this.canvas;
+    const [w, h] = [this.canvas.width, this.canvas.height].map((n) => (n * this.scale) / this.grain);
     const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
     const t = p.inside ? p.t : 1 - p.t;
     const r = far * ease(t);
@@ -1005,14 +1020,23 @@ class Game implements Player {
   }
 
   private follow(): [number, number] {
-    const w = this.canvas.width / this.scale;
-    const h = this.canvas.height / this.scale;
+    const w = this.canvas.width / this.grain;
+    const h = this.canvas.height / this.grain;
     const along = (at: number, view: number, size: number) =>
       size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2));
     return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'dock' || this.world.name === 'gallery' ? 80 : outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
   }
 
-  private snap = (v: number) => Math.round(v * this.scale) / this.scale;
+  // Nothing moves but the scenery, which looks the same at half the speed.
+  private still() {
+    const [x, y] = this.camera();
+    const now = [x, y, this.x, this.y, this.frog.x, this.frog.y].join();
+    const same = now === this.stood;
+    this.stood = now;
+    return same && !this.bits.length && !this.pops.length && !this.night && !this.passage && !this.meet && !this.shift && !this.swing && !this.flying && !this.big && this.hop === 0 && this.drop >= 99 && !this.crowd.in(this.world.name).length;
+  }
+
+  private snap = (v: number) => Math.round(v * this.grain) / this.grain;
 
   private camera(): [number, number] {
     this.cam ??= this.follow();
@@ -1028,7 +1052,7 @@ class Game implements Player {
   }
 
   render() {
-    const { ctx, world, canvas, time, scale } = this;
+    const { ctx, world, canvas, time, grain: scale } = this;
     const [cx, cy] = this.camera();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
@@ -1054,15 +1078,13 @@ class Game implements Player {
     const dark = Math.max(life.night, life.dusk * 0.6);
     if (dark > 0.05) {
       ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = dark;
       for (const { x, y, r, on } of world.glow) {
         if (!on() || x + r < cx || x - r > cx + vw || y + r < cy || y - r > cy + vh) continue;
         const wide = r * (1 + Math.sin(time * 5 + x) * 0.02);
-        const light = ctx.createRadialGradient(x, y, 1, x, y, wide);
-        light.addColorStop(0, `rgb(255 190 100 / ${0.42 * dark})`);
-        light.addColorStop(1, 'rgb(255 170 80 / 0)');
-        ctx.fillStyle = light;
-        ctx.fillRect(x - wide, y - wide, wide * 2, wide * 2);
+        ctx.drawImage(lamplight(r * scale), x - wide, y - wide, wide * 2, wide * 2);
       }
+      ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
     for (const b of this.bits) {

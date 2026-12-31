@@ -1,11 +1,11 @@
-import { pixelText, px, random, sheet, type Ctx, type Dir } from './art';
+import { fillWhere, pixelText, px, random, sheet, waves, type Ctx, type Dir } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { LOTS, ROLES, frogsFor, type Role } from './farm';
 import { CROPS } from './garden';
 import { icon } from './items';
 import { T, box, downDoor, inView, shadow, sign, sprite, stand, type World } from './kit';
 import { short, type Life } from './life';
-import { cropRows, drawBed, drawTilled } from './soil';
+import { cropRows, drawBed, tilled } from './soil';
 import { play } from './sound';
 import { drawJobHat } from './wear';
 import { drawShed } from './yard';
@@ -31,9 +31,9 @@ export function buildFarm(life: Life, walker: { x: number; y: number }): World {
 
   px(ctx, '#9dca86', 0, 0, wide, ROWS * T);
   for (let i = 0; i < 2200; i++) { const [x, y] = [rand() * wide, rand() * ROWS * T]; const c = rand() > 0.5 ? '#add692' : '#8ebd7c'; px(ctx, c, x, y, 1, 3); px(ctx, c, x + 2, y + 1, 1, 2); }
-  const wave = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
+  const wave = waves(Math.max(wide, ROWS * T));
   const paved = (x: number, y: number, g: number) => (Math.abs(x - MID) < 19 + wave(y) + g && y > 4 * T) || (Math.abs(y - 22.7 * T) < 14 + wave(x) + g && x > 3 * T && x < 41 * T);
-  for (const [grow, color] of [[1.5, '#cb9d7b'], [0, '#eeca95']] as const) for (let y = 0; y < ROWS * T; y++) for (let x = 0; x < wide; x++) if (paved(x, y, grow)) px(ctx, color, x, y);
+  for (const [grow, color] of [[1.5, '#cb9d7b'], [0, '#eeca95']] as const) fillWhere(ctx, color, [0, 0, wide, ROWS * T], (x, y) => paved(x, y, grow));
   for (let i = 0; i < 500; i++) { const [x, y] = [rand() * wide, rand() * ROWS * T]; if (paved(x, y, -5)) px(ctx, rand() > 0.5 ? '#e0b684' : '#f6d8a3', x, y, 3, 2); }
   for (let x = 4; x < wide; x += 25) { blobs(ctx, [[x + 10, 2 * T, 13, 11, '#74ad74']]); blob(ctx, x + 8, 2 * T - 4, 8, 5, '#8fc488'); }
   px(ctx, '#74ad74', 0, 0, wide, 1.6 * T);
@@ -51,9 +51,10 @@ export function buildFarm(life: Life, walker: { x: number; y: number }): World {
     for (let x = 0; x < 136; x += 12) for (const y of [0, 84]) { px(c, LINE, x, y, 8, 4); px(c, '#f8eab5', x + 1, y + 1, 6, 2); }
     for (let y = 6; y < 82; y += 12) for (const x of [0, 132]) { px(c, LINE, x, y, 4, 8); px(c, '#f8eab5', x + 1, y + 1, 2, 6); }
   });
+  const soil = tilled(LOTS, () => farm.s.plots);
   world.under.push((c) => {
     LOTS.forEach(({ cx, cy }, i) => { if (!inView(cx * T - 8, cy * T - 10, 146, 102)) return; if (farm.s.lots.includes(i)) c.drawImage(bed, cx * T - 6, cy * T - 9); else c.drawImage(wild, cx * T - 4, cy * T - 4); });
-    drawTilled(c, farm.s.plots);
+    soil(c);
   });
   LOTS.forEach((lot, i) => {
     const [x, y] = [(lot.cx + lot.w / 2) * T, (lot.cy + 3) * T];

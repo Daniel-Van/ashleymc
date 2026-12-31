@@ -76,7 +76,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import { iconUrl } from '../museum/items';
   import { GRANDEST } from '../museum/prints';
   import { playEntrance } from '../museum/entrance';
-  import { MOST, short } from '../museum/life';
+  import { short } from '../museum/life';
   import { climb, play, prize, setSound, soundOn, stopTune, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
   import { buildCrates } from '../museum/crate';
@@ -248,8 +248,6 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     else { play('no'); game.tell(spun > 1 ? `Lost ${spun * 2} cards` : 'Lost two cards'); }
   }, () => { game.party(); play('jackpot'); track('house_welcomed'); });
   welcome = () => { if (game.paused || document.querySelector('dialog[open]')) setTimeout(welcome, 1000); else if (life.welcome()) ui.show('welcome'); };
-  const topUp = () => { if (location.hash === '#gajillion') { life.s.coins = MOST; life.s.cards.bars = Math.max(999, life.s.cards.bars); life.touch(); } };
-  addEventListener('hashchange', topUp);
   let aimed: string | undefined = life.goal;
   life.found = ({ name, coins }) => {
     shout('Secret found');
@@ -284,7 +282,6 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     goal.textContent = life.goal ?? '';
   };
   life.changed();
-  topUp();
   about({ place: PLACE_NAMES[game.place], goal: life.goal ? plain(life.goal) : 'none' });
   room.name = PLACE_NAMES[game.place];
   document.body.classList.toggle('scene', greeting);

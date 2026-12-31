@@ -88,10 +88,3 @@ test('nothing on the farm is locked, and a level pays gold and a bar', async ({ 
   await expect(play.toast).toHaveText('+2,000 gold, +1 gold bar');
   expect((await play.save()).coins).toBe(2100);
 });
-
-test('the test link fills the purse', async ({ play }) => {
-  await play.open();
-  await play.page.evaluate(() => { location.hash = 'gajillion'; });
-  await expect.poll(async () => (await play.save()).coins).toBe(999e12);
-  expect((await play.save()).cards.bars).toBe(999);
-});

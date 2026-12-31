@@ -1,4 +1,4 @@
-import { gardenTree, px, random, sheet, type Ctx } from './art';
+import { fillWhere, gardenTree, px, random, sheet, waves, type Ctx } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { icon } from './items';
 import { T, bench, box, heart, inView, shadow, show, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
@@ -6,7 +6,7 @@ import { drawFlag } from './flag';
 import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
 import { LOTUS, LOTUS_JAR, SUGAR_PALM, drawFountain, drawKrama, drawLotuses, drawPads } from './lotus';
-import { cropRows, drawBed, drawTilled } from './soil';
+import { cropRows, drawBed, tilled } from './soil';
 import { play } from './sound';
 
 const COLS = 94;
@@ -155,10 +155,10 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   }
   const path = (inside: (x: number, y: number, grow: number) => boolean) => {
     for (const [grow, color] of [[1.5, '#cb9d7b'], [0, '#eeca95']] as const)
-      for (let y = BARN - 8; y < ROWS * T; y++) for (let x = 0; x < wide; x++) if (inside(x, y, grow)) px(ctx, color, x, y);
+      fillWhere(ctx, color, [0, BARN - 8, wide, ROWS * T], (x, y) => inside(x, y, grow));
   };
-  const wave = (v: number) => Math.sin(v / 7) * 1.5 + Math.sin(v / 3) * 0.8;
-  const round = (x: number, y: number, g: number) => Math.hypot((x - mid) / (SQUARE[1] + g), (y - SQUARE[0]) / (SQUARE[2] + g)) < 1;
+  const wave = waves(Math.max(wide, ROWS * T));
+  const round = (x: number, y: number, g: number) => ((x - mid) / (SQUARE[1] + g)) ** 2 + ((y - SQUARE[0]) / (SQUARE[2] + g)) ** 2 < 1;
   const paved = (x: number, y: number, g: number) => {
     const [across, down] = [14 + wave(x) + g, 14 + wave(y) + g];
     const out = Math.abs(x - mid);
@@ -201,7 +201,7 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     world.spots.push({ x: x * T, y: y * T, hit: [pond[0] - 62, pond[1] - 28, 124, 56], label: 'Fill the can', marker: [x * T + dx, y * T + dy - 10], reach: 30, use: (p) => dip(p, x * T + dx, y * T + dy) });
 
   for (const bed of BEDS) drawBed(ctx, bed, rand);
-  world.under.push((c) => drawTilled(c, life.field));
+  world.under.push(tilled(BEDS, () => life.field));
   for (const bed of BEDS) world.things.push(...cropRows(bed, () => life.field, walker));
   const [crowX, crowY] = [32.9 * T, 46.4 * T];
   const scarecrow = sprite(34, 46, (c) => {
