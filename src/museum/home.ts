@@ -4,14 +4,16 @@ import { LINE, blob, blobs } from './critters';
 import { DRAW } from './wire';
 import { HOME_PLACES, furnisher, planRooms } from './rooms';
 import {
-  T, WALL, bench, box, cat, downDoor, drawDoorway, drawFloor, drawTiles, drawLintel, drawOpening, drawRug, drawStrip, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, show, sprite, stand, stool,
+  T, WALL, bench, box, cat, downDoor, drawDoorway, drawFloor, drawTiles, drawLintel, drawOpening, drawRug, drawStrip, drawWall, frameAt, frontDoor, hang, heart, plant, shadow, show, sprite, stand, stool,
   type MuseumData, type Player, type Spot, type World,
 } from './kit';
 import { drawSketch } from './sketch';
 import { BATH, BED as IN_BED, CLOG, drawMess } from './washroom';
 import type { Life } from './life';
 import { LOTUS_JAR, PALM_TRAY, SILVER_BOWL, TINY_TEMPLE, drawKrama, drawSilk } from './lotus';
+import { dressWall } from './khmer';
 import { play, playing, toggleTune } from './sound';
+import { addWindow } from './window';
 
 const BACK = 6;
 const FRONT = 7;
@@ -225,13 +227,14 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
       const door = k === 0 && i < plan.length - 1;
       const span = door ? 224 : 288;
       const made = room(name, 39 - k * 19, top, 18, BACK, look.wall, Array.from({ length: pieces }, (_, n) => (span * (n + 0.5)) / pieces), look.floor, Math.min(120, span / pieces - 24));
+      const first = hangers.length - pieces;
+      const taken = hangers.slice(first).map(([at, , wide], n): [number, number] => { const [left, , w] = frameAt(pixels.get(data.pieces[first + n].id)!, at - made.x, 0, wide, wide > 62 ? 58 : 54); return [left, left + w]; });
+      dressWall(world, ctx, life, look.hung ?? [], made.x, made.wallTop, door ? 226 : 288, taken);
       furnish(look, made.x + (door ? 0 : 32), made.y);
     });
     if (i < plan.length - 1) doorway(studio.x + 240, top, rooms[0].look.wall, 'MORE ART');
   });
-  drawWindow(ctx, living.x + 32, living.wallTop + 14);
-  drawWindow(ctx, wash.x + 150, wash.wallTop + 14);
-  drawWindow(ctx, kitchen.x + 58, kitchen.wallTop + 14);
+  for (const [{ x, y, wallTop }, across, down] of [[living, 32, 14], [wash, 150, 14], [kitchen, 58, 14], [nook, 220, 14], [bedroom, 58, 22], [wash, 30, 14]] as const) addWindow(world, life, x + across, wallTop + down, y);
   px(ctx, '#8dbc8e', kitchen.x + 8, kitchen.y + 58, 128, 50); px(ctx, '#b2d7a7', kitchen.x + 12, kitchen.y + 61, 120, 44); px(ctx, '#8dbc8e', kitchen.x + 15, kitchen.y + 64, 114, 38);
   const kitchenFoot = kitchen.y + T;
   ctx.drawImage(PALM_TRAY, kitchen.x + 96, kitchen.wallTop + 14);
@@ -325,7 +328,6 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const { x: nx, y: ny, wallTop: nw } = nook;
   px(ctx, '#8d9cd6', nx + 104, ny + 40, 108, 66); px(ctx, '#b3bdec', nx + 108, ny + 43, 100, 60); px(ctx, '#8d9cd6', nx + 111, ny + 46, 94, 54);
   for (const [x, y] of [[126, 60], [190, 60], [158, 90]]) heart(ctx, '#c9d0f4', nx + x, ny + y);
-  drawWindow(ctx, nx + 220, nw + 16);
   const flags = ['#f392a4', '#efd069', '#8d9cd6', '#fbeecb'];
   for (let i = 0; i < 9; i++) { const y = nw + 11 + Math.round(Math.sin((i / 8) * Math.PI) * 4); px(ctx, LINE, nx + 118 + i * 9, y, 9, 1); px(ctx, flags[i % 4], nx + 120 + i * 9, y + 1, 6, 2); px(ctx, flags[i % 4], nx + 121 + i * 9, y + 3, 4, 2); }
   const seat = sprite(68, 28, (c) => { box(c, 0, 6, 68, 22, '#eac290'); px(c, '#c48f63', 4, 16, 28, 9); px(c, '#c48f63', 36, 16, 28, 9); box(c, 1, 0, 66, 12, '#f5b3bf'); drawSilk(c, 2, 1, 64, 10, '#7a4a8c'); });
@@ -345,7 +347,6 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const { x: bx, y: by, wallTop: bw } = bedroom;
   px(ctx, '#fffaf4', bx + 126, by + 42, 100, 46); px(ctx, '#f9b7c1', bx + 129, by + 44, 94, 42); px(ctx, '#fbd0d6', bx + 132, by + 47, 88, 36);
   for (const x of [150, 176, 202]) heart(ctx, '#fffaf4', bx + x, by + 64);
-  drawWindow(ctx, bx + 58, bw + 6);
   for (let i = 0; i < 28; i++) {
     const y = bw + 11 + Math.round(Math.abs(Math.sin((i / 28) * Math.PI * 4)) * 5);
     px(ctx, '#9e4d68', bx + 4 + i * 13, y, 13, 1);
@@ -372,7 +373,6 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   spot({ x: bx + 338, y: by + 27, label: 'Look in the mirror', marker: [bx + 338, by - 42], use(p) { p.burst('spark', bx + 338, by - 26, 7); p.tell('Cute!! <3'); play('soft'); } });
 
   const { x: wx, y: wy, wallTop: ww } = wash;
-  drawWindow(ctx, wx + 30, ww + 8);
   px(ctx, LINE, wx + 102, ww + 22, 22, 28); px(ctx, '#f6dea9', wx + 103, ww + 23, 20, 26); px(ctx, '#d3eeee', wx + 105, ww + 25, 16, 22); px(ctx, '#ffffff', wx + 107, ww + 27, 3, 9);
   drawKrama(ctx, wx + 24, wy + 48, 44, 22);
   const tub = wx + 46;

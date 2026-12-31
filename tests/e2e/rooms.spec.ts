@@ -1,12 +1,12 @@
 import { expect, test } from './play.ts';
 
-test('the lotus, piano, tea, star and fish rooms all do something', async ({ play }) => {
+test('the lotus, piano, tea, krama and fish rooms all do something', async ({ play }) => {
   await play.open();
   await play.visit('inside');
-  for (const label of ['Make a wish', 'Play the piano', 'Feed the fish', 'Look at the stars', 'Sit for tea']) {
+  for (const label of ['Make a wish', 'Play the piano', 'Feed the fish', 'Lie in the hammock', 'Sit for tea', 'Play the roneat']) {
     await play.at(label);
     await play.use();
-    if (/stars|tea/.test(label)) await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.repose.pose))).toBe(true);
+    if (/hammock|tea/.test(label)) await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.repose.pose))).toBe(true);
   }
 });
 

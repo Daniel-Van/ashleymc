@@ -2,12 +2,13 @@ import { pixelText, px, sheet, type Ctx, type Dir } from './art';
 import { craftCorner } from './crafts';
 import { LINE, blob, drawCritter } from './critters';
 import { icon } from './items';
-import { CALM, T, WALL, bench, box, downDoor, drawStrip, drawTiles, drawWall, drawWindow, frontDoor, heart, plant, shadow, show, sprite, stand, stool, type MuseumData, type Spot, type World } from './kit';
+import { CALM, T, WALL, bench, box, downDoor, drawStrip, drawTiles, drawWall, frontDoor, heart, plant, shadow, show, sprite, stand, stool, type MuseumData, type Spot, type World } from './kit';
 import type { Life } from './life';
 import { LOTUS, LOTUS_JAR, SILVER_BOWL, TEMPLE_PRINT, drawGarland, drawKrama } from './lotus';
 import { drawPerson, type Mood, type Who } from './people';
 import { play } from './sound';
 import type { Place } from './tale';
+import { addWindow } from './window';
 
 const ROOM = 30;
 const COLS = 44;
@@ -143,7 +144,7 @@ export function buildCafe(life: Life, { pieces }: MuseumData, pixels: Map<string
   heart(ctx, '#f392a4', 106, 35);
   drawGarland(ctx, 26, 50, 92, 3);
   ctx.drawImage(TEMPLE_PRINT, 176, 12);
-  drawWindow(ctx, 612, 7);
+  addWindow(world, life, 612, 7, top, 'plain', () => ({ minute: life.tale.late ? Math.max(life.s.minute, 21 * 60) : life.s.minute, rain: life.tale.rain }));
 
   localArtists(world, ctx, life, pieces, pixels, fill);
 

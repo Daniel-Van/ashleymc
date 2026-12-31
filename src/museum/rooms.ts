@@ -1,8 +1,10 @@
 import { px, type Ctx } from './art';
 import { LINE, blob, blobs } from './critters';
-import { key, ring } from './jingle';
-import { CALM, T, WALL, bench, box, drawRug, heart, npc, plant, shadow, sprite, stand, stool, type Player, type World } from './kit';
+import { CALM, bench, box, drawRug, heart, npc, plant, shadow, sprite, stand, stool, type Player, type World } from './kit';
 import { LOTUS_JAR, drawLotuses, drawPads, drawSilk } from './lotus';
+import { key, ring } from './jingle';
+import { BANANA, CAKES, CUSHIONS, LOW_LAMP, RATTAN, REMORK, RONEAT, WATER_JAR, drawMat, hammock, type Hung } from './khmer';
+import { pianoPlaying, togglePiano } from './piano';
 import { play } from './sound';
 
 export const HOME_PLACES = 5;
@@ -11,24 +13,24 @@ const [FEWEST, MOST] = [2, 4];
 // Old phones cannot draw a house taller than this many floors.
 const FLOORS = 21;
 
-type Kit = 'pond' | 'stars' | 'piano' | 'tea' | 'fish' | 'plants' | 'bench' | 'pillows' | 'frogs' | 'candles' | 'toys' | 'desk';
-interface Look { names: string[]; wall: string; kit: Kit; rug?: string; floor?: [string, string, string] }
+type Kit = 'pond' | 'hammock' | 'piano' | 'tea' | 'fish' | 'plants' | 'bench' | 'pillows' | 'frogs' | 'candles' | 'toys' | 'desk';
+interface Look { names: string[]; wall: string; kit: Kit; rug?: string; floor?: [string, string, string]; hung?: Hung[] }
 export interface Room { name: string; look: Look; pieces: number }
 
-const TILES: [string, string, string][] = [['#f3dfc0', '#e8c9a8', '#d9b691'], ['#f7dfe2', '#eec6cd', '#dcaab5'], ['#dfe6f3', '#c8d3e8', '#b0bdd8'], ['#e6efe0', '#d2e2cc', '#b7cdb2'], ['#6b6fa6', '#62669c', '#53578a']];
+const TILES: [string, string, string][] = [['#f3dfc0', '#e8c9a8', '#d9b691'], ['#f7dfe2', '#eec6cd', '#dcaab5'], ['#dfe6f3', '#c8d3e8', '#b0bdd8'], ['#e6efe0', '#d2e2cc', '#b7cdb2']];
 const LOOKS: Look[] = [
-  { names: ['Lotus room', 'Puddle room', 'Lily room'], wall: 'green', kit: 'pond', floor: TILES[3] },
-  { names: ['Star room', 'Moon room', 'Quiet room'], wall: 'night', kit: 'stars', floor: TILES[4] },
-  { names: ['Piano room', 'Song room', 'Humming room'], wall: 'pink', kit: 'piano' },
-  { names: ['Tea room', 'Honey room', 'Cake room'], wall: 'timber', kit: 'tea' },
-  { names: ['Fish room', 'Bubble room', 'Pebble room'], wall: 'tile', kit: 'fish', floor: TILES[2] },
-  { names: ['Plant room', 'Fern room', 'Moss room'], wall: 'butter', kit: 'plants', rug: 'butter' },
-  { names: ['Pillow room', 'Nap room', 'Cloud room'], wall: 'lilac', kit: 'pillows', rug: 'pink' },
-  { names: ['Candle room', 'Amber room', 'Window room'], wall: 'stone', kit: 'candles', rug: 'pink' },
-  { names: ['Frog room', 'Duck room', 'Biscuit room'], wall: 'indigo', kit: 'frogs', rug: 'butter', floor: TILES[2] },
-  { names: ['Sunny room', 'Postcard room', 'Garden room'], wall: 'butter', kit: 'bench', rug: 'indigo', floor: TILES[0] },
-  { names: ['Toy room', 'Puzzle room', 'Button room'], wall: 'pink', kit: 'toys', rug: 'indigo', floor: TILES[1] },
-  { names: ['Letter room', 'Ink room', 'Story room'], wall: 'stone', kit: 'desk', rug: 'green' },
+  { names: ['Lotus room', 'Puddle room', 'Lily room'], wall: 'green', kit: 'pond', floor: TILES[3], hung: ['silk', 'silk'] },
+  { names: ['Krama room', 'Hammock room', 'Palm room'], wall: 'teak', kit: 'hammock' },
+  { names: ['Piano room', 'Song room', 'Humming room'], wall: 'pink', kit: 'piano', rug: 'mat', hung: ['plum', 'plum'] },
+  { names: ['Tea room', 'Honey room', 'Cake room'], wall: 'timber', kit: 'tea', hung: ['tray', 'tray'] },
+  { names: ['Fish room', 'Bubble room', 'Pebble room'], wall: 'tile', kit: 'fish', floor: TILES[2], hung: ['kite', 'kite'] },
+  { names: ['Plant room', 'Fern room', 'Moss room'], wall: 'butter', kit: 'plants', hung: ['silk', 'silk'] },
+  { names: ['Pillow room', 'Nap room', 'Cloud room'], wall: 'lilac', kit: 'pillows', rug: 'mat', hung: ['plum', 'plum'] },
+  { names: ['Candle room', 'Amber room', 'Window room'], wall: 'stone', kit: 'candles', rug: 'mat', hung: ['silk', 'silk'] },
+  { names: ['Frog room', 'Duck room', 'Biscuit room'], wall: 'indigo', kit: 'frogs', rug: 'butter', floor: TILES[2], hung: ['kite'] },
+  { names: ['Sunny room', 'Postcard room', 'Garden room'], wall: 'butter', kit: 'bench', rug: 'mat', floor: TILES[0], hung: ['tray', 'tray'] },
+  { names: ['Toy room', 'Puzzle room', 'Button room'], wall: 'pink', kit: 'toys', rug: 'indigo', floor: TILES[1], hung: ['kite'] },
+  { names: ['Letter room', 'Ink room', 'Story room'], wall: 'stone', kit: 'desk', rug: 'mat', hung: ['plum', 'plum'] },
 ];
 
 // One or two paintings to a room for as long as the house can keep growing. The first room of a floor gives up a place for its stairs.
@@ -77,7 +79,6 @@ const TANK = sprite(116, 60, (c) => {
   for (const [x, w] of [[34, 9], [44, 6], [76, 8]]) { px(c, LINE, x, 33, w, 5); px(c, '#b7a6c9', x + 1, 34, w - 2, 3); }
 });
 const FISH = ['#f29a4e', '#f392a4', '#f7d154', '#c3b5ea', '#fffaf4'].map((color) => sprite(13, 9, (c) => { blobs(c, [[5, 4, 4, 2, color]]); px(c, LINE, 9, 1, 4, 7); px(c, color, 10, 2, 2, 5); px(c, LINE, 3, 3, 1, 2); }));
-const PHRASES = [[0, 4, 7, 12, 11, 7, 4, 7], [9, 5, 0, 5, 9, 12, 9, 5], [7, 11, 14, 11, 7, 2, 7, 4]];
 
 export function furnisher(
   world: World, ctx: Ctx,
@@ -91,29 +92,29 @@ export function furnisher(
       drawPads(ctx, cx - 2, cy);
       world.under.push((c, t) => { for (let i = 0; i < 4; i++) { const k = (CALM.matches ? 0.5 : t * 0.35 + i / 4) % 1; px(c, `rgb(255 255 255 / ${0.7 * (1 - k)})`, cx + [-30, 10, 36, -8][i] - 3 - k * 5, cy + [2, -6, 8, 9][i], 6 + k * 10); } });
       world.things.push({ y: cy, draw: (c, t) => drawLotuses(c, cx - 2, cy, t, false) }, { y: cy + 24, draw: (c, t) => drawLotuses(c, cx - 2, cy, t, true) });
-      block(cx - 56, y + 40, 112, 48);
+      world.things.push(stand(x + 21, y + 90, WATER_JAR, 24));
+      block(x + 8, y + 74, 26, 16); block(cx - 56, y + 40, 112, 48);
       world.spots.push({ x: cx, y: y + 30, hit: [cx - 60, y + 36, 120, 54], label: 'Make a wish', marker: [cx, y + 28], reach: 22, use(p) { p.burst('water', cx, cy, 6); p.burst('spark', cx, cy - 10, 10); play('secret'); } });
     },
-    stars(x, y) {
-      const wall = y - WALL * T;
-      world.under.push((c, t) => {
-        for (let i = 0; i < 26; i++) { const lit = CALM.matches || Math.sin(t * 1.1 + i * 2.3) > -0.3; const [sx, sy] = [x - 28 + ((i * 97) % 272), wall + 13 + ((i * 41) % 48)]; if (sx < x - 30 || sx > x + 196) continue; px(c, lit ? '#fff1ab' : '#8f93cc', sx, sy); if (lit && i % 4 === 0) { px(c, '#fff1ab', sx - 1, sy, 3); px(c, '#fff1ab', sx, sy - 1, 1, 3); } }
-        for (let i = 0; i < 18; i++) if (CALM.matches || Math.sin(t * 0.8 + i * 1.7) > 0) px(c, '#aeb2e0', x - 20 + ((i * 71) % 250), y + 8 + ((i * 37) % 80), 2, 2);
-      });
-      for (const [dx, dy, color, light] of [[80, 76, '#8f7cc4', '#b3a2e0'], [144, 76, '#e58ca2', '#f6a7b4']] as const) { world.things.push(stand(x + dx, y + dy, PILLOW(color, light))); sit('Look at the stars', x + dx, y + dy - 4, [x + dx, y + dy + 8], y + dy + 1, (p) => p.burst('spark', x + dx, y + dy - 40, 8)); }
-      world.things.push({ y: y + 74, draw(c, t) { shadow(c, x + 106, y + 74, 12); blob(c, x + 112, y + 66, 8, 7, LINE); blob(c, x + 112, y + 66, 7, 6, Math.sin(t) > 0 || CALM.matches ? '#fff1ab' : '#ffe58a'); blob(c, x + 115, y + 64, 5, 5, '#f7d154'); px(c, LINE, x + 107, y + 72, 11, 3); } });
-      block(x + 104, y + 62, 16, 12);
-      world.glow.push({ x: x + 112, y: y + 64, r: 60, on: () => true });
+    hammock(x, y) {
+      drawMat(ctx, x + 38, y + 50, 148, 42);
+      world.things.push(...hammock(x + 112, y + 78), stand(x + 24, y + 90, CUSHIONS), stand(x - 8, y + 84, LOW_LAMP), stand(x + 216, y + 90, REMORK));
+      block(x + 45, y + 66, 134, 12); block(x - 14, y + 74, 14, 10); block(x + 194, y + 82, 44, 8);
+      sit('Lie in the hammock', x + 112, y + 72, [x + 112, y + 90], y + 79, (p) => p.burst('heart', x + 112, y + 28, 4));
+      sit('Sit on the cushions', x + 24, y + 76, [x + 24, y + 93], y + 91);
+      world.glow.push({ x: x - 6, y: y + 62, r: 58, on: () => true });
     },
     piano(x, y) {
-      let tune = 0;
-      world.things.push(stand(x + 112, y + 76, PIANO), plant(x + 56, y + 80, '#efc269'), stand(x + 170, y + 82, LOTUS_JAR, 22));
-      block(x + 81, y + 58, 62, 18); block(x + 48, y + 68, 14, 12); block(x + 160, y + 68, 18, 12);
-      world.spots.push({ x: x + 112, y: y + 89, hit: [x + 80, y + 30, 64, 48], label: 'Play the piano', marker: [x + 112, y + 26], reach: 22, use(p) { PHRASES[tune++ % PHRASES.length].forEach((step, i) => { ring(key(step - 12), i * 0.17, 1.1, 0.09); if (i % 4 === 0) ring(key(step - 24), i * 0.17, 1.6, 0.06); }); p.burst('heart', x + 112, y + 34, 5); } });
+      world.things.push(stand(x + 112, y + 76, PIANO), stand(x + 20, y + 86, RONEAT, 40), stand(x + 190, y + 86, LOTUS_JAR, 22), plant(x + 226, y + 86, '#efc269'));
+      block(x + 81, y + 58, 62, 18); block(x - 8, y + 74, 56, 8); block(x + 180, y + 74, 18, 12); block(x + 218, y + 74, 14, 12);
+      let tap = 0;
+      world.spots.push({ x: x + 20, y: y + 62, hit: [x - 11, y + 52, 62, 34], label: 'Play the roneat', marker: [x + 20, y + 46], reach: 22, use(p) { [[0, 2, 4, 7, 9, 7], [9, 7, 4, 7, 2, 0], [4, 7, 9, 12, 9, 7]][tap++ % 3].forEach((step, i) => ring(key(step), i * 0.14, 0.5, 0.09)); p.burst('spark', x + 20, y + 54, 6); } });
+      world.spots.push({ x: x + 112, y: y + 89, hit: [x + 80, y + 30, 64, 48], label: () => (pianoPlaying() ? 'Stop playing' : 'Play the piano'), marker: [x + 112, y + 26], reach: 22, use(p) { togglePiano(); if (pianoPlaying()) p.burst('heart', x + 112, y + 34, 5); } });
     },
     tea(x, y) {
       drawSilk(ctx, x + 50, y + 36, 124, 58);
-      world.things.push(stand(x + 112, y + 76, TEA));
+      world.things.push(stand(x + 112, y + 76, TEA), stand(x + 112, y + 92, CAKES), stand(x + 24, y + 86, WATER_JAR, 24), stand(x + 192, y + 86, LOTUS_JAR, 22));
+      block(x + 12, y + 74, 24, 10); block(x + 182, y + 74, 20, 10);
       block(x + 82, y + 60, 60, 14);
       for (const [dx, color, light] of [[66, '#e58ca2', '#f6a7b4'], [158, '#8d9cd6', '#b3bdec']] as const) { world.things.push(stand(x + dx, y + 76, PILLOW(color, light))); sit('Sit for tea', x + dx, y + 72, [x + dx, y + 86], y + 77, (p) => p.burst('heart', x + dx, y + 36, 3)); }
       world.things.push({ y: y + 77, draw(c, t) { for (let i = 0; i < 2; i++) { const rise = CALM.matches ? 8 : (t * 8 + i * 9) % 18; px(c, `rgb(255 255 255 / ${0.6 * (1 - rise / 18)})`, x + 112 + Math.round(Math.sin(t * 2 + i) * 2), y + 40 - rise, 2, 3); } } });
@@ -135,11 +136,19 @@ export function furnisher(
         if (t - fed < 2.5) for (let i = 0; i < 7; i++) px(c, '#c48f63', left + 32 + i * 7, top + 5 + (t - fed) * (4 + (i % 3) * 2), 2, 1);
         if (fed === 0) fed = t;
       } });
+      world.things.push(stand(x + 4, y + 84, WATER_JAR, 24), stand(x + 220, y + 84, LOTUS_JAR, 22));
+      block(x - 8, y + 70, 24, 12); block(x + 210, y + 70, 20, 12);
       block(x + 54, y + 60, 116, 20);
       world.glow.push({ x: x + 112, y: y + 44, r: 60, on: () => true });
       world.spots.push({ x: x + 112, y: y + 91, hit: [left, top, 116, 60], label: 'Feed the fish', marker: [x + 112, y + 14], reach: 22, use() { fed = 0; play('soft'); } });
     },
-    plants(x, y) { for (const [dx, dy, pot] of [[40, 78, '#f392a4'], [66, 88, '#efc269'], [150, 88, '#8d9cd6'], [178, 78, '#f392a4']] as const) { world.things.push(plant(x + dx, y + dy, pot)); block(x + dx - 7, y + dy - 10, 14, 10); } },
+    plants(x, y) {
+      drawMat(ctx, x + 60, y + 48, 104, 44, '#5f9a83');
+      world.things.push(stand(x + 112, y + 78, RATTAN, 36), stand(x + 4, y + 84, BANANA, 24), plant(x + 42, y + 90, '#f392a4'), stand(x + 190, y + 90, LOTUS_JAR, 22), stand(x + 230, y + 86, WATER_JAR, 24));
+      block(x + 92, y + 64, 40, 14); block(x - 8, y + 68, 24, 16); block(x + 34, y + 82, 14, 8); block(x + 180, y + 82, 18, 8); block(x + 216, y + 70, 28, 14);
+      sit('Sit with the plants', x + 112, y + 72, [x + 112, y + 90], y + 79);
+      world.spots.push({ x: x + 200, y: y + 77, hit: [x + 214, y + 46, 32, 40], label: 'Scoop some water', marker: [x + 230, y + 42], reach: 22, use(p) { p.burst('water', x + 230, y + 56, 8); play('water'); } });
+    },
     bench(x, y) { world.things.push(bench(x + 88, y + 74)); block(x + 90, y + 64, 44, 10); sit('Sit on the bench', x + 112, y + 71, [x + 112, y + 88], y + 75); },
     pillows(x, y) { for (const [dx, dy, color, light] of [[70, 72, '#e58ca2', '#f6a7b4'], [112, 82, '#efd069', '#f8eab5'], [154, 72, '#9aca99', '#b9e0b0']] as const) { world.things.push(stand(x + dx, y + dy, PILLOW(color, light))); sit('Flop on a pillow', x + dx, y + dy - 4, [x + dx, y + dy + 8], y + dy + 1); } },
     frogs(x, y) { world.things.push(npc('frog', x + 74, y + 76, 'right'), npc('frog', x + 112, y + 86, 'down'), npc('frog', x + 150, y + 76, 'left')); for (const dx of [68, 106, 144]) block(x + dx, y + 68, 12, 10); },
@@ -151,11 +160,12 @@ export function furnisher(
         block(cx - 6, cy - 8, 12, 6);
       }
     },
-    toys(x, y) { world.things.push(stand(x + 80, y + 80, BLOCKS), npc('bunny', x + 144, y + 82, 'left')); block(x + 66, y + 68, 28, 10); block(x + 138, y + 70, 12, 10); },
+    toys(x, y) { world.things.push(stand(x + 80, y + 80, BLOCKS), stand(x + 200, y + 84, REMORK), npc('bunny', x + 144, y + 82, 'left')); block(x + 66, y + 68, 28, 10); block(x + 138, y + 70, 12, 10); block(x + 178, y + 72, 44, 10); },
     desk(x, y) { world.things.push(stand(x + 112, y + 78, DESK), stool(x + 156, y + 80)); block(x + 90, y + 66, 44, 10); sit('Sit and write', x + 156, y + 72, [x + 174, y + 82], y + 81); },
   };
   return ({ kit, rug }: Look, x: number, y: number) => {
-    if (rug) drawRug(ctx, x + 112, y + 34, 58, rug);
+    if (rug === 'mat') drawMat(ctx, x + 40, y + 42, 144, 50);
+    else if (rug) drawRug(ctx, x + 112, y + 34, 58, rug);
     KITS[kit](x, y);
   };
 }

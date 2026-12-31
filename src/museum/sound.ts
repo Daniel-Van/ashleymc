@@ -1,3 +1,5 @@
+import { stopPiano } from './piano';
+
 type Name = 'step' | 'dig' | 'plant' | 'water' | 'fill' | 'pick' | 'coin' | 'cook' | 'door' | 'soft' | 'page' | 'flush' | 'gurgle' | 'burp' | 'splash' | 'no' | 'morning' | 'eat' | 'fly' | 'teleport' | 'secret' | 'gold' | 'jackpot' | 'hire' | 'grand';
 
 const KEY = 'ashleymc-sound';
@@ -12,6 +14,7 @@ export function setSound(next: boolean) {
   on = next;
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private browsing */ }
   if (audio) out.gain.value = on ? 0.5 : 0;
+  if (!on) stopPiano();
 }
 
 export function wake() {
@@ -100,7 +103,7 @@ export function desk() {
     lift.gain.value = 1.6;
     bus.connect(lift).connect(out);
   }
-  return { audio, to: bus };
+  return { audio, to: bus, out };
 }
 
 const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
@@ -141,6 +144,7 @@ export const playing = () => Boolean(song);
 export function stopTune() { clearInterval(song); song = 0; }
 export function toggleTune() {
   if (song) { stopTune(); return; }
+  stopPiano(false);
   const key = (step: number) => 261.6 * 2 ** (step / 12);
   song = window.setInterval(() => {
     if (!audio || audio.state !== 'running' || document.hidden) return;
@@ -163,6 +167,7 @@ const SIP = 0.23;
 let band: { timer: number; bus: GainNode; record: boolean } | null = null;
 
 export function cafeMusic(want: boolean) {
+  stopPiano();
   if (!want) {
     if (!band || !audio) return;
     clearInterval(band.timer);

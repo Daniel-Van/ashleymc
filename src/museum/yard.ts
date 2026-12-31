@@ -8,6 +8,7 @@ import type { Life } from './life';
 import { LOTUS, LOTUS_JAR, SUGAR_PALM, drawFountain, drawKrama, drawLotuses, drawPads } from './lotus';
 import { cropRows, drawBed, tilled } from './soil';
 import { play } from './sound';
+import { housePane } from './window';
 
 const COLS = 94;
 const ROWS = 73;
@@ -263,17 +264,16 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     for (let y = 0; y < 22; y++) px(ctx, LINE, wx - 4 - y, 30 + y, 9 + y * 2);
     for (let y = 2; y < 21; y++) px(ctx, '#f6dea9', wx - 2 - y, 31 + y, 5 + y * 2);
     px(ctx, LINE, wx - 19, 52, 39, 28); px(ctx, '#f8e6c6', wx - 18, 52, 37, 27);
-    blob(ctx, wx, 62, 11, 11, LINE); blob(ctx, wx, 62, 9, 9, '#f2d285'); px(ctx, '#fffaf0', wx - 9, 62, 19, 1); px(ctx, '#fffaf0', wx, 53, 1, 19); px(ctx, '#fbe7ad', wx - 6, 56, 4, 4);
+    blob(ctx, wx, 62, 11, 11, LINE);
+    world.under.push((c) => { if (inView(wx - 9, lift + 53, 19, 19)) c.drawImage(housePane(life, true), wx - 9, lift + 53); });
     world.glow.push({ x: wx, y: lift + 62, r: 30, on: () => true });
   }
   for (const wx of [mid - 100, mid - 56, mid + 56, mid + 100]) {
     const wy = 116;
     for (const x of [wx - 24, wx + 16]) { box(ctx, x, wy - 2, 9, 34, '#8fc99b'); for (let y = wy + 2; y < wy + 28; y += 5) px(ctx, '#6aa878', x + 2, y, 5, 1); }
-    px(ctx, LINE, wx - 16, wy - 2, 33, 34); px(ctx, '#fffaf0', wx - 15, wy - 1, 31, 32); px(ctx, '#f2d285', wx - 13, wy + 1, 27, 28); px(ctx, '#fbe7ad', wx - 13, wy + 1, 27, 8);
-    px(ctx, '#fffaf0', wx, wy, 1, 30); px(ctx, '#fffaf0', wx - 14, wy + 14, 29, 1);
-    for (let i = 0; i < 7; i++) { px(ctx, '#f9c8d1', wx - 13, wy + 1 + i, 9 - i, 1); px(ctx, '#f9c8d1', wx + 5 + i, wy + 1 + i, 9 - i, 1); }
+    px(ctx, LINE, wx - 16, wy - 2, 33, 34); px(ctx, '#fffaf0', wx - 15, wy - 1, 31, 32);
     box(ctx, wx - 19, wy + 33, 39, 9, '#c48f63');
-    for (let i = 0; i < 9; i++) { px(ctx, '#6fae6b', wx - 17 + i * 4, wy + 29, 3, 5); px(ctx, ['#f2849e', '#fff4d0', '#efd069'][i % 3], wx - 17 + i * 4, wy + 26 + (i % 2) * 2, 3, 3); }
+    world.under.push((c) => { if (inView(wx - 17, lift + wy, 35, 34)) c.drawImage(housePane(life, false), wx - 17, lift + wy + 1); });
     world.glow.push({ x: wx, y: lift + wy + 14, r: 34, on: () => true });
   }
 

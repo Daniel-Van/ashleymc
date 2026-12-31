@@ -1,5 +1,5 @@
 import { kept, pixelText, pixelate, px, random, sheet, textWidth, type Ctx, type Dir } from './art';
-import { LINE, blob, blobs, drawCritter, type Kind } from './critters';
+import { LINE, blobs, drawCritter, type Kind } from './critters';
 
 import type { Life } from './life';
 import type { Place } from './wire';
@@ -77,7 +77,7 @@ export const WALLS: Record<string, { base: string; light: string; dark: string; 
   stone: { base: '#e3cdb1', light: '#ecd7b6', dark: '#c6b09c', rug: '#e58ca2', rugLight: '#f6a7b4' },
   tile: { base: '#a9d3d3', light: '#b6dcda', dark: '#86b5ba', rug: '#f392a4', rugLight: '#f9b7c1' },
   lilac: { base: '#c9b3e6', light: '#d6c3ee', dark: '#a98fcb', rug: '#f392a4', rugLight: '#f9b7c1' },
-  night: { base: '#4a4f8c', light: '#525797', dark: '#3b3f76', rug: '#e58ca2', rugLight: '#f6a7b4' },
+  teak: { base: '#c98b5e', light: '#d29869', dark: '#a96e48', rug: '#e58ca2', rugLight: '#f6a7b4' },
   timber: { base: '#e1b482', light: '#eac290', dark: '#c29468', rug: '#e58ca2', rugLight: '#f6a7b4' },
 };
 
@@ -407,20 +407,6 @@ export const npc = (kind: Kind, x: number, y: number, dir: 'down' | 'left' | 'ri
   y,
   draw: (ctx, t) => drawCritter(ctx, kind, x, y, dir, Math.sin(t * 2.2 + x) > 0.75 ? -1 : 0, 0, (t + x) % 3.7 < 0.13),
 });
-
-export function drawWindow(ctx: Ctx, x: number, y: number) {
-  px(ctx, LINE, x - 1, y - 1, 34, 42);
-  px(ctx, '#f6dea9', x, y, 32, 40);
-  px(ctx, '#9ed4da', x + 3, y + 3, 26, 34);
-  px(ctx, '#dfdcd4', x + 6, y + 9, 10, 3);
-  px(ctx, '#dfdcd4', x + 8, y + 7, 5, 2);
-  blob(ctx, x + 21, y + 28, 7, 6, '#88c389');
-  px(ctx, '#9dca86', x + 3, y + 32, 26, 5);
-  px(ctx, '#f6dea9', x + 15, y, 2, 40);
-  px(ctx, '#f6dea9', x, y + 19, 32, 2);
-  px(ctx, '#d6b898', x - 2, y + 39, 36, 3);
-}
-
 
 export function sprite(w: number, h: number, paint: (ctx: Ctx) => void): HTMLCanvasElement {
   const [canvas, ctx] = sheet(w, h);
