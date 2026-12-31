@@ -63,10 +63,9 @@ describe('the gallery', () => {
   });
 
   it('makes looking at paintings pay more', () => {
-    const plain = life.look('a').coins;
-    Object.assign(life.s, { coins: MOST, looked: [] });
+    const plain = life.lookPay(1);
+    life.s.coins = MOST;
     life.buyPrint('d');
-    life.s.coins = 0;
-    expect(life.look('a').coins).toBeGreaterThan(plain * 1.3);
+    expect(life.lookPay(1)).toBeGreaterThan(plain * 1.3);
   });
 });

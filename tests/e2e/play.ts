@@ -6,7 +6,7 @@ interface Museum { life: Life; game: { last: number; x: number; y: number; dir: 
 declare global { interface Window { museum: Museum } }
 
 const SAVE = {
-  scale: 3, met: true, day: 2, minute: 600, coins: 200, can: 0, held: 'hoe', plots: {}, picked: [], owned: [], done: ['look', 'gift', 'cafe'], lit: ['fire'], dress: 0, vase: false,
+  scale: 3, met: true, welcomed: true, day: 2, minute: 600, coins: 200, can: 0, held: 'hoe', plots: {}, picked: [], owned: [], done: ['look', 'gift', 'cafe'], lit: ['fire'], dress: 0, vase: false,
   bag: { hoe: 1, can: 1, 'carrot-seed': 4, 'strawberry-seed': 2, strawberry: 3, carrot: 3, tulip: 1, egg: 1, milk: 1 },
 };
 

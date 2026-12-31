@@ -146,5 +146,5 @@ export function craftCorner(world: World, ctx: Ctx, life: Life, x0: number, fill
     world.things.push(stool(x, 240));
     world.spots.push({ x, y: 254, hit: [x - 13, 216, 26, 28], label: 'Sit down', marker: [x, 206], reach: 18, use(p) { p.rest({ x, y: 234, z: 241, dir: 'up', cut: 36, off: [x, 254] }); play('soft'); } });
   }
-  for (const [x, y] of [[x0 + 210, 118], [x0 + 210, 290]] as const) { world.things.push(plant(x, y, '#7f9bd8')); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
+  world.things.push(plant(x0 + 210, 118, '#7f9bd8')); fill(1, Math.floor((x0 + 204) / T), 7, 1, 1);
 }

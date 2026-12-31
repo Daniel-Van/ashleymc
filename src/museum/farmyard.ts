@@ -62,18 +62,18 @@ export function buildFarm(life: Life, walker: { x: number; y: number }): World {
       y,
       draw(c, t) {
         if (mine() || !inView(x - 50, y - 50, 100, 60)) return;
-        const can = life.s.coins >= farm.landPrice;
+        const can = life.s.coins >= farm.landPrice(i);
         shadow(c, x - 6, y, 12); px(c, LINE, x - 2, y - 18, 5, 19); px(c, '#b68868', x - 1, y - 18, 3, 18);
-        const text = short(farm.landPrice).replace(',', '');
+        const text = short(farm.landPrice(i)).replace(',', '');
         const lift = can ? Math.round(Math.abs(Math.sin(t * 4)) * 3) : 0;
         sign(c, 'LAND', x, y - 47 - lift, can ? '#d8f0c0' : '#fff4d8', can ? '#2c5a35' : '#7a1f45'); sign(c, text, x + 7, y - 32 - lift, can ? '#fff1ab' : '#fff4d8'); c.drawImage(icon('value'), 8, 8, 9, 9, x - 22 - text.length * 2, y - 29 - lift, 9, 9);
       },
     });
     world.spots.push({
-      x, y: y + 11, hit: [x - 30, y - 48, 60, 50], label: () => `Buy land, ${short(farm.landPrice)}`, marker: [x, y - 50], reach: 34, off: mine,
+      x, y: y + 11, hit: [x - 30, y - 48, 60, 50], label: () => `Buy land, ${short(farm.landPrice(i))}`, marker: [x, y - 50], reach: 34, off: mine,
       use(p) {
-        const short_ = farm.landPrice - life.s.coins;
-        if (!farm.buyLand(i)) { play('no'); p.tell(`${short(short_)} more coins to go`); return; }
+        const lack = farm.landPrice(i) - life.s.coins;
+        if (!farm.buyLand(i)) { play('no'); p.tell(`${short(lack)} more coins to go`); return; }
         play('jackpot'); p.burst('leaf', x, y - 20, 40); p.burst('spark', x, y - 20, 30); p.tell('More land');
       },
     });

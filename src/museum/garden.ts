@@ -9,7 +9,7 @@ const lay = (spots: [cx: number, cy: number][]): Bed[] => spots.map(([cx, cy], i
 export const BEDS = lay([[24, 46], [30, 54], [50, 54], [17, 54], [32, 65], [66, 54], [51, 65], [4, 54], [19, 65], [79, 54], [64, 65]]);
 const OLD_BEDS = lay([[4, 14], [5, 29], [25, 29], [47, 17], [47, 28], [60, 17], [60, 28], [73, 17], [73, 28], [86, 17], [86, 28]]);
 export const RIPE = 3;
-export const TOP_PACE = 5;
+export const TOP_PACE = 10;
 const FALLOW = 600;
 const REGROWS: CropId[] = ['strawberry', 'tomato', 'dragonfruit', 'starfruit'];
 const STAGE: Record<CropId, number> = { carrot: 20, tulip: 40, strawberry: 80, tomato: 200, pumpkin: 400, sunflower: 800, rice: 1500, melon: 3000, dragonfruit: 6000, starfruit: 12_000, moonflower: 28_800, goldlotus: 57_600 };

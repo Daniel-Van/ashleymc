@@ -76,7 +76,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import { iconUrl } from '../museum/items';
   import { GRANDEST } from '../museum/prints';
   import { playEntrance } from '../museum/entrance';
-  import { short } from '../museum/life';
+  import { MOST, short } from '../museum/life';
   import { climb, play, prize, setSound, soundOn, stopTune, wake } from '../museum/sound';
   import { buildUi } from '../museum/ui';
   import { buildCrates } from '../museum/crate';
@@ -178,6 +178,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   loading.querySelector('span')!.remove();
   loading.style.background = 'none';
 
+  let welcome = () => {};
   const { game, life, spin, begin, trips, greeting, pieces } = await startMuseum(
     $<HTMLCanvasElement>('.view canvas'),
     {
@@ -226,6 +227,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
         hint.hidden = false;
         goal.animate(calm.matches ? [] : [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.5 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' });
         track('house_met_frog');
+        setTimeout(() => welcome(), 1400);
       },
     },
     new URLSearchParams(location.search).get('at'),
@@ -244,7 +246,10 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     if (won.length && !game.paused && game.place === 'dock') crates.won(won);
     else if (won.length) { play('jackpot'); game.tell(spun > 1 ? `You won ${spun} better cards` : `You won a ${TIERS[won[0].tier]} card`); }
     else { play('no'); game.tell(spun > 1 ? `Lost ${spun * 2} cards` : 'Lost two cards'); }
-  });
+  }, () => { game.party(); play('jackpot'); track('house_welcomed'); });
+  welcome = () => { if (game.paused || document.querySelector('dialog[open]')) setTimeout(welcome, 1000); else if (life.welcome()) ui.show('welcome'); };
+  const topUp = () => { if (location.hash === '#gajillion') { life.s.coins = MOST; life.s.cards.bars = Math.max(999, life.s.cards.bars); life.touch(); } };
+  addEventListener('hashchange', topUp);
   let aimed: string | undefined = life.goal;
   life.found = ({ name, coins }) => {
     shout('Secret found');
@@ -252,7 +257,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     play('secret');
     track('house_secret', { item: name });
   };
-  life.cheer = (title, coins) => { shout(title); game.tell(`+${short(coins)} coins`); play('jackpot'); track('house_level', { item: title }); };
+  life.cheer = (title, coins, bars) => { shout(title); game.party(); game.tell(`+${short(coins)} gold, +${bars} gold bar${bars > 1 ? 's' : ''}`); play('jackpot'); track('house_level', { item: title }); };
   life.gossip = () => game.tell('Something is happening at the café');
   life.trickle = () => { ui.trickle(); crates.refresh(); day.querySelector('.coins')!.textContent = short(life.s.coins); };
   const bars = day.querySelector<HTMLElement>('.bars')!;
@@ -279,6 +284,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     goal.textContent = life.goal ?? '';
   };
   life.changed();
+  topUp();
   about({ place: PLACE_NAMES[game.place], goal: life.goal ? plain(life.goal) : 'none' });
   room.name = PLACE_NAMES[game.place];
   document.body.classList.toggle('scene', greeting);
@@ -294,7 +300,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   game.render();
   part = 1;
   entrance.opening.then(begin);
-  entrance.done.then(() => { track('house_ready', { item: life.s.day > 1 ? 'back again' : 'first day', seconds: Math.round(performance.now() / 1000), day: life.s.day }); loading.remove(); hint.hidden = document.body.classList.contains('scene'); });
+  entrance.done.then(() => { track('house_ready', { item: life.s.day > 1 ? 'back again' : 'first day', seconds: Math.round(performance.now() / 1000), day: life.s.day }); loading.remove(); hint.hidden = document.body.classList.contains('scene'); if (life.s.met) welcome(); });
 
   const ways: Record<string, Dir> = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -605,6 +611,11 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .loading { position: fixed; inset: 0; z-index: 9; max-width: none; display: grid; place-content: center; justify-items: center; gap: 1rem; font: 400 1.5rem var(--hand); background: #43305a; color: #f6ead7; }
   .loading canvas { position: absolute; inset: 0; image-rendering: pixelated; touch-action: none; cursor: pointer; }
   .loading span { animation: late .3s .9s backwards; }
+  .body :global(.gift) { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: .6rem; padding: .3rem 0 1rem; }
+  .body :global(.gift li), .body :global(.gift li:last-child) { flex-direction: column; justify-content: center; gap: .35rem; padding: .8rem .4rem; border: 3px solid #e3b84c; border-radius: .7rem; background: #fff6cf; text-align: center; font: 400 1.1rem/1.1 var(--hand); }
+  .body :global(.gift img) { width: 51px; height: 51px; image-rendering: pixelated; }
+  @media (prefers-reduced-motion: no-preference) { .body :global(.gift li) { animation: pop .45s calc(.25s + var(--i) * .22s) cubic-bezier(.3, 1.7, .5, 1) backwards; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.2) rotate(-14deg); } }
   @keyframes late { from { opacity: 0; } }
   .hud, .goal, .bar, .wave, .powers { transition: opacity .5s; }
   :global(.scene) :is(.hud, .goal, .bar, .wave, .powers, .act) { opacity: 0; visibility: hidden; }

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LOTS, ROLES, TOP_CROP, TOP_FROG, TOP_RANK, rankAt } from '../../src/museum/farm.ts';
+import { LOTS, ROLES, TOP_CROP, TOP_FROG, TOP_RANK, barsAt, prizeAt, rankAt } from '../../src/museum/farm.ts';
 import { CROPS, RIPE, age, growth, harvest, tend, type Plot } from '../../src/museum/garden.ts';
 import { GIFTS } from '../../src/museum/gifts.ts';
 import { ITEMS, KEY, Life, MOST, RECIPES, UPGRADES, short, type ItemId } from '../../src/museum/life.ts';
@@ -9,7 +9,6 @@ let life: Life;
 beforeEach(() => { life = new Life(); life.pieces = ['a', 'b', 'c', 'd']; });
 const saveAs = (state: object) => { localStorage.setItem(KEY, JSON.stringify(state)); return new Life(); };
 const maxed = () => {
-  life.s.farm.rank = TOP_RANK;
   life.s.coins = MOST;
   for (const { id } of UPGRADES) while (life.upgrade(id)) life.s.coins = MOST;
   for (const { id } of ROLES) while (life.farm.hire(id)) life.s.coins = MOST;
@@ -65,6 +64,17 @@ describe('prices', () => {
     expect(ITEMS[CROPS.at(-1)!].sell!).toBeGreaterThan(1000 * ITEMS[CROPS[0]].sell!);
   });
 
+  it('each plot of land costs more than the one before and keeps its price', () => {
+    const prices = LOTS.slice(1).map((_, i) => life.farm.landPrice(i + 1));
+    for (let i = 1; i < prices.length; i++) expect(prices[i]).toBeGreaterThan(prices[i - 1]);
+    expect(prices[0]).toBe(2000);
+    expect(prices.at(-1)!).toBeGreaterThan(1e11);
+    life.s.coins = prices[4];
+    expect(life.farm.buyLand(5)).toBe(true);
+    expect(life.s.coins).toBe(0);
+    expect(life.farm.landPrice()).toBe(2000);
+  });
+
   it('each level costs more than the last', () => {
     for (const { id, top } of UPGRADES) for (let n = 1; n < top; n++) expect(life.upgradePrice(id, n)).toBeGreaterThan(life.upgradePrice(id, n - 1));
     for (const { id } of ROLES) for (let n = 1; n < TOP_FROG; n++) expect(life.farm.frogPrice(id, n)).toBeGreaterThan(life.farm.frogPrice(id, n - 1));
@@ -73,6 +83,7 @@ describe('prices', () => {
 
   it('nothing can be bought and sold straight back for more', () => {
     maxed();
+    life.s.farm.rank = TOP_RANK;
     for (const [id, { buy }] of Object.entries(ITEMS)) if (buy && ITEMS[id as ItemId].sell) expect(life.worth(id as ItemId)).toBeLessThanOrEqual(buy);
   });
 
@@ -82,8 +93,7 @@ describe('prices', () => {
       ...CROPS.map((crop) => life.farm.cropPrice(crop, TOP_CROP - 1)), ...GIFTS.map(({ price }) => price ?? 0),
     ];
     expect(Math.max(...prices)).toBeLessThanOrEqual(MOST);
-    life.s.farm.lots = LOTS.slice(1).map((_, i) => i);
-    expect(life.farm.landPrice).toBeLessThanOrEqual(MOST);
+    expect(life.farm.landPrice(LOTS.length - 1)).toBeLessThanOrEqual(MOST);
   });
 
   it('dishes only need things that exist', () => {
@@ -92,20 +102,39 @@ describe('prices', () => {
 });
 
 describe('finishing the farm', () => {
-  it('cannot be done with gold alone', () => {
-    life.s.coins = MOST;
-    for (const { id } of ROLES) while (life.farm.hire(id)) life.s.coins = MOST;
-    for (const crop of CROPS) while (life.farm.raise(crop)) life.s.coins = MOST;
-    while (life.farm.buyLand()) life.s.coins = MOST;
-    expect(life.farm.done).toBeLessThan(0.1);
-    for (let rank = 1; rank < TOP_RANK; rank++) expect(rankAt(rank)).toBeGreaterThan(rankAt(rank - 1));
+  it('sells everything for gold, but only counts as finished at the highest level', () => {
+    maxed();
+    expect(life.farm.done).toBeLessThan(1);
+    expect(life.farm.done).toBeGreaterThan(0.8);
+    for (const { id } of ROLES) expect(life.farm.level(id)).toBe(TOP_FROG);
+    expect(life.farm.full).toBe(true);
   });
 
   it('reaches exactly 100% and gives the secret', () => {
     expect(life.farm.done).toBeLessThan(0.05);
     maxed();
+    life.farm.count('goldlotus', 1e9);
+    expect(life.s.farm.rank).toBe(TOP_RANK);
     expect(life.farm.done).toBe(1);
     expect(life.s.secrets).toContain('farm');
+  });
+});
+
+describe('farm levels', () => {
+  it('pay gold and bars, and make everything earn more and go faster', () => {
+    const before = { ...life.s, look: life.lookPay(1), lotus: life.worth('goldlotus'), pace: life.boost.pace, frog: life.farm.pace('dig', 5), bars: life.s.cards.bars };
+    life.farm.count('carrot', 30);
+    expect(life.s.farm.rank).toBe(1);
+    expect(life.s.coins).toBe(before.coins + prizeAt(0));
+    expect(life.s.cards.bars).toBe(before.bars + barsAt(0));
+    expect(life.lookPay(1)).toBeGreaterThan(before.look);
+    expect(life.worth('goldlotus')).toBeGreaterThan(before.lotus);
+    expect(life.boost.pace).toBeGreaterThan(before.pace);
+    expect(life.farm.pace('dig', 5)).toBeGreaterThan(before.frog);
+  });
+
+  it('each need more than the last and pay more', () => {
+    for (let rank = 1; rank < TOP_RANK; rank++) { expect(rankAt(rank)).toBeGreaterThan(rankAt(rank - 1)); expect(prizeAt(rank)).toBeGreaterThan(prizeAt(rank - 1)); }
   });
 });
 
@@ -118,8 +147,12 @@ describe('time away', () => {
       Object.assign(one.s.farm, { crew: { ...crew }, lots: [0, 1, 2, 3], crops: { carrot: 5, tulip: 5, strawberry: 5, tomato: 5 }, seed: 'tomato' });
       one.s.levels.jar = jar;
       const before = one.s.coins + one.farm.crateWorth;
+      let prizes = 0;
+      one.cheer = (_, coins) => { prizes += coins; };
       one.farm.away(seconds);
-      expect(one.s.coins + one.farm.crateWorth).toBeLessThanOrEqual(before + one.farm.jar + 1);
+      const got = one.s.coins + one.farm.crateWorth - before;
+      expect(got).toBeLessThanOrEqual((one.farm.jar + prizes) * 1.0001 + 1);
+      if (prizes) expect(one.s.coins).toBeGreaterThan(prizes * 0.5);
     }), { numRuns: 12 });
   });
 
@@ -231,5 +264,39 @@ describe('things', () => {
   it('give each secret once', () => {
     for (let i = 0; i < 9; i++) life.repeat('flush', 'flush', 5);
     expect(life.s.secrets.filter((id) => id === 'flush')).toHaveLength(1);
+  });
+});
+
+describe('the welcome gift', () => {
+  it('starts a beginner with gold, three frogs and a field to pick, once', () => {
+    const { coins } = life.s;
+    expect(life.welcome()).toBe(true);
+    expect(life.s.coins).toBe(coins + 10_000);
+    expect(life.s.farm.crew).toEqual({ dig: 1, plant: 1, water: 1 });
+    expect(Object.values(life.s.farm.plots).filter(({ stage }) => stage === RIPE)).toHaveLength(40);
+    const after = structuredClone(life.s);
+    expect(life.welcome()).toBe(false);
+    expect({ ...life.s, at: 0 }).toEqual({ ...after, at: 0 });
+    expect(new Life().welcome()).toBe(false);
+  });
+
+  it('never takes anything from someone who already plays', () => {
+    life.s.farm.crew.dig = 4;
+    life.s.farm.plots['12,25'] = { crop: 'tomato', stage: 1, left: 9, wet: true };
+    life.welcome();
+    expect(life.s.farm.crew.dig).toBe(4);
+    expect(life.s.farm.plots['12,25'].crop).toBe('tomato');
+  });
+
+  it('skips a farm that is already well on its way', () => {
+    life.s.farm.rank = 12;
+    expect(life.welcome()).toBe(false);
+    expect(life.s.coins).toBe(15);
+  });
+
+  it('pays extra the first time each painting is seen, and says so beforehand', () => {
+    const promised = life.nextLook;
+    expect(life.look('a').coins).toBe(promised);
+    expect(promised).toBeGreaterThan(3000);
   });
 });

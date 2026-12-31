@@ -127,6 +127,7 @@ const arrow = (c: Ctx, x: number, y: number, color: string) => { px(c, LINE, x -
 const shrink = (c: Ctx, id: string, x: number, y: number, size: number) => c.drawImage(icon(id), 0, 0, 17, 17, x, y, size, size);
 
 Object.assign(ICONS, {
+  gold(c) { for (const [x, y] of [[4, 13], [12, 13], [8, 9], [8, 4]]) coin(c, x, y); },
   value(c) { shrink(c, 'strawberry', -1, 1, 13); coin(c, 12, 12); px(c, '#fff1ab', 12, 1, 1, 5); px(c, '#fff1ab', 10, 3, 5, 1); },
   'big-can'(c) { shrink(c, 'can', -1, 3, 14); arrow(c, 12, 1, '#86d06f'); },
   pace(c) { px(c, LINE, 4, 7, 3, 9); px(c, LEAF, 5, 8, 1, 7); blobs(c, [[3, 6, 2, 2, LEAF_LIGHT], [8, 5, 2, 2, LEAF_LIGHT]]); px(c, LINE, 1, 14, 9, 3); px(c, '#a57352', 2, 15, 7, 1); for (const [x, y, w] of [[13, 1, 3], [12, 3, 3], [11, 5, 5], [13, 7, 2], [12, 9, 2], [11, 11, 2]]) px(c, LINE, x - 1, y - 1, w + 2, 4); for (const [x, y, w] of [[13, 1, 3], [12, 3, 3], [11, 5, 5], [13, 7, 2], [12, 9, 2], [11, 11, 2]]) px(c, '#f7d154', x, y, w, 2); },

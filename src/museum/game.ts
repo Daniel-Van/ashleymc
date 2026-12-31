@@ -461,6 +461,7 @@ class Game implements Player {
     this.leapt += dt;
   }
   sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(this.from(pose)); this.night = { t: calm.matches ? 0 : -2.6, slept: false }; play('soft'); }
+  party() { for (const [x, y] of [[-26, -30], [0, -46], [26, -30]]) { this.burst('spark', this.x + x, this.y + y, 14); this.burst('heart', this.x + x, this.y + y, 5); } }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
   pop(item: string, from: [number, number]) { this.pops.push({ item, from, t: 0 }); }

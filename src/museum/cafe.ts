@@ -1,8 +1,8 @@
-import { px, sheet, type Ctx, type Dir } from './art';
+import { pixelText, px, sheet, type Ctx, type Dir } from './art';
 import { craftCorner } from './crafts';
 import { LINE, blob, drawCritter } from './critters';
 import { icon } from './items';
-import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, partition, shadow, show, sprite, stand, stool, type MuseumData, type Spot, type World } from './kit';
+import { CALM, T, WALL, bench, box, downDoor, drawStrip, drawTiles, drawWall, drawWindow, frontDoor, heart, plant, shadow, show, sprite, stand, stool, type MuseumData, type Spot, type World } from './kit';
 import type { Life } from './life';
 import { LOTUS, LOTUS_JAR, SILVER_BOWL, TEMPLE_PRINT, drawGarland, drawKrama } from './lotus';
 import { drawPerson, type Mood, type Who } from './people';
@@ -11,15 +11,18 @@ import type { Place } from './tale';
 
 const ROOM = 30;
 const COLS = 44;
-const ROWS = 20;
-const MID = (ROOM * T) / 2;
+const ROWS = 29;
+const MID = 21 * T;
+const NOOK = { x: 18 * T, top: 18 * T, foot: 23 * T, w: 25 * T, hooks: [340, 440, 540, 640] };
+const HALL = 240;
+const OUT: [number, number] = [MID, ROWS * T - 24];
 const AISLE = 170;
 const PACE = 62;
 const GLASS = [262, 12, 190, 52] as const;
 const PEOPLE: Who[] = ['Mina', 'Grace', 'Theo', 'Wren'];
 
 interface Stand { at: [number, number]; dir: Dir; via?: [number, number][]; cut?: number; ask?: [number, number] }
-const door: [number, number][] = [[MID, AISLE], [MID, 296]];
+const door: [number, number][] = [[HALL, AISLE], [HALL, 408], [MID, 408], OUT];
 const sofa: [number, number][] = [[354, AISLE], [354, 146]];
 const STANDS: Record<Place, Stand> = {
   counter: { at: [128, 112], dir: 'down', ask: [128, 156] },
@@ -32,15 +35,15 @@ const STANDS: Record<Place, Stand> = {
   order: { at: [196, 156], dir: 'up', via: [[196, AISLE]], ask: [212, 164] },
   beside: { at: [362, 152], dir: 'left', via: [[362, AISLE]], ask: [370, 166] },
   pane: { at: [428, 98], dir: 'up', via: [[380, AISLE], [380, 104]], ask: [408, 104] },
-  arrive: { at: [MID, 296], dir: 'up', via: door },
-  street: { at: [MID, 296], dir: 'down', via: door },
-  out: { at: [MID, 296], dir: 'down', via: door },
+  arrive: { at: OUT, dir: 'up', via: door },
+  street: { at: OUT, dir: 'down', via: door },
+  out: { at: OUT, dir: 'down', via: door },
 };
 const gone = (place: Place) => place === 'out' || place === 'street';
 
 class Walker {
   place: Place = 'out';
-  x = MID; y = 296; dir: Dir = 'down'; walked = 0;
+  x = OUT[0]; y = OUT[1]; dir: Dir = 'down'; walked = 0;
   private path: [number, number][] = [];
   get moving() { return this.path.length > 0; }
   get here() { return !gone(this.place) || this.moving; }
@@ -96,12 +99,36 @@ function counter() {
 
 const LAPTOP = (lid: string) => sprite(24, 16, (c) => { box(c, 2, 0, 20, 14, lid); heart(c, '#fffaf0', 12, 6); px(c, LINE, 0, 13, 24, 3); px(c, '#b9c4d8', 1, 14, 22, 1); });
 
+const BOARD = sprite(54, 48, (c) => {
+  for (const x of [4, 45]) { px(c, LINE, x, 30, 5, 18); px(c, '#a9744f', x + 1, 30, 3, 17); }
+  box(c, 0, 0, 54, 38, '#c48f63'); px(c, '#3d4a45', 3, 3, 48, 32);
+  pixelText(c, 'LOCAL', 27, 8, '#fff4d8'); pixelText(c, 'ARTISTS', 27, 17, '#ffd95a'); heart(c, '#f392a4', 27, 28);
+});
+
+function localArtists(world: World, ctx: Ctx, life: Life, pieces: MuseumData['pieces'], pixels: Map<string, HTMLCanvasElement>, fill: (value: number, cx: number, cy: number, w: number, h: number) => void) {
+  const { x, top, foot, w, hooks } = NOOK;
+  drawWall(ctx, x, top, w, 'stone'); drawStrip(ctx, x / T - 1, top, foot);
+  fill(1, x / T - 1, top / T, w / T + 1, WALL);
+  px(ctx, '#d9a878', x, foot, w, (ROWS - 1) * T - foot);
+  for (let y = foot; y < (ROWS - 1) * T; y += 8) { px(ctx, '#bd8a5e', x, y + 7, w, 1); for (let v = (y % 16 ? 40 : 12); v < w; v += 56) px(ctx, '#bd8a5e', x + v, y, 1, 7); }
+  hooks.forEach((at, k) => {
+    show(world, pieces, pixels, life, { x: at, top, wide: 76, high: 54, pick: () => life.s.day * hooks.length + k });
+    px(ctx, LINE, at - 7, foot - 11, 15, 7); px(ctx, '#fffaf0', at - 6, foot - 10, 13, 5); px(ctx, '#b79c88', at - 4, foot - 8, 9, 1);
+    world.glow.push({ x: at, y: top + 38, r: 50, on: () => true });
+  });
+  for (const at of [440, 566]) {
+    world.things.push(bench(at - 24, 424, '#c9566f')); fill(1, Math.floor((at - 20) / T), 25, 3, 1);
+    world.spots.push({ x: at, y: 440, hit: [at - 24, 408, 48, 18], label: 'Sit and look', marker: [at, 400], reach: 18, use(p) { p.rest({ x: at, y: 419, z: 425, dir: 'up', cut: 36, off: [at, 440] }); play('soft'); } });
+  }
+  world.things.push(stand(274, 392, BOARD)); fill(1, 16, 23, 3, 1);
+}
+
 export function buildCafe(life: Life, { pieces }: MuseumData, pixels: Map<string, HTMLCanvasElement>): World {
   const top = WALL * T;
   const [base, ctx] = sheet(COLS * T, ROWS * T);
   const world: World = {
     name: 'cafe', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS).fill(1), base, under: [], things: [], spots: [], over: [], glow: [], start: [MID, ROWS * T - 34],
-    zones: [{ title: 'Café', icon: 'latte', x: T, y: top, w: (COLS - 2) * T, h: (ROWS - WALL - 1) * T }], doors: [downDoor('garden', MID, ROWS)],
+    zones: [{ title: 'Café', icon: 'latte', x: T, y: top, w: (ROOM - 1) * T, h: NOOK.top - top }, { title: 'Local artists', icon: 'frame', x: NOOK.x, y: NOOK.foot, w: NOOK.w, h: (ROWS - 1) * T - NOOK.foot }], doors: [downDoor('garden', MID, ROWS)],
   };
   const fill = (value: number, cx: number, cy: number, w: number, h: number) => { for (let y = cy; y < cy + h; y++) for (let x = cx; x < cx + w; x++) world.solid[y * COLS + x] = value; };
   drawWall(ctx, 0, 0, COLS * T, 'green');
@@ -115,11 +142,10 @@ export function buildCafe(life: Life, { pieces }: MuseumData, pixels: Map<string
   ['croissant', 'cheesecake', 'macaron', 'numansom'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 31 + i * 17, 28, 15, 15));
   heart(ctx, '#f392a4', 106, 35);
   drawGarland(ctx, 26, 50, 92, 3);
-  ctx.drawImage(TEMPLE_PRINT, 219, 12);
+  ctx.drawImage(TEMPLE_PRINT, 176, 12);
+  drawWindow(ctx, 612, 7);
 
-  const art = (k: number, x: number, top: number, wide: number, high: number, y?: number, from?: [number, number]) => show(world, pieces, pixels, life, { x, top, wide, high, y, from, pick: () => life.s.day * 4 + k });
-  art(0, 170, -4, 78, 54, undefined, [214, 156]); art(1, 610, -4, 92, 54);
-  for (const [k, x, foot] of [[2, 178, 240], [3, 304, 250]] as const) { partition(world, x - 39, foot, 78, 68, 'green'); art(k, x, foot - 72, 60, 46, foot, k === 2 ? [160, 266] : undefined); }
+  localArtists(world, ctx, life, pieces, pixels, fill);
 
   const [gx, gy, gw, gh] = GLASS;
   const people = new Map(PEOPLE.map((who) => [who, new Walker()]));
@@ -206,18 +232,22 @@ export function buildCafe(life: Life, { pieces }: MuseumData, pixels: Map<string
 
   const seat = (label: string, x: number, y: number, z: number, from: [number, number]) => world.spots.push({ x: from[0], y: from[1], hit: [x - 14, y - 26, 28, 32], label, marker: [x, y - 40], reach: 20, use(p) { p.rest({ x, y, z, dir: 'down', cut: 36, off: from }); play('soft'); } });
   const small = table(34);
-  world.things.push(stand(72, 270, small), stool(44, 272), stool(100, 272), { y: 271, draw(c, t) { c.drawImage(LOTUS, 64, 239); px(c, LINE, 69, 248, 7, 7); px(c, '#9db8ec', 70, 249, 5, 5); steam(c, 60, 242, t); } });
-  fill(1, 4, 16, 1, 1);
-  seat('Sit down', 44, 266, 273, [44, 286]); seat('Sit down', 100, 266, 273, [100, 286]);
-  world.things.push(bench(150, 252, '#8c2f50')); fill(1, 9, 15, 4, 1);
-  seat('Sit on the sofa', 186, 249, 253, [190, 266]);
+  world.things.push(stand(300, 246, small), stool(272, 248), stool(328, 248), { y: 247, draw(c, t) { c.drawImage(LOTUS, 292, 215); px(c, LINE, 297, 224, 7, 7); px(c, '#9db8ec', 298, 225, 5, 5); steam(c, 288, 218, t); } });
+  fill(1, 18, 14, 1, 1);
+  seat('Sit down', 272, 242, 249, [272, 264]); seat('Sit down', 328, 242, 249, [328, 264]);
 
-  for (const [x, y] of [[27, 200], [452, 290], [27, 300]] as const) { world.things.push(stand(x, y, LOTUS_JAR, 22)); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
+  px(ctx, LINE, 38, 306, 164, 84); px(ctx, '#8fc99b', 39, 307, 162, 82); px(ctx, '#fffaf0', 43, 311, 154, 74); px(ctx, '#b6dfbd', 45, 313, 150, 70);
+  world.things.push({ y: 344, draw(c) { shadow(c, 74, 344, 92); c.drawImage(couch, 74, 306); } }, { y: 364, draw(c, t) { shadow(c, 83, 364, 74); c.drawImage(TABLE, 83, 340); c.drawImage(LOTUS, 112, 330); mug(c, 148, 349, '#f7d154'); steam(c, 147, 341, t); } });
+  fill(1, 5, 20, 5, 3);
+  seat('Sit on the sofa', 98, 348, 350, [98, 382]); seat('Sit on the sofa', 142, 348, 350, [142, 382]);
+  for (const x of [52, 188]) { world.things.push(plant(x, 344, '#7f9bd8')); fill(1, Math.floor((x - 6) / T), 21, 1, 1); }
+
+  for (const [x, y] of [[27, 200], [27, 438], [674, 438]] as const) { world.things.push(stand(x, y, LOTUS_JAR, 22)); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
 
   craftCorner(world, ctx, life, ROOM * T - T, fill);
 
   for (const x of [128, 311, 421]) world.glow.push({ x, y: 116, r: 60, on: () => true });
-  for (const [x, y] of [[112, 196], [384, 236], [72, 262], [176, 244]]) world.glow.push({ x, y, r: 40, on: () => true });
+  for (const [x, y] of [[112, 196], [384, 236], [300, 238], [120, 340]]) world.glow.push({ x, y, r: 40, on: () => true });
 
   for (const [who, walker] of people) {
     const mood = (): Mood | undefined => (who === 'Theo' && tale.crying ? 'sad' : tale.honey && who !== 'Theo' && who !== 'Mina' ? 'glad' : undefined);

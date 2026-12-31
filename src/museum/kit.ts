@@ -11,7 +11,7 @@ export interface Piece { id: string; title: string; alt: string; series: string;
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }
 
 export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; asleep?: boolean; off: [number, number] }
-export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe' | 'fuse' | 'gallery';
+export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe' | 'fuse' | 'gallery' | 'welcome';
 export interface Player {
   pop(item: string, from: [number, number]): void;
   burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth' | 'dust' | 'poop' | 'muck', x: number, y: number, n?: number): void;

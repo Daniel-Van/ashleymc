@@ -1,5 +1,5 @@
 import { CROPS, RIPE, TOP_PACE, age, growth, inSoil, replot, tend, type Boost, type Chore, type CropId, type Plot } from './garden';
-import { Farm, RANK_BONUS, goldWorth, newAcre, orderPay, rankAt, type Acre } from './farm';
+import { Farm, goldAt, goldWorth, newAcre, orderPay, rankAt, speedAt, type Acre } from './farm';
 import { Tale, newTale } from './tale';
 import { Cards, newDeck } from './cards';
 import { GRANDEST, galleryBoost, liftPrice, printPay, printPrice } from './prints';
@@ -83,15 +83,15 @@ export const VALUE = 1.1;
 export const JAR = 2000;
 export const JAR_RATE = 2.5;
 export const UPGRADES = [
-  { id: 'value', name: 'Sweeter crops', price: 200, rate: 1.6, top: 34, from: 0, says: 'Crops sell for', gives: (n: number) => times(VALUE ** n) },
-  { id: 'pace', name: 'Quick roots', price: 500, rate: 5, top: 11, from: 1, says: 'Grows', gives: (n: number) => times(1.15 ** n) },
-  { id: 'lucky', name: 'Lucky hands', price: 800, rate: 6, top: 10, from: 3, says: 'Chance of two', gives: (n: number) => `${n * 10}%` },
-  { id: 'golden', name: 'Golden touch', price: 1000, rate: 6, top: 10, from: 5, says: 'Golden crops pay', gives: (n: number) => times(goldWorth(n)) },
-  { id: 'orders', name: 'Happy customers', price: 1000, rate: 6, top: 10, from: 4, says: 'Orders pay', gives: (n: number) => times(orderPay(n)) },
-  { id: 'jar', name: 'Coin jar', price: 2000, rate: 2.4, top: 20, from: 6, says: 'Frogs save while you are away', gives: (n: number) => short(JAR * JAR_RATE ** n) },
-  { id: 'can', name: 'Bigger can', price: 150, rate: 2.5, top: 8, from: 0, says: 'Holds', gives: (n: number) => `${12 + n * 8}` },
-  { id: 'wide', name: 'Wide tools', price: 5000, rate: 40, top: 3, from: 8, says: 'Squares at once', gives: (n: number) => `${1 + n * 2}` },
-  { id: 'auto', name: 'Sprinkler', price: 50_000, rate: 1, top: 1, from: 12, says: 'Your seeds get watered', gives: (n: number) => (n ? 'by themselves' : 'by hand') },
+  { id: 'value', name: 'Sweeter crops', price: 200, rate: 2.2, top: 34, says: 'Crops sell for', gives: (n: number) => times(VALUE ** n) },
+  { id: 'pace', name: 'Quick roots', price: 500, rate: 8, top: 11, says: 'Grows', gives: (n: number) => times(1.15 ** n) },
+  { id: 'lucky', name: 'Lucky hands', price: 800, rate: 10, top: 10, says: 'Chance of two', gives: (n: number) => `${n * 10}%` },
+  { id: 'golden', name: 'Golden touch', price: 1000, rate: 10, top: 10, says: 'Golden crops pay', gives: (n: number) => times(goldWorth(n)) },
+  { id: 'orders', name: 'Happy customers', price: 1000, rate: 10, top: 10, says: 'Orders pay', gives: (n: number) => times(orderPay(n)) },
+  { id: 'jar', name: 'Coin jar', price: 2000, rate: 3, top: 20, says: 'Frogs save while you are away', gives: (n: number) => short(JAR * JAR_RATE ** n) },
+  { id: 'can', name: 'Bigger can', price: 150, rate: 2.5, top: 8, says: 'Holds', gives: (n: number) => `${12 + n * 8}` },
+  { id: 'wide', name: 'Wide tools', price: 5000, rate: 40, top: 3, says: 'Squares at once', gives: (n: number) => `${1 + n * 2}` },
+  { id: 'auto', name: 'Sprinkler', price: 50_000, rate: 1, top: 1, says: 'Your seeds get watered', gives: (n: number) => (n ? 'by themselves' : 'by hand') },
 ] as const;
 export type UpgradeId = (typeof UPGRADES)[number]['id'];
 
@@ -119,10 +119,10 @@ export const DRESSES = [
 ];
 
 export const GOALS = [
-  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open your free crate behind the gift shop'], ['cafe', 'Order a treat at the café'], ['print', 'Buy your first print'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
+  ['look', 'View every painting'], ['gift', 'Get your free balloon at the gift shop'], ['crate', 'Open your free crate behind the gift shop'], ['farm', 'Pick the crops on your farm'], ['cafe', 'Order a treat at the café'], ['print', 'Buy your first print'], ['dig', 'Dig a patch'], ['plant', 'Plant a seed'], ['fill', 'Fill the can at the pond'], ['water', 'Water your seed'],
   ['pick', 'Pick it when it is ripe'], ['cook', 'Cook in the kitchen'], ['sleep', 'Sleep in your bed after 8 pm'],
   ['sell', 'Sell something at the shop'], ['upgrade', 'Buy an upgrade at the shop'], ['draw', 'Paint something on the easel'],
-  ['farm', 'Find your own farm'], ['frog', 'Hire a frog'], ['grand', 'Make a print grander'], ['land', 'Buy more land'], ['crop', 'Unlock a new crop'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
+  ['frog', 'Hire a frog'], ['grand', 'Make a print grander'], ['land', 'Buy more land'], ['crop', 'Unlock a new crop'], ['order', 'Fill an order'], ['crew', 'Hire all five frogs'],
 ] as const;
 
 const DAWN = 7 * 60;
@@ -132,6 +132,8 @@ const LOOK_FIRST = 50;
 const LOOK_SPREAD = 300;
 const LOOK_TOUR = 25_000;
 const LOOK_AGAIN = 0.05;
+const LOOK_NEW = 12_000;
+export const WELCOME = { coins: 10_000, bars: 5, seeds: { 'carrot-seed': 20, 'tulip-seed': 20, 'strawberry-seed': 20 } } as const;
 const GALLERY_AWAY = 8 * 3600;
 const NIGHT = 480;
 export const MOST = 999e12;
@@ -148,7 +150,7 @@ interface State {
   picked: string[]; owned: string[]; done: string[]; lit: string[];
   dress: number; dressed: boolean; vase: boolean;
   levels: Partial<Record<UpgradeId, number>>; on: string[]; stickers: string[]; prints: string[]; print: number; grades: Record<string, number>;
-  met: boolean; seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
+  met: boolean; welcomed: boolean; seen: string[]; secrets: string[]; tally: Record<string, number>; drawings: Drawing[]; sketch: string;
   farm: Acre; looked: string[]; looks: number; made: number; at: number;
   tale: ReturnType<typeof newTale>;
   cards: ReturnType<typeof newDeck>;
@@ -159,7 +161,7 @@ const fresh = (): State => ({
   day: 1, minute: DAWN, coins: 15, can: 0,
   bag: { hoe: 1, can: 1, 'carrot-seed': 5, 'strawberry-seed': 3, 'tulip-seed': 3 }, held: 'hoe',
   plots: {}, picked: [], owned: [], done: [], lit: ['fire'], dress: 0, dressed: false, vase: false,
-  levels: {}, on: [], stickers: [], prints: [], print: 0, grades: {}, met: false, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
+  levels: {}, on: [], stickers: [], prints: [], print: 0, grades: {}, met: false, welcomed: false, seen: [], secrets: [], tally: {}, drawings: [], sketch: '',
   farm: newAcre(), looked: [], looks: 0, made: 0, at: Date.now(),
   tale: newTale(),
   cards: newDeck(),
@@ -216,7 +218,7 @@ export class Life {
   s = read();
   changed: () => void = () => {};
   found: (secret: (typeof SECRETS)[number]) => void = () => {};
-  cheer: (title: string, coins: number) => void = () => {};
+  cheer: (title: string, coins: number, bars: number) => void = () => {};
   trickle: () => void = () => {};
   private unsaved = 0;
   private due = 0;
@@ -268,6 +270,20 @@ export class Life {
 
   get field() { return this.shared?.plots ?? this.s.plots; }
   get plots() { return this.onFarm ? this.s.farm.plots : this.field; }
+
+  welcome() {
+    if (this.s.welcomed) return false;
+    this.s.welcomed = true;
+    const given = this.farm.start();
+    if (given) {
+      this.s.cards.bars += WELCOME.bars;
+      for (const [id, n] of Object.entries(WELCOME.seeds) as [ItemId, number][]) this.s.bag[id] = this.count(id) + n;
+      this.gain(WELCOME.coins);
+      this.finish('frog');
+    }
+    this.touch();
+    return given;
+  }
 
   finish(goal: string) { if (!this.s.done.includes(goal)) { this.s.done.push(goal); this.touch(); } }
   get goal() {
@@ -404,17 +420,18 @@ export class Life {
   level(id: UpgradeId) { return this.s.levels[id] ?? 0; }
   get canSize() { return 12 + this.level('can') * 8; }
   grows(crop: CropId) { return lasts(growth(crop) / this.boost.pace); }
-  get boost(): Boost { return { pace: Math.min(TOP_PACE, 1.15 ** this.level('pace')), auto: this.level('auto') > 0 }; }
+  get boost(): Boost { return { pace: Math.min(TOP_PACE, 1.15 ** this.level('pace') * speedAt(this.s.farm.rank)), auto: this.level('auto') > 0 }; }
   upgradePrice(id: UpgradeId, level = this.level(id)) { const { price, rate } = UPGRADES.find((u) => u.id === id)!; return Math.round(price * rate ** level); }
-  upgradeNeeds(id: UpgradeId, level = this.level(id)) { const { from, top } = UPGRADES.find((u) => u.id === id)!; return this.farm.needs(from, level, top); }
   upgrade(id: UpgradeId) {
-    if (this.level(id) >= UPGRADES.find((u) => u.id === id)!.top || this.farm.s.rank < this.upgradeNeeds(id) || !this.pay(this.upgradePrice(id))) return false;
+    if (this.level(id) >= UPGRADES.find((u) => u.id === id)!.top || !this.pay(this.upgradePrice(id))) return false;
     this.s.levels[id] = this.level(id) + 1;
     this.finish('upgrade');
     this.farm.grew();
     return true;
   }
-  worth(id: ItemId, level?: number) { return Math.floor((ITEMS[id].sell ?? 0) * this.farm.taste(id, level) * VALUE ** this.level('value') * (1 + this.s.farm.rank * RANK_BONUS)); }
+  // Every farm level makes everything she earns bigger.
+  get amp() { return goldAt(this.s.farm.rank); }
+  worth(id: ItemId, level?: number) { return Math.floor((ITEMS[id].sell ?? 0) * this.farm.taste(id, level) * VALUE ** this.level('value') * this.amp); }
   gain(coins: number) { this.s.coins = Math.min(MOST, this.s.coins + coins); }
   earn(coins: number) { this.gain(coins); this.touch(); }
   sold(coins: number) { this.gain(coins); this.s.made = Math.min(MOST, this.s.made + coins); }
@@ -455,7 +472,7 @@ export class Life {
     this.touch();
     return true;
   }
-  printPay(id: string, grade = this.grade(id)) { return printPay(this.printPrice(id), grade); }
+  printPay(id: string, grade = this.grade(id)) { return printPay(this.printPrice(id), grade) * this.amp; }
   get galleryPay() { return this.pieces.reduce((sum, id) => sum + this.printPay(id), 0); }
   private till = 0;
   private shut = 0;
@@ -493,7 +510,7 @@ export class Life {
   get unlooked() { return this.pieces.filter((id) => !this.s.looked.includes(id)); }
   shines(piece: string) { return !this.s.looked.includes(piece); }
   // Every print she owns or makes grander raises what looking pays. Each painting pays a fixed multiple of the last.
-  private get grandeur() { return galleryBoost(this.pieces.map((id) => this.grade(id))); }
+  private get grandeur() { return galleryBoost(this.pieces.map((id) => this.grade(id))) * this.amp; }
   lookPay(nth: number, boost = this.grandeur) {
     const n = Math.max(1, this.pieces.length);
     const grow = Math.min(2, LOOK_SPREAD ** (1 / Math.max(1, n - 1)));
@@ -503,15 +520,21 @@ export class Life {
   }
   get tour() { const boost = this.grandeur; return this.pieces.reduce((sum, _, i) => sum + this.lookPay(i + 1, boost), 0); }
   get lure() { return this.nextLook ? `, next +${short(this.nextLook)}` : ''; }
-  get nextLook() { return this.unlooked.length ? this.lookPay(this.pieces.length - this.unlooked.length + 1) : 0; }
+  // The very first look at each painting pays extra.
+  private get newness() { return Math.round((LOOK_NEW * this.amp) / Math.max(1, this.pieces.length)); }
+  get nextLook() {
+    const left = this.unlooked;
+    return left.length ? this.lookPay(this.pieces.length - left.length + 1) + (left.every((id) => !this.s.seen.includes(id)) ? this.newness : 0) : 0;
+  }
   look(piece: string) {
     if (!this.shines(piece)) return { coins: 0, all: false, streak: 0 };
     this.s.looked.push(piece);
-    if (!this.s.seen.includes(piece)) this.s.seen.push(piece);
+    const first = !this.s.seen.includes(piece);
+    if (first) this.s.seen.push(piece);
     if (this.pieces.every((id) => this.s.seen.includes(id))) this.finish('look');
     const all = !this.unlooked.length;
     const streak = this.pieces.length - this.unlooked.length;
-    const coins = this.lookPay(streak);
+    const coins = this.lookPay(streak) + (first ? this.newness : 0);
     this.s.looks++;
     this.s.cards.bars++;
     this.earn(coins);

@@ -33,7 +33,7 @@ test('buy and sell at the shop', async ({ play }) => {
 });
 
 test('train frogs three at a time and unlock a crop', async ({ play }) => {
-  await play.open({ coins: 1e7, farm: { rank: 20 } });
+  await play.open({ coins: 1e7 });
   await play.panel('farm');
   await play.tab('Frogs');
   await play.tab('× 3');
@@ -60,8 +60,38 @@ for (const width of [320, 390, 768]) {
 }
 
 test('a month away pays what the jar holds', async ({ play }) => {
-  await play.open({ coins: 50, at: Date.now() - 30 * 864e5, farm: { plots: {}, lots: [0, 1, 2, 3], crew: { dig: 9, water: 9, plant: 9, pick: 9, sell: 9 }, seed: 'carrot', crate: {}, picked: 0, rank: 0, order: null, crops: { carrot: 5, tulip: 1, strawberry: 1 } } });
+  await play.open({ coins: 50, at: Date.now() - 30 * 864e5, farm: { plots: {}, lots: [0, 1, 2, 3], crew: { dig: 9, water: 9, plant: 9, pick: 9, sell: 9 }, seed: 'carrot', crate: {}, picked: 0, rank: 49, order: null, crops: { carrot: 5, tulip: 1, strawberry: 1 } } });
   const { coins } = await play.save();
   expect(coins).toBeGreaterThan(50);
   expect(coins).toBeLessThanOrEqual(2050);
+});
+
+test('land says how much gold is missing', async ({ play }) => {
+  await play.open({ coins: 500 });
+  await play.visit('farm');
+  await play.at('Buy land, 2,000');
+  await play.use();
+  await expect(play.toast).toHaveText('1,500 more coins to go');
+  await play.page.evaluate(() => { window.museum.life.s.coins = 2000; });
+  await play.use();
+  await expect.poll(async () => (await play.save()).farm.lots).toEqual([0, 1]);
+});
+
+test('nothing on the farm is locked, and a level pays gold and a bar', async ({ play }) => {
+  await play.open({ coins: 100 });
+  await play.panel('farm');
+  for (const tab of ['Crops', 'Frogs', 'Upgrades']) {
+    await play.tab(tab);
+    await expect(play.dialog.getByRole('button', { name: 'Locked' })).toHaveCount(0);
+  }
+  await play.page.evaluate(() => window.museum.life.farm.count('carrot', 30));
+  await expect(play.toast).toHaveText('+2,000 gold, +1 gold bar');
+  expect((await play.save()).coins).toBe(2100);
+});
+
+test('the test link fills the purse', async ({ play }) => {
+  await play.open();
+  await play.page.evaluate(() => { location.hash = 'gajillion'; });
+  await expect.poll(async () => (await play.save()).coins).toBe(999e12);
+  expect((await play.save()).cards.bars).toBe(999);
 });
