@@ -10,7 +10,9 @@ const PER_DAY = 4;
 
 export const roll = () => { let k = Math.random(); for (let t = ECLIPSE; t > 0; t--) if ((k -= CHANCE[t]) < 0) return t; return 0; };
 
+export interface Fusing { piece: string; tier: number; times: number }
 export interface Card { piece: string; tier: number; fresh: boolean }
+export interface Won extends Card { times: number }
 // A crate that is paid for but whose pack has not been chosen yet, so a reload never loses it.
 export interface Crate { packs: string[]; tier: number; sides: [string, number][] }
 export interface Deck { owned: Record<string, number>; opened: number; eclipses: string[]; free: number; bars: number; due: Crate | null }
@@ -80,13 +82,18 @@ export class Cards {
     return this.life.pieces.flatMap((piece) => this.tiers(piece).filter((t) => t < ECLIPSE - 1 && this.count(piece, t) > 2).map((tier) => ({ piece, tier, n: this.count(piece, tier) })))
       .sort((a, b) => b.tier - a.tier || b.n - a.n);
   }
-  fuse(piece: string, tier: number): boolean | null {
-    if (tier >= ECLIPSE - 1 || this.count(piece, tier) < 3) return null;
+  get sets(): Fusing[] { return this.threes.map(({ piece, tier, n }) => ({ piece, tier, times: Math.floor(n / 3) })); }
+  // One spin settles every set at once. Resolves to the cards won, or to none after a loss.
+  fuse(sets: Fusing[]): Won[] | null {
+    if (!sets.length || sets.some(({ piece, tier, times }) => tier >= ECLIPSE - 1 || times < 1 || this.count(piece, tier) < times * 3)) return null;
     const won = Math.random() < FUSE_CHANCE;
-    this.s.owned[`${piece}/${tier}`] -= won ? 3 : 2;
-    if (!this.count(piece, tier)) delete this.s.owned[`${piece}/${tier}`];
-    if (won) this.add(piece, tier + 1);
+    const prizes = won ? sets.map(({ piece, tier, times }) => ({ piece, tier: tier + 1, times, fresh: !this.count(piece, tier + 1) })) : [];
+    for (const { piece, tier, times } of sets) {
+      this.s.owned[`${piece}/${tier}`] -= times * (won ? 3 : 2);
+      if (!this.count(piece, tier)) delete this.s.owned[`${piece}/${tier}`];
+    }
+    for (const { piece, tier, times } of prizes) this.s.owned[`${piece}/${tier}`] = this.count(piece, tier) + times;
     this.life.touch();
-    return won;
+    return prizes;
   }
 }

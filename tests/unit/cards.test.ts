@@ -45,17 +45,33 @@ describe('crates', () => {
 describe('fusing', () => {
   it('costs three to win, two to lose', () => {
     const { cards, s } = life;
-    expect(cards.fuse('a', 0)).toBeNull();
+    expect(cards.fuse([{ piece: 'a', tier: 0, times: 1 }])).toBeNull();
     for (let i = 0; i < 50; i++) {
       s.cards.owned = { 'a/2': 3 };
-      const won = cards.fuse('a', 2);
+      const won = cards.fuse([{ piece: 'a', tier: 2, times: 1 }])!.length;
       expect([cards.count('a', 2), cards.count('a', 3)]).toEqual(won ? [0, 1] : [1, 0]);
     }
   });
 
+  it('settles every set with one spin', () => {
+    const { cards, s } = life;
+    const seen = new Set<boolean>();
+    for (let i = 0; i < 200; i++) {
+      s.cards.owned = { 'a/2': 7, 'a/3': 3, 'b/0': 4 };
+      const before = cards.sets;
+      expect(before.map(({ times }) => times).sort()).toEqual([1, 1, 2]);
+      const won = cards.fuse(before)!;
+      seen.add(won.length > 0);
+      const left = { ...s.cards.owned };
+      expect(left).toEqual(won.length ? { 'a/2': 1, 'a/3': 2, 'a/4': 1, 'b/0': 1, 'b/1': 1 } : { 'a/2': 3, 'a/3': 1, 'b/0': 2 });
+      if (won.length) expect(won.find(({ tier }) => tier === 3)!.fresh).toBe(false);
+    }
+    expect(seen.size).toBe(2);
+  });
+
   it('can never make an Eclipse', () => {
     life.s.cards.owned = { [`a/${ECLIPSE - 1}`]: 9 };
-    expect(life.cards.fuse('a', ECLIPSE - 1)).toBeNull();
+    expect(life.cards.fuse([{ piece: 'a', tier: ECLIPSE - 1, times: 1 }])).toBeNull();
     expect(life.cards.threes).toEqual([]);
   });
 });

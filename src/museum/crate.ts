@@ -1,7 +1,7 @@
 import { track } from '../lib/track';
 import { pixelate, sheet } from './art';
 import { iconUrl } from './items';
-import { ECLIPSE, ODDS, TIERS, roll, type Card } from './cards';
+import { ECLIPSE, ODDS, TIERS, roll, type Card, type Won } from './cards';
 import { drawArtist, drawCritter } from './critters';
 import { CALM, type Piece } from './kit';
 import { burst, chord, fanfare, key, knock, paper, pop, ribbit, ring, rustle, thump } from './jingle';
@@ -35,6 +35,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
   let last = 0;
   let clock = 0;
   let cards: Card[] = [];
+  let haul: Won[] = [];
   let packs: { id: string; title: string; foil: HTMLCanvasElement }[] = [];
   let [focus, slide, chosen, pickedAt, kickAt, big] = [1, 1, -1, NEVER, NEVER, 2];
   let settle = false;
@@ -252,6 +253,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     reel = null;
     settle = false;
     packs = [];
+    haul = [];
     [focus, slide, chosen, pickedAt, kickAt] = [1, 1, -1, NEVER, NEVER];
     dialog.classList.remove('choose');
     guests = [];
@@ -286,6 +288,7 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     const { tier: won, piece } = cards.at(-1)!;
     track('house_card_won', { item: TIERS[won], piece });
     setMode('end');
+    heap();
     dialog.classList.add('over');
     refresh();
     await wait(450);
@@ -571,15 +574,31 @@ export function buildCrates(dialog: HTMLDialogElement, life: Life, pieces: Piece
     return true;
   }
 
-  function won(piece: string, t: number) {
+  function won(prizes: Won[]) {
     clear();
     again.hidden = true;
-    cards = [{ piece, tier: t, fresh: life.cards.count(piece, t) === 1 }];
+    haul = [...prizes].sort((a, b) => b.tier - a.tier || Number(b.fresh) - Number(a.fresh));
+    cards = [haul[0]];
     setMode('wait');
     show();
     const el = make(cards[0], 2);
     hand.replaceChildren(el);
     void reveal(cards[0], el);
+  }
+  function heap() {
+    const total = haul.reduce((sum, { times }) => sum + times, 0);
+    if (total < 2) return;
+    const fits = matchMedia('(max-width: 52rem) and (min-height: 34.01rem)').matches ? 6 : 12;
+    const most = haul.length > fits ? fits - 1 : haul.length;
+    shelf.replaceChildren(...haul.slice(0, most).map(({ piece, tier: t, times }, i) => {
+      const { small, title } = pieces.find(({ id }) => id === piece)!;
+      const el = Object.assign(document.createElement('span'), { className: `prize t${t}` });
+      el.style.setProperty('--n', String(i));
+      el.append(Object.assign(document.createElement('img'), { src: small, alt: `${TIERS[t]} ${title}` }), Object.assign(document.createElement('b'), { textContent: `${TIERS[t]}${times > 1 ? ` × ${times}` : ''}` }));
+      ring(chord(i), 0.1 + i * 0.07, 0.5, 0.06);
+      return el;
+    }), ...(most < haul.length ? [Object.assign(document.createElement('span'), { className: 'prize more', textContent: `+ ${haul.slice(most).reduce((sum, { times }) => sum + times, 0)}` })] : []));
+    say.textContent = `${total} better cards`;
   }
 
   function look(piece: string, t: number) {

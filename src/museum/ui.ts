@@ -1,6 +1,6 @@
 import { track } from '../lib/track';
 import { LOTS, RANK_BONUS, ROLES, TOP_CROP, TOP_FROG, rate } from './farm';
-import { TIERS } from './cards';
+import { TIERS, type Fusing } from './cards';
 import { CROPS } from './garden';
 import { iconUrl } from './items';
 import { drawArtist, drawCritter } from './critters';
@@ -27,10 +27,11 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
 const RACKS: [string, Slot[]][] = [['Hair', ['hair']], ['Earrings', ['ears']], ['Necklaces', ['neck']], ['Bracelets', ['wrist']], ['Keychains', ['charm']], ['In hand', ['hand']], ['Magic', ['back', 'magic']], ['Frog', ['frog']]];
 const picture = (id: string) => make('img', { src: iconUrl(id), alt: '', width: 34, height: 34, draggable: false });
 
-export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, pause: (on: boolean) => void, prints: Print[], trips: () => Trips[], fuse: (piece: string, tier: number) => void) {
+export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, pause: (on: boolean) => void, prints: Print[], trips: () => Trips[], fuse: (sets: Fusing[]) => void) {
   let open: Name | null = null;
   const tab: Partial<Record<Name, string>> = {};
   let bulk = 1;
+  let sure: ItemId | null = null;
   const body = panel.querySelector<HTMLElement>('.body')!;
   const title = panel.querySelector('h2')!;
   const purse = panel.querySelector<HTMLElement>('.purse')!;
@@ -90,7 +91,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
   const tabs = (page: Name, names: string[]) => {
     const now = (tab[page] ??= names[0]);
     const bar = make('div', { className: 'tabs' }, ...names.map((name) => {
-      const button = make('button', { type: 'button', textContent: name, onclick: () => { tab[page] = name; fill(); body.scrollTop = 0; play('page'); } });
+      const button = make('button', { type: 'button', textContent: name, onclick: () => { tab[page] = name; sure = null; fill(); body.scrollTop = 0; play('page'); } });
       button.setAttribute('aria-pressed', String(name === now));
       button.dataset.key = `tab ${name}`;
       return button;
@@ -165,12 +166,26 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
 
   const PAGES: Record<Name, () => Node[]> = {
     bag: () => {
+      const [now, ways] = tabs('bag', ['Hold', 'Throw away']);
+      if (now === 'Throw away') {
+        const loose = life.items.filter((id) => ITEMS[id].kind !== 'tool');
+        const toss = (id: ItemId, n: number) => { if (life.take(id, n)) { play('soft'); track('house_thrown', { item: ITEMS[id].name, count: n }); } };
+        return [ways, loose.length ? list(...loose.map((id) => {
+          const { name } = ITEMS[id];
+          const n = life.count(id);
+          const all = press('All', true, () => { if (sure !== id) { sure = id; fill(); play('page'); return; } sure = null; toss(id, n); }, name);
+          if (sure === id) { all.textContent = 'Sure?'; all.setAttribute('aria-label', `Sure? All ${name}`); all.classList.add('sure'); }
+          const line = row(id, `${name} × ${short(n)}`, [], press('One', true, () => { sure = null; toss(id, 1); }, name));
+          line.append(all);
+          return line;
+        })) : make('p', { textContent: 'Nothing to throw away' })];
+      }
       const grid = make('div', { className: 'grid' }, ...life.items.map((id) => {
         const cell = make('div', { className: 'cell' }, slot(id, () => { life.hold(id); play('soft'); panel.close(); }), make('small', { textContent: ITEMS[id].name }));
         return cell;
       }));
       const found = SECRETS.filter(({ id }) => life.s.secrets.includes(id));
-      return [grid, head(`Secrets ${found.length} of ${SECRETS.length}`), ...(found.length ? [make('ul', { className: 'found' }, ...found.map(({ name }) => make('li', { textContent: name })))] : [])];
+      return [ways, grid, head(`Secrets ${found.length} of ${SECRETS.length}`), ...(found.length ? [make('ul', { className: 'found' }, ...found.map(({ name }) => make('li', { textContent: name })))] : [])];
     },
     cook: () => [list(...RECIPES.map(({ makes, needs }) => {
       const parts = Object.entries(needs).map(([id, n]) => {
@@ -273,10 +288,13 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     fuse: () => {
       const { threes } = life.cards;
       if (!threes.length) return [make('p', { textContent: 'You need three of the same card' })];
-      return [list(...threes.map(({ piece, tier, n }) => {
+      const { sets } = life.cards;
+      const all = sets.reduce((sum, { times }) => sum + times, 0);
+      const every = all > 1 ? [head('One spin for everything'), list(row('fuse-all', `${all} sets of three`, [make('small', { textContent: `1 in 5 to win ${all} better cards, or lose ${all * 2}` })], press('Fuse all', true, () => { panel.close(); fuse(sets); }, `${all} sets`), photo(prints.find(({ id }) => id === sets[0].piece)!))), head('One at a time')] : [];
+      return [...every, list(...threes.map(({ piece, tier, n }) => {
         const print = prints.find(({ id }) => id === piece)!;
         const about = `${TIERS[tier]} ${print.title}`;
-        return row(piece, print.title, [make('small', { textContent: `${TIERS[tier]} × ${n}` }), make('small', { textContent: `1 in 5 to win ${TIERS[tier + 1]}, or lose two` })], press('Spin', true, () => { panel.close(); fuse(piece, tier); }, about), photo(print));
+        return row(piece, print.title, [make('small', { textContent: `${TIERS[tier]} × ${n}` }), make('small', { textContent: `1 in 5 to win ${TIERS[tier + 1]}, or lose two` })], press('Spin', true, () => { panel.close(); fuse([{ piece, tier, times: 1 }]); }, about), photo(print));
       }))];
     },
     order: () => {
@@ -347,6 +365,8 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
 
   function show(name: Name) {
     open = name;
+    sure = null;
+    delete tab.bag;
     pause(true);
     fill();
     body.scrollTop = 0;
