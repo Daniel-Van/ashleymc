@@ -75,6 +75,7 @@ export const WALLS: Record<string, { base: string; light: string; dark: string; 
   stone: { base: '#e3cdb1', light: '#ecd7b6', dark: '#c6b09c', rug: '#e58ca2', rugLight: '#f6a7b4' },
   tile: { base: '#a9d3d3', light: '#b6dcda', dark: '#86b5ba', rug: '#f392a4', rugLight: '#f9b7c1' },
   lilac: { base: '#c9b3e6', light: '#d6c3ee', dark: '#a98fcb', rug: '#f392a4', rugLight: '#f9b7c1' },
+  night: { base: '#4a4f8c', light: '#525797', dark: '#3b3f76', rug: '#e58ca2', rugLight: '#f6a7b4' },
   timber: { base: '#e1b482', light: '#eac290', dark: '#c29468', rug: '#e58ca2', rugLight: '#f6a7b4' },
 };
 

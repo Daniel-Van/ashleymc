@@ -244,7 +244,7 @@ export class Life {
   hold(id: ItemId) { if (this.count(id)) { this.s.held = id; this.touch(); } }
   get items() { return (Object.keys(ITEMS) as ItemId[]).filter((id) => this.count(id)); }
 
-  get drawings() { return (this.shared ?? this.s).drawings; }
+  get drawings() { return (this.shared ?? this.s).drawings.slice(0, DRAW.keep); }
   hangUp(ink: string) {
     this.finish('draw');
     if (this.shared) { this.shared.hang(ink); return; }

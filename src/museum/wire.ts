@@ -8,7 +8,7 @@ export const PLACES = ['garden', 'inside', 'shop', 'farm', 'cafe', 'dock'] as co
 export type Place = (typeof PLACES)[number];
 export type Emote = 'hi' | 'heart' | StickerId;
 
-export const DRAW = { w: 32, h: 24, keep: 20 };
+export const DRAW = { w: 32, h: 24, keep: 3 };
 export const INKS = ['#fffaf4', '#4d3048', '#8b8494', '#c48f63', '#e8566d', '#ee9447', '#f7d154', '#86bc7c', '#3f7d55', '#8acad2', '#5b7fd0', '#36407f', '#b48ad8', '#f392a4', '#f3cbaa', '#8a573f'];
 export const isDrawing = (v: unknown): v is string => typeof v === 'string' && v.length === DRAW.w * DRAW.h && /^[0-9a-f]+$/.test(v);
 export interface Drawing { id: string; ink: string }

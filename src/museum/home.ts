@@ -167,8 +167,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const data = { ...rest, pieces: pieces.slice(0, MOST) };
   life.pieces = data.pieces.map(({ id }) => id);
   const plan = planRooms(data.pieces.length - HOME_PLACES);
-  const floors = plan.length + 1;
-  const back = floors * (WALL + BACK);
+  const back = plan.length * (WALL + BACK);
   const front = back + WALL + BACK;
   const rows = front + WALL + FRONT + 1;
   const mid = (COLS * T) / 2;
@@ -213,24 +212,25 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
     spot({ x: from[0], y: from[1], label, marker: [x, y - 34], hit: [x - 20, y - 30, 40, 34], use(p) { p.rest({ x, y, z, dir: 'down', cut: 36, off: from }); play('soft'); extra?.(p); } });
 
   const furnish = furnisher(world, ctx, sit, block);
-  const living = room('Living room', 20, front, 18, FRONT, 'butter', [48, 194], undefined, 82);
+  const living = room('Living room', 20, front, 18, FRONT, 'butter', [190], undefined, 88);
   const nook = room('Book nook', 39, front, 18, FRONT, 'green', [158]);
-  const bedroom = room('Bedroom', 15, back, 23, BACK, 'pink', [160]);
-  const studio = room('Art room', 39, back, 18, BACK, 'indigo', [36, 108, 180]);
-  const kitchen = room('Kitchen', 1, front, 18, FRONT, 'timber', [182, 252], ['#f3dfc0', '#e8c9a8', '#d9b691'], 60);
-  const wash = room('Washroom', 1, back, 13, BACK, 'tile', [170], ['#e4eef0', '#cfe2e6', '#b7d0d6']);
-  const visitors = room('Visitor paintings', 1, back - WALL - BACK, COLS - 2, BACK, 'stone', []);
-  doorway(studio.x + 240, back, 'indigo', 'VISITORS');
+  const bedroom = room('Bedroom', 15, back, 23, BACK, 'pink', [160], undefined, 76);
+  const studio = room('Art room', 39, back, 18, BACK, 'indigo', [62], undefined, 104);
+  const kitchen = room('Kitchen', 1, front, 18, FRONT, 'timber', [216], ['#f3dfc0', '#e8c9a8', '#d9b691'], 112);
+  const wash = room('Washroom', 1, back, 13, BACK, 'tile', [], ['#e4eef0', '#cfe2e6', '#b7d0d6']);
+  if (plan.length) doorway(studio.x + 240, back, 'indigo', 'MORE ART');
   plan.forEach((rooms, i) => {
-    const top = back - (i + 2) * (WALL + BACK);
+    const top = back - (i + 1) * (WALL + BACK);
     rooms.forEach(({ name, look, pieces }, k) => {
       const door = k === 0 && i < plan.length - 1;
-      const span = door ? 216 : 288;
-      const made = room(name, 39 - k * 19, top, 18, BACK, look.wall, Array.from({ length: pieces }, (_, n) => (span * (n + 0.5)) / pieces), look.floor, Math.min(88, span / pieces - 10));
-      furnish(look, made.x, made.y);
+      const span = door ? 224 : 288;
+      const made = room(name, 39 - k * 19, top, 18, BACK, look.wall, Array.from({ length: pieces }, (_, n) => (span * (n + 0.5)) / pieces), look.floor, Math.min(120, span / pieces - 24));
+      furnish(look, made.x + (door ? 0 : 32), made.y);
     });
-    doorway(studio.x + 240, top + WALL + BACK, i ? plan[i - 1][0].look.wall : 'stone', 'MORE');
+    if (i < plan.length - 1) doorway(studio.x + 240, top, rooms[0].look.wall, 'MORE ART');
   });
+  drawWindow(ctx, living.x + 32, living.wallTop + 14);
+  drawWindow(ctx, wash.x + 150, wash.wallTop + 14);
   drawWindow(ctx, kitchen.x + 58, kitchen.wallTop + 14);
   px(ctx, '#8dbc8e', kitchen.x + 8, kitchen.y + 58, 128, 50); px(ctx, '#b2d7a7', kitchen.x + 12, kitchen.y + 61, 120, 44); px(ctx, '#8dbc8e', kitchen.x + 15, kitchen.y + 64, 114, 38);
   const kitchenFoot = kitchen.y + T;
@@ -437,14 +437,12 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   spot({ x: sx + 248, y: sy + 76, label: 'Paint something', marker: [sx + 214, sy + 20], hit: [sx + 196, sy + 22, 36, 62], use: (p) => p.panel('easel') });
   spot({ x: sx + 128, y: sy + 62, label: 'Swirl the paint water', marker: [sx + 128, sy + 48], hit: [sx + 104, sy + 56, 48, 34], reach: 18, use(p) { p.burst('spark', sx + 142, sy + 58, 8); play('water'); } });
 
-  const { x: vx, y: vy, wallTop: vw } = visitors;
-  for (let i = 0; i < DRAW.keep; i++) {
-    const [at, top] = [vx + 24 + i * 41, vw + 26];
-    px(ctx, LINE, at - 18, top - 2, 36, 28); px(ctx, ['#e58ca2', '#efd069', '#8d9cd6', '#9aca99'][i % 4], at - 17, top - 1, 34, 26); px(ctx, '#ece0cf', at - 16, top, 32, 24);
-    world.spots.push({ x: at, y: vy + 13, hit: [at - 18, top - 2, 36, 28], label: () => (life.drawings.length ? 'Look closer' : 'Hang the first one'), marker: [at, top - 6], reach: 20, use: (p) => p.panel(life.drawings.length ? 'visitors' : 'easel') });
-  }
-  world.under.push((c) => life.drawings.forEach(({ ink }, i) => c.drawImage(drawSketch(ink), vx + 8 + i * 41, vw + 26)));
-  for (const x of [150, 390, 630]) { drawRug(ctx, vx + x, vy + 40, 50, 'butter'); world.things.push(bench(vx + x + 60, vy + 76, x === 390 ? '#8d9cd6' : '#f392a4')); block(vx + x + 60, vy + 64, 48, 10); sit('Sit on the bench', vx + x + 84, vy + 73, [vx + x + 84, vy + 88], vy + 77); }
+  const frames = Array.from({ length: DRAW.keep }, (_, i) => [sx + 130 + i * 38, sy - WALL * T + 26] as const);
+  frames.forEach(([at, top], i) => {
+    px(ctx, LINE, at - 18, top - 2, 36, 28); px(ctx, ['#e58ca2', '#efd069', '#9aca99'][i % 3], at - 17, top - 1, 34, 26); px(ctx, '#ece0cf', at - 16, top, 32, 24);
+    spot({ x: at, y: sy + 13, hit: [at - 18, top - 2, 36, 28], label: () => (life.drawings.length ? 'Look at visitor paintings' : 'Hang the first one'), marker: [at, top - 6], reach: 20, use: (p) => p.panel(life.drawings.length ? 'visitors' : 'easel') });
+  });
+  world.under.push((c) => life.drawings.forEach(({ ink }, i) => c.drawImage(drawSketch(ink), frames[i][0] - 16, frames[i][1])));
 
   const [ownX, ownTop] = [bx + 292, bw + 24];
   world.under.push((c) => {
@@ -462,11 +460,11 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   });
 
   const strip = (cx: number, from: number, to: number) => drawStrip(ctx, cx, from, to);
-  strip(0, (back - WALL - BACK) * T, rows * T);
+  strip(0, back * T, rows * T);
   strip(COLS - 1, 0, rows * T);
   const opening = (cx: number, top: number, bottom: number) => { drawOpening(ctx, cx, top, bottom); fill(0, cx * T, (top + WALL) * T, T, 3 * T); };
   plan.forEach((rooms, i) => {
-    const top = back - (i + 2) * (WALL + BACK);
+    const top = back - (i + 1) * (WALL + BACK);
     rooms.forEach((_, k) => { if (k < rooms.length - 1) opening(38 - k * 19, top, top + WALL + BACK); else strip(38 - k * 19, top * T, (top + WALL + BACK) * T); });
   });
   opening(14, back, front);
