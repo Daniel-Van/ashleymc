@@ -1210,10 +1210,10 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   const pixels = await loadPixels(data.pieces, () => hooks.loaded?.(++got / (data.pieces.length + 1)));
   const inside = buildHome(data, pixels, life);
   const walker = { x: 0, y: 0 };
-  const garden = buildYard(data, life, walker);
+  const garden = buildYard(data, pixels, life, walker);
   const shop = buildGiftShop(data, pixels, life);
   const farm = buildFarm(life, walker);
-  const cafe = buildCafe(life);
+  const cafe = buildCafe(life, data, pixels);
   const { world: dock, spin } = buildDock(data, pixels, life, hooks);
   const wanted = inside.spots.find((s) => s.piece?.id === at);
   const game = new Game(canvas, wanted ? inside : garden, life, hooks, 1, wanted && [wanted.x, wanted.y]);

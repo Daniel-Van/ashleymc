@@ -1,6 +1,6 @@
 export interface Work {
   id: string; title: string; alt: string; series: string; order: number; featured: boolean;
-  year: string; medium: string; size: string; text: string; image: string; fresh?: boolean;
+  year: string; medium: string; size: string; print: string; text: string; image: string; fresh?: boolean;
   standIn?: { artist: string; source: string };
 }
 export interface Site {
@@ -27,7 +27,7 @@ export function readWork(id: string, file: string, image: string): Work {
   }
   return {
     id, image, title: facts.title ?? id, alt: facts.alt ?? '', series: facts.series ?? '', order: Number(facts.order ?? 99), featured: facts.featured === 'true',
-    year: facts.year ?? '', medium: facts.medium ?? '', size: facts.size ?? '', text: typed(text.trim()),
+    year: facts.year ?? '', medium: facts.medium ?? '', size: facts.size ?? '', print: facts.print ?? '', text: typed(text.trim()),
     ...(nested.artist && nested.source ? { standIn: { artist: nested.artist, source: nested.source } } : {}),
   };
 }
@@ -35,7 +35,7 @@ export function readWork(id: string, file: string, image: string): Work {
 export function writeWork(work: Work) {
   const quote = (text: string) => JSON.stringify(text);
   const lines = [`title: ${quote(work.title)}`, `image: ./${work.id}.jpg`, `alt: ${quote(work.alt || work.title)}`, `series: ${work.series}`, `order: ${work.order}`, `featured: ${work.featured}`];
-  for (const key of ['year', 'medium', 'size'] as const) if (work[key]) lines.push(`${key}: ${quote(work[key])}`);
+  for (const key of ['year', 'medium', 'size', 'print'] as const) if (work[key]) lines.push(`${key}: ${quote(work[key])}`);
   if (work.standIn) lines.push('standIn:', `  artist: ${quote(work.standIn.artist)}`, `  source: ${quote(work.standIn.source)}`);
   return `---\n${lines.join('\n')}\n---\n\n${plain(work.text)}\n`;
 }
@@ -76,9 +76,11 @@ export function checkWorks(raw: Work[], site: Site, now: Work[]): Work[] {
     if (w.fresh ? !/^[0-9a-f]{40}$/.test(w.image) : !before) throw new Problem('A painting is missing its photo');
     const title = words(w.title, 200, 'A title');
     if (!title) throw new Problem('A painting needs a title');
+    const print = words(w.print ?? '', 500, 'The print link');
+    if (print && !(/^https:\/\/[^\s"'<>]+$/.test(print) && URL.canParse(print))) throw new Problem('The print link must start with https://');
     return {
       id: w.id, title, alt: words(w.alt, 600, 'A description'), series: w.series, order: Math.max(0, Math.min(9999, Math.round(Number(w.order)) || 0)), featured: w.featured === true,
-      year: words(w.year, 60, 'Year'), medium: words(w.medium, 200, 'Materials'), size: words(w.size, 100, 'Size'), text: words(w.text, 6000, 'Text'),
+      year: words(w.year, 60, 'Year'), medium: words(w.medium, 200, 'Materials'), size: words(w.size, 100, 'Size'), print, text: words(w.text, 6000, 'Text'),
       image: w.fresh ? w.image : before!.image, ...(w.fresh ? { fresh: true } : {}), ...(before?.standIn && !w.fresh ? { standIn: before.standIn } : {}),
     };
   });

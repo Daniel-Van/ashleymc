@@ -4,7 +4,7 @@ import { LINE, blob, blobs } from './critters';
 import { DRAW } from './wire';
 import { HOME_PLACES, furnisher, planRooms } from './rooms';
 import {
-  T, WALL, bench, box, cat, downDoor, drawDoorway, drawFloor, drawTiles, drawLintel, drawOpening, drawRug, drawStrip, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, shine, sprite, stand, stool,
+  T, WALL, bench, box, cat, downDoor, drawDoorway, drawFloor, drawTiles, drawLintel, drawOpening, drawRug, drawStrip, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, show, sprite, stand, stool,
   type MuseumData, type Player, type Spot, type World,
 } from './kit';
 import { drawSketch } from './sketch';
@@ -184,9 +184,9 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   };
   const block = (x: number, y: number, w: number, h = T) => fill(1, x, y, w, h);
   const spot = (s: Omit<Spot, 'hit'> & { hit?: Spot['hit'] }) => world.spots.push({ hit: [s.marker[0] - 16, s.marker[1], 32, s.y - s.marker[1] - 8], ...s });
-  const hangers: [x: number, wallTop: number][] = [];
+  const hangers: [x: number, wallTop: number, wide: number][] = [];
 
-  const room = (title: string, cx: number, top: number, w: number, deep: number, wall: string, places: number[], floor?: [string, string, string]) => {
+  const room = (title: string, cx: number, top: number, w: number, deep: number, wall: string, places: number[], floor?: [string, string, string], wide = 62) => {
     const x = cx * T;
     const wallTop = top * T;
     const y = wallTop + WALL * T;
@@ -195,7 +195,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
     else drawFloor(ctx, x, y, w * T, deep * T, cx * 7 + top);
     fill(0, x, y, w * T, deep * T);
     world.zones.push({ title, x, y, w: w * T, h: deep * T });
-    for (const at of places) hangers.push([x + at, wallTop]);
+    for (const at of places) hangers.push([x + at, wallTop, wide]);
     return { x, y, wallTop, w: w * T, h: deep * T };
   };
   const doorway = (x: number, top: number, wall: string, text: string) => {
@@ -213,11 +213,11 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
     spot({ x: from[0], y: from[1], label, marker: [x, y - 34], hit: [x - 20, y - 30, 40, 34], use(p) { p.rest({ x, y, z, dir: 'down', cut: 36, off: from }); play('soft'); extra?.(p); } });
 
   const furnish = furnisher(world, ctx, sit, block);
-  const living = room('Living room', 20, front, 18, FRONT, 'butter', [48, 196]);
+  const living = room('Living room', 20, front, 18, FRONT, 'butter', [48, 194], undefined, 82);
   const nook = room('Book nook', 39, front, 18, FRONT, 'green', [158]);
   const bedroom = room('Bedroom', 15, back, 23, BACK, 'pink', [160]);
   const studio = room('Art room', 39, back, 18, BACK, 'indigo', [36, 108, 180]);
-  const kitchen = room('Kitchen', 1, front, 18, FRONT, 'timber', [184, 252], ['#f3dfc0', '#e8c9a8', '#d9b691']);
+  const kitchen = room('Kitchen', 1, front, 18, FRONT, 'timber', [182, 252], ['#f3dfc0', '#e8c9a8', '#d9b691'], 60);
   const wash = room('Washroom', 1, back, 13, BACK, 'tile', [170], ['#e4eef0', '#cfe2e6', '#b7d0d6']);
   const visitors = room('Visitor paintings', 1, back - WALL - BACK, COLS - 2, BACK, 'stone', []);
   doorway(studio.x + 240, back, 'indigo', 'VISITORS');
@@ -226,7 +226,7 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
     rooms.forEach(({ name, look, pieces }, k) => {
       const door = k === 0 && i < plan.length - 1;
       const span = door ? 216 : 288;
-      const made = room(name, 39 - k * 19, top, 18, BACK, look.wall, Array.from({ length: pieces }, (_, n) => (span * (n + 0.5)) / pieces), look.floor);
+      const made = room(name, 39 - k * 19, top, 18, BACK, look.wall, Array.from({ length: pieces }, (_, n) => (span * (n + 0.5)) / pieces), look.floor, Math.min(88, span / pieces - 10));
       furnish(look, made.x, made.y);
     });
     doorway(studio.x + 240, top + WALL + BACK, i ? plan[i - 1][0].look.wall : 'stone', 'MORE');
@@ -449,19 +449,16 @@ export function buildHome({ pieces, ...rest }: MuseumData, pixels: Map<string, H
   const [ownX, ownTop] = [bx + 292, bw + 24];
   world.under.push((c) => {
     const print = pixels.get(life.s.prints[life.s.print]);
-    if (print) hang(c, print, ownX, bw, false);
+    if (print) hang(c, print, ownX, bw, 58, 50);
     else { px(c, '#c66b86', ownX - 18, ownTop, 36, 1); px(c, '#c66b86', ownX - 18, ownTop + 27, 36, 1); px(c, '#c66b86', ownX - 18, ownTop, 1, 28); px(c, '#c66b86', ownX + 17, ownTop, 1, 28); heart(c, '#c66b86', ownX, ownTop + 13); }
   });
   spot({ x: ownX, y: by + 13, label: () => (life.s.prints.length ? 'Change your print' : 'Hang a print'), marker: [ownX, bw + 8], hit: [ownX - 32, bw + 10, 64, 60], use: (p) => p.panel('prints') });
 
-  data.pieces.forEach((piece, i) => {
+  data.pieces.forEach((_, i) => {
     const place = hangers[i];
     if (!place) return;
-    const [at, wallTop] = place;
-    const art = pixels.get(piece.id)!;
-    const hit = hang(ctx, art, at, wallTop);
-    world.spots.push({ x: at, y: wallTop + WALL * T + 13, hit, label: `Look at ${piece.title}`, marker: [at, hit[1] - 4], piece, pixels: art });
-    world.under.push((c, t) => life.shines(piece.id) && shine(c, hit, t + i * 0.7));
+    const [x, top, wide] = place;
+    show(world, data.pieces, pixels, life, { x, top, wide, high: wide > 62 ? 58 : 54, pick: () => i });
   });
 
   const strip = (cx: number, from: number, to: number) => drawStrip(ctx, cx, from, to);

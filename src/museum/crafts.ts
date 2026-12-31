@@ -1,6 +1,6 @@
-import { pixelText, px, sheet, type Ctx, type Dir } from './art';
+import { px, type Ctx, type Dir } from './art';
 import { LINE, blob } from './critters';
-import { CALM, T, WALL, box, heart, plant, shadow, sprite, stool, type World } from './kit';
+import { CALM, T, box, heart, plant, shadow, sprite, stool, type World } from './kit';
 import type { Life } from './life';
 import { FRIEND_SKIN, drawPerson, type Friend } from './people';
 import { play } from './sound';
@@ -12,7 +12,6 @@ const TAPE = ['#f392a4', '#f7d154', '#8fc99b', '#9db8ec', '#c9a6e4'];
 
 const star = (c: Ctx, color: string, x: number, y: number) => { px(c, color, x - 2, y - 1, 5, 2); px(c, color, x - 1, y - 2, 3, 4); px(c, color, x, y - 3, 1, 6); };
 const flower = (c: Ctx, color: string, x: number, y: number) => { px(c, color, x - 2, y - 1, 5, 3); px(c, color, x - 1, y - 2, 3, 5); px(c, '#f7d154', x, y, 1, 1); };
-const photo = (c: Ctx, x: number, y: number, sky: string, land: string) => { px(c, LINE, x, y, 13, 14); px(c, '#fffaf4', x + 1, y + 1, 11, 12); px(c, sky, x + 2, y + 2, 9, 7); px(c, land, x + 2, y + 6, 9, 3); };
 const roll = (c: Ctx, x: number, y: number, color: string) => { blob(c, x, y, 4, 3, LINE); blob(c, x, y, 3, 2, color); px(c, LINE, x - 1, y, 3, 1); };
 
 const book = () => sprite(40, 18, (c) => {
@@ -33,15 +32,6 @@ const shelf = () => sprite(70, 46, (c) => {
   box(c, 54, 12, 11, 9, '#f392a4'); heart(c, '#fffaf0', 59, 15);
   TAPE.forEach((color, i) => roll(c, 9 + i * 9, 39, color)); roll(c, 13, 33, '#e8606a'); roll(c, 23, 33, '#fffaf0');
   box(c, 52, 29, 13, 14, '#fff4d8'); star(c, '#efb03e', 58, 36);
-});
-
-const pinboard = () => sprite(104, 46, (c) => {
-  box(c, 0, 0, 104, 46, '#c48f63'); px(c, '#e7c79a', 3, 3, 98, 40);
-  for (let i = 0; i < 40; i++) px(c, '#d8b27f', 4 + ((i * 37) % 96), 4 + ((i * 23) % 38), 1, 1);
-  photo(c, 8, 8, '#a9dbe8', '#8fc99b'); photo(c, 25, 11, '#f9c8d1', '#c9a6e4'); photo(c, 86, 8, '#ffe3a8', '#f28497');
-  for (const [x, y, color] of [[14, 7, '#e8606a'], [31, 10, '#7f8be0'], [92, 7, '#4f9a76']] as const) px(c, color, x - 1, y, 3, 2);
-  px(c, LINE, 41, 7, 42, 15); px(c, '#fffaf4', 42, 8, 40, 13); pixelText(c, 'CRAFTS', 62, 11, '#c9566f');
-  heart(c, '#e8566d', 50, 32); star(c, '#efb03e', 62, 33); flower(c, '#7f9bd8', 73, 32); heart(c, '#f392a4', 89, 32); flower(c, '#f28497', 14, 33); star(c, '#4f9a76', 34, 35);
 });
 
 interface Seat { who: Friend; x: number; lines: [string[], string[], string[]]; work: (c: Ctx, t: number, x: number) => void }
@@ -113,12 +103,12 @@ const BOOK = () => (open ??= book());
 
 export function craftCorner(world: World, ctx: Ctx, life: Life, x0: number, fill: (value: number, cx: number, cy: number, w: number, h: number) => void) {
   const mid = SEATS[1].x;
-  ctx.drawImage(shelf(), x0 + 18, 5); ctx.drawImage(pinboard(), mid - 18, 5);
+  ctx.drawImage(shelf(), x0 + 18, 5);
   px(ctx, LINE, mid - 102, 136, 204, 98); px(ctx, '#f3a6b8', mid - 101, 137, 202, 96); px(ctx, '#fffaf0', mid - 97, 141, 194, 88); px(ctx, '#f9c8d1', mid - 95, 143, 190, 84);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 10; x++) heart(ctx, '#f7b3c0', mid - 88 + x * 19 + (y % 2) * 8 - 4, 152 + y * 21);
   for (let y = 138; y < 232; y += 4) for (const x of [mid - 105, mid + 102]) px(ctx, '#f3a6b8', x, y, 3, 2);
 
-  const lights = [...Array(12)].map((_, i) => [x0 + 14 + i * 17, 60 + Math.round(Math.sin((i / 11) * Math.PI * 3) ** 2 * 5)] as const);
+  const lights = [...Array(8)].map((_, i) => [x0 + 14 + i * 17, 60 + Math.round(Math.sin((i / 11) * Math.PI * 3) ** 2 * 5)] as const);
   world.under.push((c, t) => lights.forEach(([x, y], i) => {
     if (i) px(c, '#7a5c55', x - 13, y - 2, 11, 1);
     px(c, LINE, x - 2, y - 3, 5, 6); px(c, CALM.matches || Math.sin(t * 2.4 + i * 1.9) > -0.3 ? '#ffe48c' : '#e8a95c', x - 1, y - 2, 3, 4);

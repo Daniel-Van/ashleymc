@@ -1,8 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { Life } from '../../src/museum/life.ts';
 
-interface Spot { label: string | (() => string); x: number; y: number; piece?: unknown }
-interface Museum { life: Life; game: { x: number; y: number; dir: string; place: string; path: unknown[]; pose: unknown; night: unknown; world: { spots: Spot[] }; places: Record<string, { start: [number, number] }>; hooks: { panel(name: string): void }; visit(place: string, x: number, y: number): void } }
+interface Spot { label: string | (() => string); x: number; y: number; piece?: unknown; print?: boolean }
+interface Museum { life: Life; game: { x: number; y: number; dir: string; place: string; path: [number, number][]; route(x: number, y: number): void; pose: unknown; night: unknown; world: { spots: Spot[] }; places: Record<string, { start: [number, number] }>; hooks: { panel(name: string): void }; visit(place: string, x: number, y: number): void } }
 declare global { interface Window { museum: Museum } }
 
 const SAVE = {

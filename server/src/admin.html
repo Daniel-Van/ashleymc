@@ -220,7 +220,7 @@
           const image = await send(file);
           const title = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Untitled';
           const order = Math.max(0, ...inGroup(group).map((w) => w.order)) + 1;
-          const work = { id: slug(title, [...draft.works, ...saved.works].map((w) => w.id), 'painting'), title, alt: '', series: group, order, featured: false, year: '', medium: '', size: '', text: '', image, fresh: true };
+          const work = { id: slug(title, [...draft.works, ...saved.works].map((w) => w.id), 'painting'), title, alt: '', series: group, order, featured: false, year: '', medium: '', size: '', print: '', text: '', image, fresh: true };
           draft.works.push(work);
           first ??= work;
         }
@@ -271,6 +271,7 @@
           pick('Group', work.series, groups, (id) => { work.order = Math.max(0, ...inGroup(id).map((w) => w.order)) + 1; work.series = id; place(); }),
           el('div', { className: 'two' }, field('Year', work.year, set('year')), field('Size', work.size, set('size'))),
           field('Materials', work.medium, set('medium')),
+          field('Print shop link', work.print, set('print')),
           field('About it', work.text, set('text'), { long: true }),
           field('What it shows, for blind visitors', work.alt, set('alt')),
           tick('Show on the front page', work.featured, set('featured')))),

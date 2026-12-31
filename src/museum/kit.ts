@@ -1,12 +1,13 @@
 import { pixelText, pixelate, px, random, sheet, textWidth, type Ctx, type Dir } from './art';
 import { LINE, blob, blobs, drawCritter, type Kind } from './critters';
 
+import type { Life } from './life';
 import type { Place } from './wire';
 
 export const T = 16;
 export const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 
-export interface Piece { id: string; title: string; alt: string; series: string; facts: string[]; text: string[]; ratio: number; small: string; full: string; href: string }
+export interface Piece { id: string; title: string; alt: string; series: string; facts: string[]; text: string[]; ratio: number; small: string; full: string; href: string; print?: string }
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }
 
 export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; asleep?: boolean; off: [number, number] }
@@ -34,6 +35,7 @@ export interface Spot {
   reach?: number;
   piece?: Piece;
   pixels?: HTMLCanvasElement;
+  print?: boolean;
   talk?: Talk | (() => Talk);
   href?: string;
   use?(player: Player): void;
@@ -88,7 +90,9 @@ export async function loadPixels(pieces: Piece[], step?: () => void): Promise<Ma
       image.src = p.small;
       try {
         await Promise.race([image.decode(), new Promise((_, fail) => setTimeout(fail, 5000))]);
-        out.set(p.id, pixelate(image, w, h));
+        const art = pixelate(image, w, h);
+        PHOTOS.set(art, image);
+        out.set(p.id, art);
       } catch {
         const [blank, ctx] = sheet(w, h);
         px(ctx, '#afa187', 0, 0, w, h);
@@ -207,21 +211,76 @@ export function drawRug(ctx: Ctx, cx: number, y: number, h: number, wall: string
   for (let v = 10; v < h - 4; v += 16) heart(ctx, c.rugLight, cx, y + v);
 }
 
-export function hang(ctx: Ctx, art: HTMLCanvasElement, cx: number, wallTop: number, lit = true) {
-  const x = Math.round(cx - art.width / 2);
-  const y = Math.round(wallTop + 38 - art.height / 2);
-  ctx.fillStyle = 'rgb(70 30 70 / .22)';
-  ctx.fillRect(x - 2, y + 1, art.width + 6, art.height + 6);
-  px(ctx, LINE, x - 4, y - 3, art.width + 8, art.height + 6);
-  px(ctx, LINE, x - 3, y - 4, art.width + 6, art.height + 8);
-  px(ctx, '#e6bf67', x - 3, y - 3, art.width + 6, art.height + 6);
-  px(ctx, '#f3dd90', x - 3, y - 3, art.width + 6, 1);
-  px(ctx, '#ca9951', x - 3, y + art.height + 2, art.width + 6, 1);
-  px(ctx, LINE, x - 1, y - 1, art.width + 2, art.height + 2);
-  ctx.drawImage(art, x, y);
-  ctx.fillStyle = 'rgb(255 250 210 / .16)';
-  if (lit) for (let i = 0; i < 5; i++) ctx.fillRect(cx - 26 - i * 3, wallTop + WALL * T + i * 5, 52 + i * 6, 5);
-  return [x - 4, y - 4, art.width + 8, art.height + 8] as [number, number, number, number];
+type Rect = [number, number, number, number];
+const PHOTOS = new WeakMap<HTMLCanvasElement, HTMLImageElement>();
+function frameAt(art: HTMLCanvasElement, cx: number, cy: number, wide: number, high: number): Rect {
+  const photo = PHOTOS.get(art);
+  const ratio = photo ? photo.naturalWidth / photo.naturalHeight : art.width / art.height;
+  const h = Math.min(high, wide / ratio);
+  const [w, tall] = [Math.round(h * ratio), Math.round(h)];
+  return [Math.round(cx - w / 2) - 4, Math.round(cy - tall / 2) - 4, w + 8, tall + 8];
+}
+
+function frame(c: Ctx, art: HTMLCanvasElement, [x, y, w, h]: Rect) {
+  c.fillStyle = 'rgb(70 30 70 / .22)'; c.fillRect(x + 2, y + 5, w - 2, h - 2);
+  px(c, LINE, x, y + 1, w, h - 2); px(c, LINE, x + 1, y, w - 2, h);
+  px(c, '#e6bf67', x + 1, y + 1, w - 2, h - 2); px(c, '#f3dd90', x + 1, y + 1, w - 2, 1); px(c, '#ca9951', x + 1, y + h - 2, w - 2, 1);
+  px(c, LINE, x + 3, y + 3, w - 6, h - 6);
+  c.save();
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(PHOTOS.get(art) ?? art, x + 4, y + 4, w - 8, h - 8);
+  c.restore();
+}
+
+const EYE = 38;
+export function hang(c: Ctx, art: HTMLCanvasElement, cx: number, wallTop: number, wide = 62, high = 54, lit = true) {
+  const rect = frameAt(art, cx, wallTop + EYE, wide, high);
+  const [x, y, w, h] = rect;
+  if (!inView(x - 20, y - 12, w + 40, h + 70)) return;
+  if (lit) {
+    c.fillStyle = 'rgb(255 248 215 / .13)';
+    for (let i = 3; i > 0; i--) c.fillRect(x - i * 4, y - 2 - i, w + i * 8, h + 4 + i * 3);
+    for (let i = 0; i < 5; i++) c.fillRect(cx - w / 2 + 6 - i * 3, wallTop + WALL * T + i * 5, w - 12 + i * 6, 5);
+  }
+  frame(c, art, rect);
+}
+
+export function partition(world: World, left: number, foot: number, w: number, h: number, wall: string) {
+  const [image, c] = sheet(w, WALL * T);
+  drawWall(c, 0, 0, w, wall);
+  px(c, LINE, 0, 0, 1, WALL * T); px(c, LINE, w - 1, 0, 1, WALL * T);
+  world.things.push({ y: foot - 1, draw(out) {
+    if (!inView(left, foot - h, w, h + 4)) return;
+    shadow(out, left, foot, w);
+    out.drawImage(image, 0, 0, w, h - 14, left, foot - h, w, h - 14); out.drawImage(image, 0, WALL * T - 14, w, 14, left, foot - 14, w, 14);
+  } });
+  for (let y = Math.ceil((foot - h) / T); y < Math.floor(foot / T); y++) for (let x = Math.round(left / T); x < Math.round((left + w) / T); x++) world.solid[y * world.cols + x] = 1;
+}
+
+interface Show { x: number; top: number; pick(): number; wide?: number; high?: number; y?: number; print?: boolean; easel?: boolean; extra?(c: Ctx, piece: Piece): void; from?: [number, number] }
+export function show(world: World, pieces: Piece[], pixels: Map<string, HTMLCanvasElement>, life: Pick<Life, 'shines'>, { x, top, pick, wide = 62, high = 54, y, print, easel, extra, from = [x, (y ?? top + WALL * T) + 13] }: Show) {
+  if (!pieces.length) return;
+  const n = pieces.length;
+  const now = () => pieces[((pick() % n) + n) % n];
+  const art = () => pixels.get(now().id)!;
+  const hit = () => frameAt(art(), x, top + EYE, wide, high);
+  const foot = y ?? top + WALL * T;
+  const draw = (c: Ctx, t: number) => {
+    if (easel && inView(x - 40, foot - 90, 80, 100)) {
+      shadow(c, x - 18, foot, 36);
+      for (let i = 0; i < 74; i++) for (const d of [-1, 1]) { px(c, LINE, x - 2 + d * (3 + i * 0.22), foot - 74 + i, 4, 1); px(c, '#c48f63', x - 1 + d * (3 + i * 0.22), foot - 74 + i, 2, 1); }
+    }
+    const rect = hit();
+    hang(c, art(), x, top, wide, high, !easel);
+    if (easel) { px(c, LINE, x - 24, rect[1] + rect[3] - 1, 48, 5); px(c, '#dba878', x - 23, rect[1] + rect[3], 46, 3); }
+    if (life.shines(now().id)) shine(c, rect, t + x * 0.013);
+    extra?.(c, now());
+  };
+  if (y === undefined) world.under.push(draw); else world.things.push({ y, draw });
+  world.spots.push({
+    x: from[0], y: from[1], print, label: () => `Look at ${now().title}`,
+    get hit() { return hit(); }, get marker(): [number, number] { return [x, hit()[1] - 4]; }, get piece() { return now(); }, get pixels() { return art(); },
+  });
 }
 
 export function shine(c: Ctx, [x, y, w, h]: [number, number, number, number], t: number) {
@@ -230,12 +289,12 @@ export function shine(c: Ctx, [x, y, w, h]: [number, number, number, number], t:
   c.globalCompositeOperation = 'lighter';
   const pulse = 0.5 + Math.sin(t * 2.4) * 0.5;
   c.save(); c.beginPath(); c.rect(x - 20, y - 20, w + 40, h + 40); c.rect(x + 4, y + 4, w - 8, h - 8); c.clip('evenodd');
-  for (let i = 0; i < 4; i++) { const g = 2 + i * 3 + Math.round(pulse * 2); c.fillStyle = `rgb(255 196 70 / ${0.16 - i * 0.03})`; c.fillRect(x - g, y - g, w + g * 2, h + g * 2); }
+  for (let i = 0; i < 3; i++) { const g = 1 + i * 2 + Math.round(pulse); c.fillStyle = `rgb(255 186 60 / ${0.13 - i * 0.03})`; c.fillRect(x - g, y - g, w + g * 2, h + g * 2); }
   c.restore();
   c.beginPath(); c.rect(x + 1, y + 1, w - 2, h - 2); c.clip();
   const band = ((t * 0.3 + x / 90) % 1) * (w + h) * 2.6 - 30;
-  c.fillStyle = 'rgb(255 250 215 / .4)';
-  for (let v = 0; v < h; v += 2) { c.fillRect(Math.round(x + band - v), y + v, 9, 2); c.fillRect(Math.round(x + band - v + 13), y + v, 3, 2); }
+  c.fillStyle = 'rgb(255 250 215 / .2)';
+  for (let v = 0; v < h; v += 2) { c.fillRect(x + band - v, y + v, 7, 2); }
   c.restore();
   for (let i = 0; i < 7; i++) {
     const k = (t * 0.6 + i * 0.37) % 1;

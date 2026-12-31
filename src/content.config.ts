@@ -21,6 +21,7 @@ export const collections = {
         year: z.coerce.string().optional(),
         medium: z.string().optional(),
         size: z.string().optional(),
+        print: z.url({ protocol: /^https$/ }).optional(),
         standIn: z.object({ artist: z.string(), source: z.url() }).optional(),
       }),
   }),

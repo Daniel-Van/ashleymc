@@ -1,8 +1,8 @@
-import { pixelText, px, sheet, type Ctx, type Dir } from './art';
+import { px, sheet, type Ctx, type Dir } from './art';
 import { craftCorner } from './crafts';
 import { LINE, blob, drawCritter } from './critters';
 import { icon } from './items';
-import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, shadow, sprite, stand, stool, type Spot, type World } from './kit';
+import { CALM, T, WALL, bench, box, downDoor, drawTiles, drawWall, frontDoor, heart, partition, shadow, show, sprite, stand, stool, type MuseumData, type Spot, type World } from './kit';
 import type { Life } from './life';
 import { LOTUS, LOTUS_JAR, SILVER_BOWL, TEMPLE_PRINT, drawGarland, drawKrama } from './lotus';
 import { drawPerson, type Mood, type Who } from './people';
@@ -27,7 +27,7 @@ const STANDS: Record<Place, Stand> = {
   seat: { at: [328, 146], dir: 'down', cut: 36, via: sofa, ask: [328, 174] },
   close: { at: [299, 146], dir: 'right', cut: 36, via: sofa, ask: [298, 174] },
   closer: { at: [322, 146], dir: 'left', cut: 36, via: sofa, ask: [324, 174] },
-  laptop: { at: [112, 200], dir: 'down', cut: 36, via: [[156, AISLE], [156, 200]], ask: [112, 229] },
+  laptop: { at: [112, 200], dir: 'down', cut: 36, via: [[128, AISLE], [128, 200]], ask: [112, 229] },
   corner: { at: [422, 158], dir: 'down', cut: 36, via: [[396, AISLE], [396, 158]], ask: [422, 190] },
   order: { at: [196, 156], dir: 'up', via: [[196, AISLE]], ask: [212, 164] },
   beside: { at: [362, 152], dir: 'left', via: [[362, AISLE]], ask: [370, 166] },
@@ -96,7 +96,7 @@ function counter() {
 
 const LAPTOP = (lid: string) => sprite(24, 16, (c) => { box(c, 2, 0, 20, 14, lid); heart(c, '#fffaf0', 12, 6); px(c, LINE, 0, 13, 24, 3); px(c, '#b9c4d8', 1, 14, 22, 1); });
 
-export function buildCafe(life: Life): World {
+export function buildCafe(life: Life, { pieces }: MuseumData, pixels: Map<string, HTMLCanvasElement>): World {
   const top = WALL * T;
   const [base, ctx] = sheet(COLS * T, ROWS * T);
   const world: World = {
@@ -110,13 +110,16 @@ export function buildCafe(life: Life): World {
   fill(0, 1, WALL, COLS - 2, ROWS - WALL - 1);
   for (const x of [0, (COLS - 1) * T]) { px(ctx, LINE, x, 0, T, ROWS * T); px(ctx, '#f6dea9', x + 2, 0, T - 4, ROWS * T); px(ctx, '#d6b898', x + T - 5, 0, 3, ROWS * T); }
 
-  box(ctx, 22, 8, 194, 38, '#c48f63'); px(ctx, '#3d4a45', 25, 11, 188, 32);
-  pixelText(ctx, 'DRINKS', 62, 15, '#fff4d8'); pixelText(ctx, 'TREATS', 176, 15, '#f9c8d1');
-  ['latte', 'matcha', 'rosematcha', 'boba', 'icedcoffee'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 28 + i * 16, 26, 15, 15));
-  ['croissant', 'cheesecake', 'macaron', 'numansom'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 144 + i * 17, 26, 15, 15));
-  heart(ctx, '#f392a4', 126, 22);
-  drawGarland(ctx, 30, 48, 188, 5);
+  box(ctx, 22, 8, 100, 40, '#c48f63'); px(ctx, '#3d4a45', 25, 11, 94, 34);
+  ['latte', 'matcha', 'rosematcha', 'boba', 'icedcoffee'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 31 + i * 17, 12, 15, 15));
+  ['croissant', 'cheesecake', 'macaron', 'numansom'].forEach((id, i) => ctx.drawImage(icon(id), 0, 0, 17, 17, 31 + i * 17, 28, 15, 15));
+  heart(ctx, '#f392a4', 106, 35);
+  drawGarland(ctx, 26, 50, 92, 3);
   ctx.drawImage(TEMPLE_PRINT, 219, 12);
+
+  const art = (k: number, x: number, top: number, wide: number, high: number, y?: number, from?: [number, number]) => show(world, pieces, pixels, life, { x, top, wide, high, y, from, pick: () => life.s.day * 4 + k });
+  art(0, 170, -4, 78, 54, undefined, [214, 156]); art(1, 610, -4, 92, 54);
+  for (const [k, x, foot] of [[2, 178, 240], [3, 304, 250]] as const) { partition(world, x - 39, foot, 78, 68, 'green'); art(k, x, foot - 72, 60, 46, foot, k === 2 ? [160, 266] : undefined); }
 
   const [gx, gy, gw, gh] = GLASS;
   const people = new Map(PEOPLE.map((who) => [who, new Walker()]));
@@ -207,7 +210,7 @@ export function buildCafe(life: Life): World {
   fill(1, 4, 16, 1, 1);
   seat('Sit down', 44, 266, 273, [44, 286]); seat('Sit down', 100, 266, 273, [100, 286]);
   world.things.push(bench(150, 252, '#8c2f50')); fill(1, 9, 15, 4, 1);
-  seat('Sit on the sofa', 164, 249, 253, [164, 266]); seat('Sit on the sofa', 186, 249, 253, [186, 266]);
+  seat('Sit on the sofa', 186, 249, 253, [190, 266]);
 
   for (const [x, y] of [[27, 200], [452, 290], [27, 300]] as const) { world.things.push(stand(x, y, LOTUS_JAR, 22)); fill(1, Math.floor((x - 6) / T), Math.floor((y - 6) / T), 1, 1); }
 

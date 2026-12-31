@@ -1,7 +1,7 @@
 import { gardenTree, px, random, sheet, type Ctx } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
 import { icon } from './items';
-import { T, bench, box, heart, inView, shadow, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
+import { T, bench, box, heart, inView, shadow, show, sign, sprite, stand, upDoor, type Door, type MuseumData, type Player, type World } from './kit';
 import { drawFlag } from './flag';
 import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
@@ -88,7 +88,7 @@ function drawCafe(ctx: Ctx, x: number, foot: number) {
   }
 }
 
-export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: number }): World {
+export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElement>, life: Life, walker: { x: number; y: number }): World {
   const wide = COLS * T;
   const mid = MID;
   const foot = 11 * T;
@@ -344,6 +344,10 @@ export function buildYard(data: MuseumData, life: Life, walker: { x: number; y: 
   const [poleX, poleY] = [17.2 * T, 14.8 * T];
   world.things.push({ y: poleY, draw(c, t) { drawFlag(c, poleX, poleY, t); } });
   block(17, 14);
+
+  const easel = [MID + 5 * T, 18.8 * T];
+  show(world, data.pieces, pixels, life, { x: easel[0], top: easel[1] - 84, y: easel[1], wide: 52, high: 50, easel: true, pick: () => life.s.day });
+  block(easel[0] / T - 1, easel[1] / T - 0.8, 2, 0.6);
 
   const seat = [37.2 * T, 21.4 * T];
   world.things.push(bench(seat[0] - 24, seat[1], '#9aca99'));

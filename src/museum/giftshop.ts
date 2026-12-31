@@ -3,7 +3,7 @@ import { LINE, blob, blobs, drawCritter } from './critters';
 import { GIFTS, RARE, PRINT_PRICE, STICKERS, STICKER_PRICE, giftById } from './gifts';
 import { icon } from './items';
 import {
-  CALM, T, WALL, bench, box, downDoor, drawDoorway, drawFloor, drawLintel, drawOpening, drawRug, drawStrip, drawTiles, drawWall, drawWindow, frontDoor, hang, heart, plant, shadow, sign, sprite, stand, stool, upDoor,
+  CALM, T, WALL, bench, box, downDoor, drawDoorway, drawFloor, drawLintel, drawOpening, drawRug, drawStrip, drawTiles, drawWall, frontDoor, heart, partition, plant, shadow, show, sign, sprite, stand, stool, upDoor,
   type MuseumData, type Player, type World,
 } from './kit';
 import { DRESSES, short, type Life } from './life';
@@ -176,9 +176,15 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   };
   const pot = (x: number, y: number, color: string) => { world.things.push(plant(x, y, color)); fill(1, x - 6, y - 12, 12, 10); };
 
+  const display = (x: number, top: number, i: number, y?: number, easel = false) => show(world, data.pieces, pixels, life, {
+    x, top, y, easel, print: true, high: 48, wide: easel ? 52 : 58, pick: () => i,
+    extra: (out, { id }) => priceTag(out, String(PRINT_PRICE), x, top + 68, life.s.prints.includes(id)),
+  });
+  const accent = (x: number, top: number, i: number, wide = 72) => show(world, data.pieces, pixels, life, { x, top, wide, print: true, pick: () => -1 - i });
+
   // Hall
   drawRug(ctx, mid, hall.y + 58, edge - hall.y - 58, 'lilac');
-  const round = hall.y + 176;
+  const round = hall.y + 232;
   for (const [r, color] of [[66, '#efc04a'], [64, '#f392a4'], [57, '#fbd0d6'], [54, '#f392a4'], [34, '#fbd0d6']] as const) blob(ctx, mid, round, r, Math.round(r * 0.55), color);
   for (let i = 0; i < 12; i++) heart(ctx, '#fffaf0', Math.round(mid + Math.cos((i / 12) * Math.PI * 2) * 44), Math.round(round + Math.sin((i / 12) * Math.PI * 2) * 24) - 2);
   ctx.drawImage(icon('ribbon'), mid - 25, round - 25, 51, 51);
@@ -226,9 +232,16 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
     });
     world.glow.push({ x, y: hall.wallTop + 20, r: 80, on: () => true });
   }
-  for (const [x, y] of [[mid - 118, hall.y + 100], [mid + 118, hall.y + 100], [mid - 118, hall.y + 244], [mid + 118, hall.y + 244]]) { world.things.push(stand(x, y, COLUMN)); fill(1, x - 8, y - 12, 16, 10); }
-  sit(mid - 118, hall.y + 146, '#b48ad8'); sit(mid + 118, hall.y + 146, '#b48ad8');
-  pot(hall.x + 14, edge - 6, '#f392a4'); pot(hall.x + hall.w - 14, edge - 6, '#f392a4');
+  const wing = (left: number, first: number) => {
+    const [w, foot] = [136, FRONT * T + WALL * T];
+    partition(world, left, foot, w, WALL * T, 'stone');
+    [34, 102].forEach((at, i) => display(left + at, foot - WALL * T, first + i, foot));
+    const end = left < mid ? left + w + 6 : left - 6;
+    world.things.push(stand(end, foot + 2, COLUMN));
+    fill(1, end - 8, foot - 4 * T, 16, 4 * T);
+  };
+  wing(hall.x, 0); wing(hall.x + hall.w - 136, 2);
+  for (const [x, i] of [[hall.x + 34, 4], [hall.x + hall.w - 34, 5]]) { display(x, edge - 92, i, edge - 14, true); fill(1, x - 14, edge - 28, 28, 12); }
 
   const cart = [mid - 62, edge - 34];
   const free = gift('balloon');
@@ -250,25 +263,27 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   sell(free, cart[0], cart[1]);
 
   // Hair
-  drawWindow(ctx, hair.x + 104, hair.wallTop + 16);
+  accent(hair.x + 119, hair.wallTop, 0);
   mirror(hair.x + 50, hair.wallTop + 40, 15, 18, hair.y); mirror(hair.x + 188, hair.wallTop + 40, 15, 18, hair.y);
   table(hair.x + 66, hair.y + 64, 'BOWS', ['ribbon', 'bluebow', 'daisy'].map(gift), '#e0708d', '#f9b7c1');
   table(hair.x + 178, hair.y + 64, 'CROWNS', ['halo', 'crown'].map(gift), '#c98232', '#f7dc8f');
 
   // Jewelry
-  for (const x of [38, 120, 202]) {
+  accent(jewels.cx, jewels.wallTop, 1);
+  for (const x of [38, 202]) {
     const [cx, y] = [jewels.x + x, jewels.wallTop + 20];
     box(ctx, cx - 20, y, 40, 44, '#4b4a80'); px(ctx, '#efc04a', cx - 19, y + 1, 38, 2); px(ctx, '#64639f', cx - 16, y + 6, 32, 34);
-    ctx.drawImage(icon(x === 38 ? 'beads' : x === 120 ? 'locket' : 'bangle'), cx - 13, y + 10, 26, 26);
+    ctx.drawImage(icon(x === 38 ? 'beads' : 'bangle'), cx - 13, y + 10, 26, 26);
   }
   table(jewels.cx, jewels.y + 48, 'EARRINGS', slot('ears'), '#6f7fc4', '#b3c6f5');
   table(jewels.cx - 60, jewels.y + 112, 'NECKLACES', slot('neck'), '#4f9a76', '#b1dc9d');
   table(jewels.cx + 60, jewels.y + 112, 'BRACELETS', slot('wrist'), '#e0708d', '#f9b7c1');
 
   // Frogs
+  accent(frogs.x + 50, frogs.wallTop, 2);
   for (const [y, from] of [[34, 0], [66, 1]] as const) {
-    px(ctx, LINE, frogs.x + 24, frogs.wallTop + y, 192, 6); px(ctx, '#c48f63', frogs.x + 25, frogs.wallTop + y + 1, 190, 4); px(ctx, '#dba878', frogs.x + 25, frogs.wallTop + y + 1, 190, 1);
-    for (let i = 0; i < 6; i++) { ctx.save(); ctx.translate(frogs.x + 42 + i * 31, frogs.wallTop + y + 1); drawCritter(ctx, (i + from) % 4 === 3 ? 'duck' : 'frog', 0, 0, 'down', 0, 0, (i + from) % 3 === 0); ctx.restore(); }
+    px(ctx, LINE, frogs.x + 100, frogs.wallTop + y, 132, 6); px(ctx, '#c48f63', frogs.x + 101, frogs.wallTop + y + 1, 130, 4); px(ctx, '#dba878', frogs.x + 101, frogs.wallTop + y + 1, 130, 1);
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(frogs.x + 118 + i * 31, frogs.wallTop + y + 1); drawCritter(ctx, (i + from) % 4 === 3 ? 'duck' : 'frog', 0, 0, 'down', 0, 0, (i + from) % 3 === 0); ctx.restore(); }
   }
   table(frogs.x + 62, frogs.y + 64, 'FROGS', slot('frog'), '#4f9a76', '#b1dc9d');
   table(frogs.x + 178, frogs.y + 64, 'KEYCHAINS', slot('charm'), '#c98232', '#f7dc8f');
@@ -278,27 +293,16 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   });
 
   // Stickers
-  STICKERS.forEach(({ id }, i) => { ctx.save(); ctx.translate(stickers.x + 48 + i * 34, stickers.wallTop + 38 + (i % 2) * 8); ctx.rotate((i % 2 ? 1 : -1) * 0.12); ctx.drawImage(icon(`sticker-${id}`), -16, -16, 34, 34); ctx.restore(); });
+  STICKERS.forEach(({ id }, i) => { ctx.save(); ctx.translate(stickers.x + [18, 42, 66, 174, 198, 222][i % 6], stickers.wallTop + 34 + (i % 2) * 12); ctx.rotate((i % 2 ? 1 : -1) * 0.12); ctx.drawImage(icon(`sticker-${id}`), -12, -12, 25, 25); ctx.restore(); });
+  accent(stickers.cx, stickers.wallTop, 3);
   table(stickers.cx, stickers.y + 60, 'STICKERS', papers, '#e0708d', '#f9b7c1');
   blob(ctx, stickers.cx, stickers.y + 104, 76, 17, '#8dbc8e'); blob(ctx, stickers.cx, stickers.y + 104, 72, 14, '#b2d7a7');
   world.things.push(stool(stickers.cx - 40, stickers.y + 110), stool(stickers.cx + 40, stickers.y + 110)); fill(1, stickers.cx - 46, stickers.y + 98, 12, 10); fill(1, stickers.cx + 34, stickers.y + 98, 12, 10);
   pot(stickers.x + 14, stickers.y + stickers.h - 6, '#8d9cd6'); pot(stickers.x + stickers.w - 14, stickers.y + stickers.h - 6, '#8d9cd6');
 
   // Prints
-  let along = gallery.x + 14;
-  for (const piece of data.pieces) {
-    const art = pixels.get(piece.id);
-    if (!art || along + art.width + 14 > gallery.x + gallery.w) continue;
-    const x = Math.round(along + art.width / 2);
-    along += art.width + 26;
-    const hit = hang(ctx, art, x, gallery.wallTop + 2);
-    const mine = () => life.s.prints.includes(piece.id);
-    world.under.push((out) => priceTag(out, String(PRINT_PRICE), x, gallery.wallTop + 68, mine()));
-    world.spots.push({
-      x, y: gallery.y + 13, hit, marker: [x, hit[1] + 2], reach: 24, label: () => (mine() ? `Print of ${piece.title} is yours` : `Buy a print of ${piece.title}, ${PRINT_PRICE}`),
-      use: (p) => (mine() ? play('soft') : get(p, { name: `Print of ${piece.title}`, price: PRINT_PRICE, buy: () => life.buyPrint(piece.id), art: 'frame' }, x, gallery.wallTop + 40)),
-    });
-  }
+  const across = 6;
+  for (let i = 0; i < across; i++) display(gallery.x + (gallery.w * (i + 0.5)) / across, gallery.wallTop, 6 + i);
   for (const x of [120, 240, 360]) sit(gallery.x + x, gallery.y + 60, x === 240 ? '#8d9cd6' : '#f392a4');
   pot(gallery.x + 14, gallery.y + gallery.h - 6, '#efc269'); pot(gallery.x + gallery.w - 14, gallery.y + gallery.h - 6, '#efc269');
 
@@ -307,6 +311,7 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   blob(ctx, moon, magic.wallTop + 36, 17, 17, '#fff1ab'); blob(ctx, moon + 8, magic.wallTop + 31, 14, 14, '#7a80be');
   const stars = Array.from({ length: 26 }, (_, i): [number, number] => [magic.x + 12 + ((i * 73) % (magic.w - 24)), magic.wallTop + 14 + ((i * 29) % 46)]);
   world.under.push((out, t) => stars.forEach(([x, y], i) => { const s = CALM.matches ? 1 : Math.round(1 + Math.sin(t * 2 + i * 1.7)); px(out, '#fff1ab', x - s, y, s * 2 + 1, 1); px(out, '#fff1ab', x, y - s, 1, s * 2 + 1); }));
+  accent(magic.x + 104, magic.wallTop, 4); accent(magic.x + 226, magic.wallTop, 5);
   const spell = magic.x + magic.w / 2;
   for (const [r, color] of [[84, '#efc04a'], [82, '#6b5fb0'], [70, '#efc04a'], [69, '#7d72c2']] as const) blob(ctx, spell, magic.y + 66, r, Math.round(r * 0.36), color);
   table(spell, magic.y + 62, 'MAGIC', slot('magic', 'back'), '#8f68b5', '#d9c2f0');
@@ -327,7 +332,7 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
   for (const [cx, top, bottom, text] of [[HALL - 1, MIDDLE, FRONT, 'HAIR'], [RIGHT - 1, MIDDLE, FRONT, 'FROGS'], [HALL - 1, FRONT, ROWS - 1, 'JEWELRY'], [RIGHT - 1, FRONT, ROWS - 1, 'STICKERS']] as const) {
     drawOpening(ctx, cx, top, bottom);
     fill(0, cx * T, (top + WALL) * T, T, 3 * T);
-    world.over.push((out) => sign(out, text, cx * T + 8, (top + WALL) * T - 50));
+    world.over.push((out) => sign(out, text, cx * T + 8, (top + WALL) * T - (top === FRONT ? 90 : 50)));
   }
 
   frontDoor(world, ctx, '#b48ad8', '#d9c2f0');

@@ -59,7 +59,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       <p class="facts"></p>
       <div class="words"></div>
       <div class="today"><span></span><i aria-hidden="true"><b></b></i></div>
-      <div class="ways"><button type="button" class="back">Keep walking</button><a>See its page</a></div>
+      <div class="ways"><button type="button" class="back">Keep walking</button><button type="button" class="buy" hidden></button><a class="order" hidden>Order a real print</a><a class="more">See its page</a></div>
     </div>
   </dialog>
   <Crate />
@@ -72,7 +72,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import type { Dir } from '../museum/art';
   import type { Ask, Line, Spot } from '../museum/kit';
   import type { Emote } from '../museum/wire';
-  import { STICKERS } from '../museum/gifts';
+  import { PRINT_PRICE, STICKERS } from '../museum/gifts';
   import { iconUrl } from '../museum/items';
   import { playEntrance } from '../museum/entrance';
   import { short } from '../museum/life';
@@ -379,6 +379,22 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     }
   }
 
+  const buy = dialog.querySelector<HTMLButtonElement>('.buy')!;
+  const order = dialog.querySelector<HTMLAnchorElement>('.order')!;
+  const priced = () => {
+    const mine = life.s.prints.includes(buy.value);
+    buy.disabled = mine;
+    buy.textContent = mine ? 'Print is yours' : `Buy a print, ${PRINT_PRICE}`;
+  };
+  buy.addEventListener('click', () => {
+    const { coins } = life.s;
+    if (!life.buyPrint(buy.value)) { play('no'); buy.textContent = `${short(PRINT_PRICE - coins)} more coins to go`; return; }
+    play('secret');
+    track('museum_print_bought', { item: openPiece });
+    priced();
+  });
+  order.addEventListener('click', () => track('print_order_opened', { item: openPiece }));
+
   async function showPiece(spot: Spot) {
     const piece = spot.piece!;
     const mine = ++run;
@@ -398,7 +414,12 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     $('#piece-title').textContent = piece.title;
     dialog.querySelector('.facts')!.textContent = piece.facts.join(', ');
     dialog.querySelector('.words')!.replaceChildren(...piece.text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
-    dialog.querySelector<HTMLAnchorElement>('.ways a')!.href = piece.href;
+    dialog.querySelector<HTMLAnchorElement>('.more')!.href = piece.href;
+    order.hidden = !piece.print;
+    if (piece.print) order.href = piece.print;
+    buy.hidden = !spot.print;
+    buy.value = piece.id;
+    priced();
     stage.style.setProperty('--ratio', String(piece.ratio));
     photo.alt = piece.alt;
     photo.style.opacity = '0';
@@ -770,6 +791,9 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .ways[inert] { opacity: 0; }
   .ways > * { min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 600 1rem var(--text); text-decoration: underline 1px; text-underline-offset: .3em; cursor: pointer; }
   .ways > :hover { text-decoration-thickness: 2px; }
+  .ways > [hidden] { display: none; }
+  .ways > .buy { order: -1; margin: .5rem 40% .25rem 0; white-space: nowrap; padding: 0 1.1rem; border-radius: .6rem; background: #ffd95a; color: #2c1626; text-decoration: none; }
+  .ways > :disabled { opacity: .75; text-decoration: none; cursor: default; }
   .piece:focus { outline: none; }
   .piece :focus-visible { outline-color: #ffd95a; }
   @media (max-width: 52rem), (max-height: 34rem) {

@@ -15,7 +15,7 @@ export async function getStaticPaths() {
 
 interface Props { work: Work; prev: Work; next: Work }
 const { work, prev, next } = Astro.props;
-const { title, image, alt, year, medium, size, standIn } = work.data;
+const { title, image, alt, year, medium, size, standIn, print } = work.data;
 const { Content } = await render(work);
 const series = seriesOf(work);
 const share = await getImage({ src: image, width: 1200, format: 'jpg' });
@@ -40,6 +40,7 @@ const facts = [year, medium, size].filter(Boolean);
       {facts.length > 0 && <ul>{facts.map((f) => <li>{f}</li>)}</ul>}
       <div class="words"><Content /></div>
       <div class="links">
+        {print && !standIn && <a href={print}>Order a print</a>}
         <a href={link(`/museum/?at=${work.id}`)}>Find it in the house</a>
         <a href={link(`/work/#${series.id}`)}>More from {series.title}</a>
         {standIn && <a href={standIn.source}>Stand-in from the Cleveland Museum of Art</a>}
