@@ -9,17 +9,26 @@ let hiss: AudioBuffer;
 let on = true;
 try { on = localStorage.getItem(KEY) !== 'off'; } catch { /* private browsing */ }
 
+// Without this an iPhone on silent plays nothing.
+function overSilent() {
+  const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
+  if (audioSession) audioSession.type = on ? 'playback' : 'ambient';
+}
+
 export const soundOn = () => on;
 export function setSound(next: boolean) {
   on = next;
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private browsing */ }
   if (audio) out.gain.value = on ? 0.5 : 0;
+  overSilent();
   if (!on) stopPiano();
 }
 
 export function wake() {
   if (!audio) {
+    overSilent();
     try { audio = new AudioContext(); } catch { return; }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else wake(); });
     out = audio.createGain();
     out.gain.value = on ? 0.5 : 0;
     out.connect(audio.destination);
@@ -27,7 +36,8 @@ export function wake() {
     const data = hiss.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (audio.state === 'suspended') audio.resume();
+  // An iPhone calls it interrupted, not suspended.
+  if (audio.state !== 'running') audio.resume().catch(() => {});
 }
 
 function note(freq: number, at = 0, long = 0.12, loud = 0.16, shape: OscillatorType = 'triangle', slide = 1, to = out) {

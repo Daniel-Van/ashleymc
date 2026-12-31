@@ -180,7 +180,8 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   document.body.classList.toggle('scene', greeting);
   for (const el of [bar, $('.day'), $('.sound')]) el.hidden = false;
   buildSoundButton();
-  for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true });
+  // A finger only counts as a tap once it lifts.
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, wake, { capture: true });
 
   game.render();
   part = 1;
