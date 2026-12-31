@@ -2,18 +2,20 @@ import { pixelText, px, textWidth, type Ctx, type Dir } from './art';
 import { LINE, blobs, drawArtist, drawCritter } from './critters';
 import { FRIENDS, HUG, OFF, meeting, type Act } from './meet';
 import { CLOTHES, FROG_LAG, HIDING, LEAP, drawHiding } from './hamper';
-import { Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
+import { ALONE, Crowd, HOP, LEASH, SWING, followPet, newPet, type Body, type Said, type Swing } from './crowd';
 import { buildFarm } from './farmyard';
 import type { Chore } from './garden';
 import { goldWorth } from './farm';
 import { buildDock } from './dock';
 import { buildCafe } from './cafe';
+import { buildGallery } from './gallery';
 import { buildGiftShop } from './giftshop';
 import { buildHome } from './home';
 import { icon } from './items';
 import { T, loadPixels, view, type Door, type MuseumData, type Panel, type Player, type Pose, type Spot, type Thing, type World } from './kit';
 import { DRESSES, DRINKS, ITEMS, KEY, Life, short } from './life';
 import { Link } from './link';
+import { gap, sidesOf, type Sides } from './reach';
 import { cafeMusic, play } from './sound';
 import { EMOTES, drawFrogWear, drawWear } from './wear';
 import type { Emote, Place, Stance, Style } from './wire';
@@ -23,6 +25,7 @@ import { buildYard } from './yard';
 const SPEED = 98;
 const REACH = 27;
 const HEIGHT = 16;
+const EXACT = 9;
 const RIBBIT = 'ribbit';
 const SLEEPY = 23 * 60;
 const PASS_OUT = 26 * 60;
@@ -62,7 +65,7 @@ export interface Hooks {
   day?(): void;
   did?(what: string): void;
   company?(others: number, live: boolean): void;
-  away?(coins: number): void;
+  away?(coins: number, from: string): void;
   flight?(flying: boolean): void;
   loaded?(part: number): void;
   friends?(): void;
@@ -128,6 +131,7 @@ class Game implements Player {
   private big = 0;
   private typed = '';
   private taps: number[] = [];
+  private sides = new Map<Spot, Sides>();
   places: Partial<Record<Place, World>> = {};
   private pointer: { x: number; y: number; since: number; chore: boolean; moved: boolean } | null = null;
   holding = false;
@@ -177,9 +181,9 @@ class Game implements Player {
     const loop = (now: number) => {
       const gone = (now - this.last) / 1000;
       const dt = Math.min(0.05, gone);
-      if (gone > 5) this.catchUp(gone);
+      if (gone > 5) this.catchUp(Math.min(gone, this.life.idle));
       if (now - this.aged > 200) { this.aged = now; this.life.tickShared(now); }
-      if (this.hooks.day) this.life.farm.tick(dt);
+      if (this.hooks.day) { const real = gone > 5 ? 0 : gone; this.life.farm.tick(real); this.life.collect(real); }
       this.last = now;
       this.time += dt;
       if (!this.paused && !this.meet) this.life.tick(dt);
@@ -200,9 +204,11 @@ class Game implements Player {
   }
 
   catchUp(seconds: number) {
-    const coins = this.life.farm.away(seconds);
-    if (coins > 0) this.life.changed();
-    if (seconds > 60 && coins > 0) this.hooks.away?.(coins);
+    const frogs = this.life.farm.away(seconds);
+    const prints = this.life.away(seconds);
+    const coins = frogs + prints;
+    this.life.changed();
+    if (seconds > 60 && coins > 0) this.hooks.away?.(coins, [prints > 0 && 'prints', frogs > 0 && 'frogs'].filter(Boolean).join(' and '));
   }
 
   // From eleven she yawns, and at two in the morning she drops where she stands and wakes up in bed.
@@ -230,6 +236,7 @@ class Game implements Player {
 
   private setWorld(world: World) {
     this.world = world;
+    this.sides.clear();
     this.life.onFarm = world.name === 'farm';
     this.life.inCafe = world.name === 'cafe';
     cafeMusic(this.life.inCafe);
@@ -430,7 +437,9 @@ class Game implements Player {
     if (taken) this.tell('Taken');
     return taken;
   }
-  rest(pose: Pose) { if (this.taken(pose)) return; this.setPose(pose); if (this.near(pose.x, pose.y, 60)) this.life.secret('together'); this.hooks.did?.(this.place === 'inside' ? 'rest' : 'rest_outside'); }
+  // She gets up on the side she got in from.
+  private from(pose: Pose): Pose { return this.lands(this.x, this.y) && Math.hypot(this.x - pose.x, this.y - pose.y) < 70 ? { ...pose, off: [this.x, this.y] } : pose; }
+  rest(pose: Pose) { if (this.taken(pose)) return; this.setPose(this.from(pose)); if (this.near(pose.x, pose.y, 60)) this.life.secret('together'); this.hooks.did?.(this.place === 'inside' ? 'rest' : 'rest_outside'); }
   hide(pose: Pose) {
     if (this.taken(pose)) return;
     this.setPose(pose);
@@ -451,7 +460,7 @@ class Game implements Player {
     if (!this.leapt) { this.burst('cloth', this.x, this.y - 42, 11); this.burst('heart', this.x, this.y - 54, 3); play('page'); play('soft'); this.callFrog(-17, 6); }
     this.leapt += dt;
   }
-  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(pose); this.night = { t: calm.matches ? 0 : -2.6, slept: false }; play('soft'); }
+  sleep(pose: Pose) { if (this.taken(pose) || !this.life.sleepy) return; this.setPose(this.from(pose)); this.night = { t: calm.matches ? 0 : -2.6, slept: false }; play('soft'); }
   panel(name: Panel) { this.hooks.panel?.(name); }
   tell(text: string) { this.hooks.tell?.(text); }
   pop(item: string, from: [number, number]) { this.pops.push({ item, from, t: 0 }); }
@@ -656,6 +665,12 @@ class Game implements Player {
 
   goTo(spot: Spot) {
     if (this.pose) this.setPose(null);
+    if (!spot.piece && this.sidesFor(spot).ring.has(this.tile)) {
+      this.path = [];
+      const [hx, , hw] = spot.hit;
+      this.dir = this.x < hx ? 'right' : this.x > hx + hw ? 'left' : spot.marker[1] > this.y ? 'down' : 'up';
+      return this.use(spot);
+    }
     this.route(spot.x, spot.y);
     this.goal = spot;
     if (!this.path.length) this.arrive();
@@ -866,7 +881,7 @@ class Game implements Player {
   private stance(): Stance {
     const tenth = (v: number) => Math.round(v * 10) / 10;
     const { pose } = this;
-    if (this.place === 'farm') return { place: 'farm', x: 100, y: 100, z: 0, dir: 'down', walking: false, cut: 0, asleep: false, flying: false };
+    if (ALONE.includes(this.place)) return { place: 'farm', x: 100, y: 100, z: 0, dir: 'down', walking: false, cut: 0, asleep: false, flying: false };
     return {
       place: this.place, x: tenth(this.x), y: tenth(this.y), z: tenth(pose?.z ?? 0), dir: this.dir,
       walking: this.walking || Boolean(this.passage), cut: pose?.cut ?? 0, asleep: Boolean(pose?.asleep), flying: this.flying,
@@ -938,6 +953,30 @@ class Game implements Player {
     link.begin(this.style, this.stance());
   }
 
+  private sidesFor(spot: Spot) {
+    if (!this.sides.has(spot)) this.sides.set(spot, sidesOf(this.world, spot));
+    return this.sides.get(spot)!;
+  }
+  private get tile() { return Math.floor((this.y - 2) / T) * this.world.cols + Math.floor(this.x / T); }
+
+  // Her exact spot wins, then what she is facing, then the closest spot, then anything she is standing next to.
+  private within(): Spot | null {
+    const { cols } = this.world;
+    const [fx, fy] = AHEAD[this.dir];
+    const ahead = [9, 16].map((far) => Math.floor((this.y - 2 + fy * far) / T) * cols + Math.floor((this.x + fx * far) / T));
+    let best: Spot | null = null;
+    let least = [9, 0];
+    for (const spot of this.world.spots) {
+      if (spot.off?.()) continue;
+      const far = Math.hypot(spot.x - this.x, (spot.y - this.y) * 1.1);
+      const { body, ring } = this.sidesFor(spot);
+      const beside = ring.has(this.tile);
+      const rank = far < EXACT ? [0, far] : beside && ahead.some((at) => body.has(at)) ? [1, far] : far < (spot.reach ?? 24) ? [2, far] : beside ? [3, body.size ? Math.min(...[...body].map((at) => gap(at, cols, this.x, this.y - 2))) + far / 1000 : far] : null;
+      if (rank && (rank[0] < least[0] || (rank[0] === least[0] && rank[1] < least[1]))) { least = rank; best = spot; }
+    }
+    return best;
+  }
+
   private lookAround(): Offer | null {
     if (this.flying) return { label: 'Land', marker: [this.x, -99], run: () => this.toggleFlight() };
     if (this.leaping) return null;
@@ -952,14 +991,8 @@ class Game implements Player {
       const [x, y] = this.middle(cell);
       return { label: job.label, marker: [x, y], cell, kind: job.kind, run: () => this.toil(cell) };
     }
-    let near: Spot | null = null;
-    let least = Infinity;
-    for (const spot of this.world.spots) {
-      const dist = Math.hypot(spot.x - this.x, (spot.y - this.y) * 1.1);
-      if (spot.off?.()) continue;
-      if (dist < (spot.reach ?? 24) && dist < least) { least = dist; near = spot; }
-    }
-    if (near) { const spot = near; return { label: typeof spot.label === 'string' ? spot.label : spot.label(), marker: spot.marker, run: () => this.use(spot) }; }
+    const near = this.within();
+    if (near) return { label: typeof near.label === 'string' ? near.label : near.label(), marker: near.marker, run: () => this.use(near) };
     const held = ITEMS[this.life.s.held];
     if (held.kind === 'food') return { label: `${(DRINKS as readonly string[]).includes(this.life.s.held) ? 'Drink' : 'Eat'} ${held.name.toLowerCase()}`, marker: [this.x, -99], run: () => this.eat() };
     return null;
@@ -975,7 +1008,7 @@ class Game implements Player {
     const h = this.canvas.height / this.scale;
     const along = (at: number, view: number, size: number) =>
       size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2));
-    return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'dock' ? 80 : outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
+    return [along(this.x, w, this.world.cols * T), along(this.y - (this.world.name === 'dock' || this.world.name === 'gallery' ? 80 : outdoors(this.world.name) ? 48 : 20), h, this.world.rows * T)];
   }
 
   private snap = (v: number) => Math.round(v * this.scale) / this.scale;
@@ -998,7 +1031,7 @@ class Game implements Player {
     const [cx, cy] = this.camera();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    px(ctx, outdoors(world.name) ? '#9dca86' : world.name === 'shop' ? '#b48ad8' : world.name === 'cafe' ? '#c9566f' : world.name === 'dock' ? '#8c5a4a' : '#71a677', 0, 0, canvas.width, canvas.height);
+    px(ctx, outdoors(world.name) ? '#9dca86' : world.name === 'shop' ? '#b48ad8' : world.name === 'cafe' ? '#c9566f' : world.name === 'dock' ? '#8c5a4a' : world.name === 'gallery' ? '#b5304c' : '#71a677', 0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, Math.round(-cx * scale), Math.round(-cy * scale));
     Object.assign(view, { x: cx, y: cy, w: canvas.width / scale + 1, h: canvas.height / scale + 1 });
     ctx.drawImage(world.base, 0, 0);
@@ -1213,16 +1246,17 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   const garden = buildYard(data, pixels, life, walker);
   const shop = buildGiftShop(data, pixels, life);
   const farm = buildFarm(life, walker);
+  const gallery = buildGallery(data, pixels, life);
   const cafe = buildCafe(life, data, pixels);
   const { world: dock, spin } = buildDock(data, pixels, life, hooks);
   const wanted = inside.spots.find((s) => s.piece?.id === at);
   const game = new Game(canvas, wanted ? inside : garden, life, hooks, 1, wanted && [wanted.x, wanted.y]);
   Object.defineProperties(walker, { x: { get: () => game.at.x }, y: { get: () => game.at.y } });
-  game.places = { garden, inside, shop, farm, cafe, dock };
+  game.places = { garden, inside, shop, farm, cafe, dock, gallery };
   const greeting = !wanted && game.introduce();
   life.gave = (item, at) => { game.burst('heart', at[0], at[1], 8); game.burst('spark', at[0], at[1], 8); play('pick'); game.hooks.did?.(`gave_${item}`); };
   life.farm.worked = (role, cells) => game.place === 'farm' && role !== 'sell' && cells.slice(0, 4).forEach((cell) => game.puff(role, cell));
-  const slept = (Date.now() - life.s.at) / 1000;
+  const slept = life.idle;
   const begin = () => {
     if (live) game.join(live, !wanted && !greeting);
     game.start();
@@ -1232,6 +1266,6 @@ export async function startMuseum(canvas: HTMLCanvasElement, hooks: Hooks, at: s
   addEventListener('pagehide', () => life.save());
   addEventListener('storage', (e) => e.key === KEY && life.reload());
   addEventListener('pageshow', (e) => e.persisted && life.reload());
-  const trips = () => [garden, farm, shop, dock, cafe, inside].flatMap((world) => world.zones.map(({ title, icon: art = 'frame', x, y, w, h }) => ({ title, art, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
+  const trips = () => [garden, gallery, farm, shop, dock, cafe, inside].flatMap((world) => world.zones.map(({ title, icon: art = 'frame', x, y, w, h }) => ({ title, art, go: () => game.visit(world.name, x + w / 2, y + Math.min(h - 10, h * 0.62)) })));
   return { game, life, spin, begin, trips, greeting, pieces: data.pieces };
 }

@@ -33,7 +33,7 @@ test('buy and sell at the shop', async ({ play }) => {
 });
 
 test('train frogs three at a time and unlock a crop', async ({ play }) => {
-  await play.open({ coins: 1e7 });
+  await play.open({ coins: 1e7, farm: { rank: 20 } });
   await play.panel('farm');
   await play.tab('Frogs');
   await play.tab('× 3');
@@ -63,5 +63,5 @@ test('a month away pays what the jar holds', async ({ play }) => {
   await play.open({ coins: 50, at: Date.now() - 30 * 864e5, farm: { plots: {}, lots: [0, 1, 2, 3], crew: { dig: 9, water: 9, plant: 9, pick: 9, sell: 9 }, seed: 'carrot', crate: {}, picked: 0, rank: 0, order: null, crops: { carrot: 5, tulip: 1, strawberry: 1 } } });
   const { coins } = await play.save();
   expect(coins).toBeGreaterThan(50);
-  expect(coins).toBeLessThanOrEqual(1150);
+  expect(coins).toBeLessThanOrEqual(2050);
 });

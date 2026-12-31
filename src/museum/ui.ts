@@ -1,19 +1,20 @@
 import { track } from '../lib/track';
 import { LOTS, RANK_BONUS, ROLES, TOP_CROP, TOP_FROG, rate } from './farm';
 import { TIERS, type Fusing } from './cards';
-import { CROPS } from './garden';
+import { type CropId } from './garden';
 import { iconUrl } from './items';
 import { drawArtist, drawCritter } from './critters';
 import { CALM, type Panel } from './kit';
 import { buildEasel } from './easel';
-import { GIFTS, PRINT_PRICE, RARE, SECRETS, STICKERS, STICKER_PRICE, giftById, type Slot } from './gifts';
+import { GRANDEST } from './prints';
+import { GIFTS, RARE, SECRETS, STICKERS, STICKER_PRICE, giftById, type Slot } from './gifts';
 import { DRESSES, DRINKS, EXTRAS, ITEMS, RECIPES, TREATS, UPGRADES, short, type ItemId, type Life } from './life';
 import { drawSketch } from './sketch';
 import { play } from './sound';
 import { drawFrogWear, drawWear } from './wear';
 
 type Name = Panel | 'bag';
-const TITLES: Record<Name, string> = { bag: 'Bag', cook: 'Kitchen', shop: 'Shop', wardrobe: 'Closet', gifts: 'Gift shop', prints: 'Your prints', easel: 'Easel', visitors: 'Visitor paintings', teleport: 'Teleport', farm: 'Farm', order: 'Orders', cafe: 'Café menu', fuse: 'Fuse three' };
+const TITLES: Record<Name, string> = { bag: 'Bag', cook: 'Kitchen', shop: 'Shop', wardrobe: 'Closet', gifts: 'Gift shop', prints: 'Your prints', easel: 'Easel', visitors: 'Visitor paintings', teleport: 'Teleport', farm: 'Farm', order: 'Orders', cafe: 'Café menu', fuse: 'Fuse three', gallery: 'My gallery' };
 const SLOTS: [string, Slot[]][] = [['Magic', ['magic', 'back']], ['Free gift', ['hand']], ['Hair', ['hair']], ['Jewelry', ['ears', 'neck', 'wrist']], ['Keychains', ['charm']], ['For the frog', ['frog']]];
 
 export interface Trips { title: string; art: string; go(): void }
@@ -109,12 +110,13 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     bar.setAttribute('aria-label', 'Levels at a time');
     return bar;
   };
-  interface Ladder { art: string; name: string; level: number; top: number; first: string; next: string; cost(level: number): number; says(level: number): string; buy(): boolean; sound: Parameters<typeof play>[0] }
-  const ladder = ({ art, name, level, top, first, next, cost, says, buy, sound }: Ladder) => {
+  interface Ladder { art: string; name: string; level: number; top: number; first: string; next: string; needs?(level: number): number; cost(level: number): number; says(level: number): string; buy(): boolean; sound: Parameters<typeof play>[0] }
+  const ladder = ({ art, name, level, top, first, next, needs = () => 0, cost, says, buy, sound }: Ladder) => {
+    if (level < top && needs(level) > life.farm.s.rank) return row(art, name, [...(level ? [make('small', { textContent: says(level) })] : []), make('small', { textContent: `Farm level ${needs(level) + 1}` })], press('Locked', false, () => {}, name), badge(art, level));
     if (level >= top) return row(art, name, [make('small', { textContent: says(level) })], press('Full', false, () => {}, name), badge(art, level));
     let n = 1;
     let total = cost(level);
-    while (n < bulk && level + n < top && (bulk < Infinity || total + cost(level + n) <= life.s.coins)) total += cost(level + n++);
+    while (n < bulk && level + n < top && needs(level + n) <= life.farm.s.rank && (bulk < Infinity || total + cost(level + n) <= life.s.coins)) total += cost(level + n++);
     const button = press(n > 1 ? `× ${n}` : level ? next : first, life.s.coins >= total, () => {
       let got = 0;
       while (got < n && buy()) got++;
@@ -127,8 +129,9 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
 
   const upgrades = () => UPGRADES.map(({ id, name, top, says, gives }) => {
     const level = life.level(id);
-    const line = ladder({ art: id === 'can' ? 'big-can' : id, name, level: level || 0, top, first: 'Upgrade', next: 'Upgrade', cost: (k) => life.upgradePrice(id, k), says: gives, buy: () => life.upgrade(id), sound: 'pick' });
+    const line = ladder({ art: id === 'can' ? 'big-can' : id, name, level: level || 0, top, first: 'Upgrade', next: 'Upgrade', needs: (k) => life.upgradeNeeds(id, k), cost: (k) => life.upgradePrice(id, k), says: gives, buy: () => life.upgrade(id), sound: 'pick' });
     const note = line.querySelector('small')!;
+    if (life.upgradeNeeds(id) > life.farm.s.rank && level < top) { if (level) note.textContent = `${says} ${gives(level)}`; return line; }
     note.textContent = level >= top ? `${says} ${gives(level)}` : `${says} ${gives(level)} → ${note.textContent!.split(' → ').at(-1)}`;
     return line;
   });
@@ -137,7 +140,10 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     if (!crop) return [];
     const { name } = ITEMS[crop];
     const cost = life.farm.cropPrice(crop);
-    return [row(crop, name, [make('small', { textContent: `Sells for ${short(life.worth(crop))}` }), price(cost)], costs(cost, press('Unlock', life.s.coins >= cost, () => { if (life.farm.raise(crop)) { bought(`Unlock ${name}`); play('jackpot'); } }, name)))];
+    const about = make('small', { textContent: `Grows in ${life.grows(crop)}, sells for ${short(life.worth(crop))}` });
+    const from = life.farm.cropNeeds(crop);
+    if (from > life.farm.s.rank) return [row(crop, name, [about, make('small', { textContent: `Farm level ${from + 1}` })], press('Locked', false, () => {}, name))];
+    return [row(crop, name, [about, price(cost)], costs(cost, press('Unlock', life.s.coins >= cost, () => { if (life.farm.raise(crop)) { bought(`Unlock ${name}`); play('jackpot'); } }, name)))];
   };
   const speed = (n: number) => (n < 1 ? `${+(n * 60).toFixed(0)} a minute` : `${+n.toFixed(1)} a second`);
 
@@ -201,7 +207,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
       const buys = life.farm.crops.map((crop): ItemId => `${crop}-seed`).map((id) => {
         const { name, buy } = ITEMS[id];
         const get = (n: number) => press(n > 1 ? `× ${n}` : 'Buy', life.s.coins >= buy! * n, () => { if (life.buy(id, n)) play('coin'); }, name);
-        const line = row(id, name, [price(buy!)], costs(buy!, get(1)));
+        const line = row(id, name, [make('small', { textContent: `Grows in ${life.grows(id.replace('-seed', '') as CropId)}` }), price(buy!)], costs(buy!, get(1)));
         line.append(costs(buy! * 10, get(10)));
         return line;
       });
@@ -239,11 +245,27 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
       });
       const posters = prints.map((print) => {
         const mine = life.s.prints.includes(print.id);
-        return row(print.id, print.title, mine ? [] : [price(PRINT_PRICE)], press(mine ? 'Yours' : 'Buy', !mine && life.s.coins >= PRINT_PRICE, () => { if (life.buyPrint(print.id)) bought(`Print: ${print.title}`); }, print.title), photo(print));
+        const cost = life.printPrice(print.id);
+        return row(print.id, print.title, mine ? [] : [price(cost)], mine ? press('Yours', false, () => {}, print.title) : costs(cost, press('Buy', life.s.coins >= cost, () => { if (life.buyPrint(print.id)) bought(`Print: ${print.title}`); }, print.title)), photo(print));
       });
       return [...shelves, head('Stickers'), list(...stickers), head('Prints'), list(...posters)];
     },
     prints: () => (life.s.prints.length ? [list(...hangers())] : [make('p', { textContent: 'Prints are at the gift shop' })]),
+    gallery: () => {
+      const minute = (n: number) => short(Math.round(n * 60));
+      return [make('p', { textContent: `Earning ${minute(life.galleryPay)} a minute` }), list(...prints.map((print) => {
+        const { id, title } = print;
+        const grade = life.grade(id);
+        if (grade >= GRANDEST) return row(id, title, [make('small', { textContent: `Level ${grade}, ${minute(life.printPay(id))} a minute` })], press('Full', false, () => {}, title), photo(print));
+        const cost = grade ? life.liftPrice(id) : life.printPrice(id);
+        const says = grade ? `Level ${grade}, ${minute(life.printPay(id))} → ${minute(life.printPay(id, grade + 1))} a minute` : `Earns ${minute(life.printPay(id, 1))} a minute`;
+        return row(id, title, [make('small', { textContent: says }), price(cost)], costs(cost, press(grade ? 'Upgrade' : 'Buy', life.s.coins >= cost, () => {
+          if (!(grade ? life.lift(id) : life.buyPrint(id))) return;
+          bought(`${grade ? 'Upgrade' : 'Print'}: ${title}`);
+          play(grade ? 'secret' : 'jackpot');
+        }, title)), photo(print));
+      }))];
+    },
     easel: () => buildEasel(life, () => panel.close()),
     visitors: () => [make('ol', { className: 'wall' }, ...life.drawings.map(({ ink }, i) => {
       const image = make('img', { src: drawSketch(ink).toDataURL(), alt: `Visitor painting ${i + 1}` });
@@ -254,7 +276,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
       const [now, bar] = tabs('farm', ['Crops', 'Frogs', 'Upgrades']);
       if (now === 'Upgrades') return [bar, amounts(), list(...upgrades())];
       if (now === 'Frogs') return [bar, amounts(), list(...ROLES.map(({ id, name, does, idle }) => ladder({
-        art: `frog-${id}`, name, level: farm.level(id), top: TOP_FROG, first: 'Hire', next: 'Train', cost: (k) => farm.frogPrice(id, k),
+        art: `frog-${id}`, name, level: farm.level(id), top: TOP_FROG, first: 'Hire', next: 'Train', needs: (k) => farm.frogNeeds(id, k), cost: (k) => farm.frogPrice(id, k),
         says: (n) => (farm.level(id) ? `${n === farm.level(id) ? `${does} ` : ''}${speed(rate(id, n))}` : idle), buy: () => farm.hire(id), sound: 'hire',
       })))];
       const seeds = farm.crops.map((crop) => {
@@ -266,14 +288,15 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
         return button;
       });
       const meter = make('progress', { max: farm.nextRank, value: farm.s.picked });
-      meter.setAttribute('aria-label', `${farm.s.picked} of ${farm.nextRank} picked`);
-      const land = farm.full ? press('Full', false, () => {}, 'land') : costs(farm.landPrice, press('Buy', life.s.coins >= farm.landPrice, () => { if (farm.buyLand()) { bought('Land'); play('jackpot'); } }, 'land'));
+      meter.setAttribute('aria-label', `${farm.s.picked} of ${farm.nextRank} points`);
+      const shut = !farm.full && farm.landNeeds > farm.s.rank;
+      const land = farm.full ? press('Full', false, () => {}, 'land') : shut ? press('Locked', false, () => {}, 'land') : costs(farm.landPrice, press('Buy', life.s.coins >= farm.landPrice, () => { if (farm.buyLand()) { bought('Land'); play('jackpot'); } }, 'land'));
       return [
         bar,
-        list(row('level', `Level ${farm.s.rank + 1}`, [make('small', { textContent: `${short(farm.s.picked)} of ${short(farm.nextRank)} picked, crops +${Math.round(farm.s.rank * RANK_BONUS * 100)}%` }), meter]), row('land', `Land ${farm.s.lots.length} of ${LOTS.length}`, farm.full ? [] : [price(farm.landPrice)], land)),
+        list(row('level', `Level ${farm.s.rank + 1}`, [make('small', { textContent: `${short(farm.s.picked)} of ${short(farm.nextRank)} points, crops +${Math.round(farm.s.rank * RANK_BONUS * 100)}%` }), meter]), row('land', `Land ${farm.s.lots.length} of ${LOTS.length}`, farm.full ? [] : [shut ? make('small', { textContent: `Farm level ${farm.landNeeds + 1}` }) : price(farm.landPrice)], land)),
         head('Planter frog plants'), make('div', { className: 'seeds' }, ...seeds), head('Crops'), amounts(),
         list(...unlock(), ...[...farm.crops].reverse().map((crop) => ladder({
-          art: crop, name: ITEMS[crop].name, level: farm.cropLevel(crop), top: TOP_CROP, first: 'Unlock', next: 'Upgrade', cost: (k) => farm.cropPrice(crop, k),
+          art: crop, name: ITEMS[crop].name, level: farm.cropLevel(crop), top: TOP_CROP, first: 'Unlock', next: 'Upgrade', needs: (k) => farm.cropNeeds(crop, k), cost: (k) => farm.cropPrice(crop, k),
           says: (n) => `${n === farm.cropLevel(crop) ? 'Sells for ' : ''}${short(life.worth(crop, n))}`, buy: () => farm.raise(crop), sound: 'pick',
         }))),
       ];
@@ -348,7 +371,7 @@ export function buildUi(life: Life, bar: HTMLElement, panel: HTMLDialogElement, 
     if (!open) return;
     const key = (document.activeElement as HTMLElement | null)?.dataset?.key;
     title.textContent = open === 'farm' ? `${TITLES.farm} ${Math.floor(life.farm.done * 100)}%` : TITLES[open];
-    purse.hidden = !['shop', 'bag', 'gifts', 'farm', 'order', 'cafe'].includes(open);
+    purse.hidden = !['shop', 'bag', 'gifts', 'farm', 'order', 'cafe', 'gallery'].includes(open);
     purse.textContent = short(life.s.coins);
     const top = body.scrollTop;
     body.replaceChildren(...PAGES[open]());

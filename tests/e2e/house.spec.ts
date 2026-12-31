@@ -52,3 +52,21 @@ test('take a bath and get out again', async ({ play }) => {
   await play.use();
   await expect.poll(() => play.page.evaluate(() => Boolean(window.museum.game.pose))).toBe(false);
 });
+
+for (const [side, dir] of [['left', 'right'], ['right', 'left'], ['foot', 'up']] as const) {
+  test(`get into bed from the ${side} and out the same way`, async ({ play }) => {
+    await play.page.evaluate(() => { window.museum.life.s.minute = 1210; });
+    const [x, y] = await play.page.evaluate((side) => {
+      const { world } = window.museum.game;
+      const [hx, hy, w, h] = world.spots.find((s) => (typeof s.label === 'string' ? s.label : s.label()) === 'Go to sleep')!.hit;
+      const free = (x: number, y: number) => !world.solid[Math.floor((y - 2) / 16) * world.cols + Math.floor(x / 16)];
+      let [x, y] = side === 'foot' ? [hx + w / 2, hy + h / 2] : [hx + w / 2, hy + h * 0.6];
+      while (!free(x, y)) { if (side === 'foot') y += 4; else x += side === 'left' ? -4 : 4; }
+      return side === 'foot' ? [x, y + 4] : [x + (side === 'left' ? -4 : 4), y];
+    }, side);
+    await play.put(x, y, dir);
+    await expect(play.act).toContainText('Go to sleep');
+    await play.use();
+    await expect.poll(async () => (await play.save()).day, { timeout: 15_000 }).toBe(3);
+  });
+}

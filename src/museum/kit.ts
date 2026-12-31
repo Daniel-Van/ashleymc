@@ -11,7 +11,7 @@ export interface Piece { id: string; title: string; alt: string; series: string;
 export interface MuseumData { pieces: Piece[]; rooms: { id: string; title: string; wall: string }[]; name: string; about: string }
 
 export interface Pose { x: number; y: number; z: number; dir: Dir; cut: number; asleep?: boolean; off: [number, number] }
-export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe' | 'fuse';
+export type Panel = 'cook' | 'shop' | 'wardrobe' | 'gifts' | 'prints' | 'easel' | 'visitors' | 'teleport' | 'farm' | 'order' | 'cafe' | 'fuse' | 'gallery';
 export interface Player {
   pop(item: string, from: [number, number]): void;
   burst(kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'spark' | 'bubble' | 'coin' | 'cloth' | 'dust' | 'poop' | 'muck', x: number, y: number, n?: number): void;
@@ -36,6 +36,7 @@ export interface Spot {
   piece?: Piece;
   pixels?: HTMLCanvasElement;
   print?: boolean;
+  mine?: boolean;
   talk?: Talk | (() => Talk);
   href?: string;
   use?(player: Player): void;
@@ -170,6 +171,12 @@ export function sign(ctx: Ctx, text: string, x: number, y: number, back = '#fff4
   pixelText(ctx, text, x, y + 5, ink);
 }
 
+export function priceTag(ctx: Ctx, text: string, x: number, y: number, mine: boolean) {
+  const w = mine ? 13 : textWidth(text) + 6;
+  px(ctx, LINE, x - w / 2 - 1, y, w + 2, 13); px(ctx, mine ? '#6fae6b' : '#fffaf0', x - w / 2, y + 1, w, 11);
+  if (mine) heart(ctx, '#fffaf0', x, y + 5); else pixelText(ctx, text, x, y + 3, '#7a1f45');
+}
+
 export function drawStrip(ctx: Ctx, cx: number, from: number, to: number) {
   px(ctx, LINE, cx * T, from, T, to - from);
   px(ctx, '#f6dea9', cx * T + 2, from, T - 4, to - from);
@@ -214,7 +221,7 @@ export function drawRug(ctx: Ctx, cx: number, y: number, h: number, wall: string
 
 type Rect = [number, number, number, number];
 const PHOTOS = new WeakMap<HTMLCanvasElement, HTMLImageElement>();
-function frameAt(art: HTMLCanvasElement, cx: number, cy: number, wide: number, high: number): Rect {
+export function frameAt(art: HTMLCanvasElement, cx: number, cy: number, wide: number, high: number): Rect {
   const photo = PHOTOS.get(art);
   const ratio = photo ? photo.naturalWidth / photo.naturalHeight : art.width / art.height;
   const h = Math.min(high, wide / ratio);
@@ -222,7 +229,7 @@ function frameAt(art: HTMLCanvasElement, cx: number, cy: number, wide: number, h
   return [Math.round(cx - w / 2) - 4, Math.round(cy - tall / 2) - 4, w + 8, tall + 8];
 }
 
-function frame(c: Ctx, art: HTMLCanvasElement, [x, y, w, h]: Rect) {
+export function frame(c: Ctx, art: HTMLCanvasElement, [x, y, w, h]: Rect) {
   c.fillStyle = 'rgb(70 30 70 / .22)'; c.fillRect(x + 2, y + 5, w - 2, h - 2);
   px(c, LINE, x, y + 1, w, h - 2); px(c, LINE, x + 1, y, w - 2, h);
   px(c, '#e6bf67', x + 1, y + 1, w - 2, h - 2); px(c, '#f3dd90', x + 1, y + 1, w - 2, 1); px(c, '#ca9951', x + 1, y + h - 2, w - 2, 1);

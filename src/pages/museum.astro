@@ -72,8 +72,9 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   import type { Dir } from '../museum/art';
   import type { Ask, Line, Spot } from '../museum/kit';
   import type { Emote } from '../museum/wire';
-  import { PRINT_PRICE, STICKERS } from '../museum/gifts';
+  import { STICKERS } from '../museum/gifts';
   import { iconUrl } from '../museum/items';
+  import { GRANDEST } from '../museum/prints';
   import { playEntrance } from '../museum/entrance';
   import { short } from '../museum/life';
   import { climb, play, prize, setSound, soundOn, stopTune, wake } from '../museum/sound';
@@ -122,7 +123,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   const sound = $<HTMLButtonElement>('.sound');
   hint.textContent = touch ? 'Tap or hold to walk' : 'Arrow keys, WASD or click to walk';
 
-  const PLACE_NAMES: Record<string, string> = { garden: 'garden', inside: 'house', shop: 'gift shop', farm: 'private farm', cafe: 'cafe', dock: 'crate room' };
+  const PLACE_NAMES: Record<string, string> = { garden: 'garden', inside: 'house', shop: 'gift shop', farm: 'private farm', cafe: 'cafe', dock: 'crate room', gallery: 'my gallery' };
   let acts = 0;
   let offered = { item: '', at: 0, used: false };
   let room = { name: '', at: watched() };
@@ -198,7 +199,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
       },
       panel: (name) => ui.show(name),
       day() { shout(`Day ${life.s.day}`); game.tell('The paintings are shining again'); },
-      away(coins) { shout(`+${short(coins)}`); game.tell('Your frogs worked while you were away'); entrance.done.then(() => play('gold')); track('house_away', { coins }); },
+      away(coins, from) { shout(`+${short(coins)}`); game.tell(`Your ${from} earned while you were away`); entrance.done.then(() => play('gold')); track('house_away', { coins }); },
       did,
       open: (spot) => (offered.used = true, spot.piece ? showPiece(spot) : spot.talk ? startTalk(spot) : spot.href && (location.href = spot.href)),
       room(title) {
@@ -382,17 +383,23 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
 
   const buy = dialog.querySelector<HTMLButtonElement>('.buy')!;
   const order = dialog.querySelector<HTMLAnchorElement>('.order')!;
+  let inGallery = false;
   const priced = () => {
-    const mine = life.s.prints.includes(buy.value);
-    buy.disabled = mine;
-    buy.textContent = mine ? 'Print is yours' : `Buy a print, ${PRINT_PRICE}`;
+    const grade = life.grade(buy.value);
+    const full = grade >= GRANDEST;
+    buy.disabled = grade > 0 && (full || !inGallery);
+    buy.textContent = !grade ? `Buy a print, ${short(life.printPrice(buy.value))}` : !inGallery ? 'Print is yours' : full ? 'As grand as it gets' : `Make it grander, ${short(life.liftPrice(buy.value))}`;
   };
   buy.addEventListener('click', () => {
     const { coins } = life.s;
-    if (!life.buyPrint(buy.value)) { play('no'); buy.textContent = `${short(PRINT_PRICE - coins)} more coins to go`; return; }
-    play('secret');
-    track('museum_print_bought', { item: openPiece });
+    const grade = life.grade(buy.value);
+    const cost = grade ? life.liftPrice(buy.value) : life.printPrice(buy.value);
+    if (!(grade ? life.lift(buy.value) : life.buyPrint(buy.value))) { play('no'); buy.textContent = `${short(cost - coins)} more coins to go`; return; }
+    play(grade ? 'secret' : 'jackpot');
+    track(grade ? 'museum_print_lifted' : 'museum_print_bought', { item: openPiece, level: grade + 1 });
+    if (inGallery) { dialog.close(); return; }
     priced();
+    shout('Print is yours');
   });
   order.addEventListener('click', () => track('print_order_opened', { item: openPiece }));
 
@@ -419,6 +426,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
     order.hidden = !piece.print;
     if (piece.print) order.href = piece.print;
     buy.hidden = !spot.print;
+    inGallery = Boolean(spot.mine);
     buy.value = piece.id;
     priced();
     stage.style.setProperty('--ratio', String(piece.ratio));
@@ -674,7 +682,7 @@ const live = import.meta.env.PUBLIC_LIVE_HOUSE ?? site.liveHouse;
   .panel[open] { display: flex; flex-direction: column; }
   .panel::backdrop { background: rgb(40 24 44 / .45); }
   .panel header { display: flex; align-items: center; gap: 1rem; padding: .8rem .9rem .7rem 1.2rem; }
-  .panel h2 { font: 400 1.8rem/1 var(--hand); margin-right: auto; }
+  .panel h2 { font: 400 clamp(1.3rem, 5.4vw, 1.8rem)/1 var(--hand); margin-right: auto; }
   .panel .close, .panel :global(li button) { min-height: 2.75rem; padding: .2rem 1rem; border: 3px solid #4d3048; border-radius: .65rem; box-shadow: inset 0 -4px 0 rgb(60 20 40 / .2); background: #b03a66; color: #fffdf4; font: 400 1.1rem var(--hand); cursor: pointer; }
   .panel .close { background: #f6ead7; color: #4d3048; }
   .panel :global(li button:hover:enabled) { background: #7f1540; }

@@ -1,12 +1,12 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { Life } from '../../src/museum/life.ts';
 
-interface Spot { label: string | (() => string); x: number; y: number; piece?: unknown; print?: boolean }
-interface Museum { life: Life; game: { x: number; y: number; dir: string; place: string; path: [number, number][]; route(x: number, y: number): void; pose: unknown; night: unknown; world: { spots: Spot[]; doors: { to: string; land: [number, number] }[] }; places: Record<string, { start: [number, number] }>; hooks: { panel(name: string): void }; visit(place: string, x: number, y: number): void } }
+interface Spot { hit: [number, number, number, number]; label: string | (() => string); x: number; y: number; piece?: unknown; print?: boolean }
+interface Museum { life: Life; game: { last: number; x: number; y: number; dir: string; place: string; path: [number, number][]; route(x: number, y: number): void; pose: unknown; night: unknown; world: { cols: number; solid: Uint8Array; spots: Spot[]; doors: { to: string; land: [number, number] }[] }; places: Record<string, { start: [number, number] }>; hooks: { panel(name: string): void }; visit(place: string, x: number, y: number): void } }
 declare global { interface Window { museum: Museum } }
 
 const SAVE = {
-  scale: 2, met: true, day: 2, minute: 600, coins: 200, can: 0, held: 'hoe', plots: {}, picked: [], owned: [], done: ['look', 'gift', 'cafe'], lit: ['fire'], dress: 0, vase: false,
+  scale: 3, met: true, day: 2, minute: 600, coins: 200, can: 0, held: 'hoe', plots: {}, picked: [], owned: [], done: ['look', 'gift', 'cafe'], lit: ['fire'], dress: 0, vase: false,
   bag: { hoe: 1, can: 1, 'carrot-seed': 4, 'strawberry-seed': 2, strawberry: 3, carrot: 3, tulip: 1, egg: 1, milk: 1 },
 };
 

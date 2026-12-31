@@ -34,13 +34,13 @@ test('the café hangs different paintings the next day', async ({ play }) => {
 });
 
 test('buy a print while looking at it in the shop', async ({ play }) => {
-  await play.open({ coins: 5000 });
+  await play.open({ coins: 1e12 });
   await play.visit('shop');
   const label = await play.page.evaluate(() => (window.museum.game.world.spots.find((s) => s.print)!.label as () => string)());
   await play.at(label);
   await play.use();
   const buy = play.page.locator('.buy');
-  await expect(buy).toHaveText('Buy a print, 150');
+  await expect(buy).toHaveText(/^Buy a print, [\d.]+[KMB]$/);
   await expect(play.page.locator('.order')).toBeHidden();
   await expect(buy).toBeEnabled();
   const before = (await play.save()).coins;
@@ -49,7 +49,7 @@ test('buy a print while looking at it in the shop', async ({ play }) => {
   await expect(buy).toBeDisabled();
   const after = await play.save();
   expect(after.prints).toHaveLength(1);
-  expect(after.coins).toBe(before - 150);
+  expect(before - after.coins).toBeGreaterThanOrEqual(20_000);
 });
 
 test('paintings at home are not for sale', async ({ play }) => {

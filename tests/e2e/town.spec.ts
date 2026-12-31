@@ -17,7 +17,7 @@ test('everything in town can be walked to from the front door', async ({ play })
   expect(missed).toEqual([]);
 });
 
-for (const place of ['inside', 'shop', 'cafe', 'farm']) {
+for (const place of ['inside', 'shop', 'cafe', 'farm', 'gallery']) {
   test(`walk through the ${place} door and back out`, async ({ play }) => {
     await play.open();
     const [x, y] = await play.page.evaluate((place) => window.museum.game.world.doors.find((d) => d.to === place)!.land, place);

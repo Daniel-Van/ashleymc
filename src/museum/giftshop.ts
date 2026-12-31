@@ -1,9 +1,9 @@
 import { pixelText, px, sheet, textWidth } from './art';
 import { LINE, blob, blobs, drawCritter } from './critters';
-import { GIFTS, RARE, PRINT_PRICE, STICKERS, STICKER_PRICE, giftById } from './gifts';
+import { GIFTS, RARE, STICKERS, STICKER_PRICE, giftById } from './gifts';
 import { icon } from './items';
 import {
-  CALM, T, WALL, bench, box, downDoor, drawDoorway, drawFloor, drawLintel, drawOpening, drawRug, drawStrip, drawTiles, drawWall, frontDoor, heart, partition, plant, shadow, show, sign, sprite, stand, stool, upDoor,
+  CALM, T, WALL, bench, box, downDoor, drawDoorway, drawFloor, drawLintel, drawOpening, drawRug, drawStrip, drawTiles, drawWall, frontDoor, heart, partition, plant, priceTag, shadow, show, sign, sprite, stand, stool, upDoor,
   type MuseumData, type Player, type World,
 } from './kit';
 import { DRESSES, short, type Life } from './life';
@@ -156,11 +156,6 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
     wares.forEach((ware, i) => sell(ware, at(i), y));
   };
 
-  const priceTag = (out: CanvasRenderingContext2D, text: string, x: number, y: number, mine: boolean) => {
-    const w = mine ? 13 : textWidth(text) + 6;
-    px(out, LINE, x - w / 2 - 1, y, w + 2, 13); px(out, mine ? '#6fae6b' : '#fffaf0', x - w / 2, y + 1, w, 11);
-    if (mine) heart(out, '#fffaf0', x, y + 5); else pixelText(out, text, x, y + 3, '#7a1f45');
-  };
   const closet = (x: number, y: number, hit: [number, number, number, number], label: string) =>
     world.spots.push({ x, y, hit, label, marker: [x, hit[1] - 4], reach: 20, use: (p) => { play('door'); p.panel('wardrobe'); } });
   const mirror = (x: number, y: number, w: number, h: number, floor: number) => {
@@ -178,7 +173,7 @@ export function buildGiftShop(data: MuseumData, pixels: Map<string, HTMLCanvasEl
 
   const display = (x: number, top: number, i: number, y?: number, easel = false) => show(world, data.pieces, pixels, life, {
     x, top, y, easel, print: true, high: 48, wide: easel ? 52 : 58, pick: () => i,
-    extra: (out, { id }) => priceTag(out, String(PRINT_PRICE), x, top + 68, life.s.prints.includes(id)),
+    extra: (out, { id }) => priceTag(out, short(life.printPrice(id)), x, top + 68, life.s.prints.includes(id)),
   });
   const accent = (x: number, top: number, i: number, wide = 72) => show(world, data.pieces, pixels, life, { x, top, wide, print: true, pick: () => -1 - i });
 

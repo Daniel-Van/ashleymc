@@ -37,7 +37,6 @@ export const STICKERS = [
 ] as const;
 export type StickerId = (typeof STICKERS)[number]['id'];
 export const STICKER_PRICE = 30;
-export const PRINT_PRICE = 150;
 
 export const SECRETS: { id: string; name: string; coins: number; gift?: string }[] = [
   { id: 'paintings', name: 'Saw every painting', coins: 500, gift: 'beret' },
@@ -53,4 +52,5 @@ export const SECRETS: { id: string; name: string; coins: number; gift?: string }
   { id: 'clog', name: 'Clogged the toilet', coins: 300 },
   { id: 'farm', name: 'Grew the whole farm', coins: 1e12, gift: 'goldfrog' },
   { id: 'bigfrog', name: 'Big frog', coins: 200 },
+  { id: 'palace', name: 'Filled the palace', coins: 1e9, gift: 'goldfrog' },
 ];

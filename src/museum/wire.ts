@@ -4,7 +4,7 @@ import type { StickerId } from './gifts';
 export const PING = 25;
 export const DRESS_COUNT = 5;
 
-export const PLACES = ['garden', 'inside', 'shop', 'farm', 'cafe', 'dock'] as const;
+export const PLACES = ['garden', 'inside', 'shop', 'farm', 'cafe', 'dock', 'gallery'] as const;
 export type Place = (typeof PLACES)[number];
 export type Emote = 'hi' | 'heart' | StickerId;
 

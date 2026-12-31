@@ -5,7 +5,7 @@ import { T, bench, box, heart, inView, shadow, show, sign, sprite, stand, upDoor
 import { drawFlag } from './flag';
 import { BEDS, inSoil } from './garden';
 import type { Life } from './life';
-import { LOTUS_JAR, SUGAR_PALM, drawFountain, drawKrama, drawLotuses, drawPads } from './lotus';
+import { LOTUS, LOTUS_JAR, SUGAR_PALM, drawFountain, drawKrama, drawLotuses, drawPads } from './lotus';
 import { cropRows, drawBed, drawTilled } from './soil';
 import { play } from './sound';
 
@@ -20,6 +20,8 @@ const SIDE = 11.5 * T;
 const CAFE = 23 * T;
 const SHOP = 71 * T;
 const FRONTS = 35 * T;
+const [PALACE, STEPS] = [22 * T, 24 * T];
+const WALK = 25.7 * T;
 const ROAD = 36.3 * T;
 const SQUARE = [39 * T, 11.8 * T, 6.6 * T];
 const FENCE = 52;
@@ -27,7 +29,7 @@ const LANE = 62.6 * T;
 const TREES: [x: number, y: number, seed: number, apples: boolean][] = [
   [13.5, 41.5, 4, true], [8.5, 27, 9, false], [80.5, 42.5, 15, true], [85.5, 28, 22, false],
   [6.5, 47.5, 41, false], [84.5, 48.8, 12, true], [16.5, 49.6, 33, false], [10.5, 69.5, 27, false], [83.5, 69.5, 19, false],
-  [13, 18, 5, false], [21.5, 23, 14, false], [27.5, 15.6, 31, false], [72, 22.6, 17, false], [79.5, 17, 25, false], [88, 14, 8, false], [4.5, 36, 11, false], [89.5, 37.5, 37, false],
+  [9.5, 18, 5, false], [5, 22.6, 14, false], [32.6, 13, 31, false], [72, 22.6, 17, false], [79.5, 17, 25, false], [88, 14, 8, false], [4.5, 36, 11, false], [89.5, 37.5, 37, false],
 ];
 
 const PALMS = [[37.5, 11.8], [56.5, 11.8], [14.6, 34.4], [31.4, 33.8], [62.6, 33.8], [79.4, 34.4], [36.8, 47.4], [57.2, 47.4]];
@@ -62,6 +64,39 @@ export function drawShed(ctx: Ctx, x: number, foot: number) {
     px(ctx, '#fffaf0', x + side - 1, foot - 48, 2, 20); px(ctx, '#fffaf0', x + side - 9, foot - 39, 18, 2);
   }
   blob(ctx, x, foot - 94, 12, 12, LINE); blob(ctx, x, foot - 94, 10, 10, '#fff4d8'); ctx.drawImage(icon('frog-plant'), x - 8, foot - 103);
+}
+
+function drawPalace(ctx: Ctx, x: number, foot: number) {
+  const [gold, light, dark, trim] = ['#efb040', '#ffd97a', '#cf8a2c', '#5f9a83'];
+  const roof = (base: number, tall: number, wide: number, top: number) => {
+    for (let i = 0; i < tall; i++) {
+      const half = Math.round(top + (wide - top) * (1 - i / tall) ** 1.5);
+      px(ctx, LINE, x - half - 1, base - i, half * 2 + 2); px(ctx, i < 4 ? trim : i % 6 === 0 ? dark : gold, x - half, base - i, half * 2);
+      if (i >= 4) for (let k = (i % 12 < 6 ? 0 : 5) - half + (half % 10); k < half - 3; k += 10) px(ctx, i % 6 === 1 ? light : dark, x + k, base - i, i % 6 === 1 ? 7 : 1);
+    }
+    for (const side of [-1, 1]) for (let i = 0; i < 13; i++) { const at = x + side * (wide + Math.round(Math.sin(i / 5) * 5)); px(ctx, LINE, at - 2, base - i - 1, 5, 3); px(ctx, light, at - 1, base - i, 3); }
+  };
+  const spire = (at: number, base: number, scale: number) => {
+    let y = base;
+    for (const half of [11, 9, 7, 5, 4, 3, 2]) { const [w, h] = [Math.round(half * scale), Math.round(7 * scale)]; px(ctx, LINE, at - w - 1, y - h, w * 2 + 3, h + 1); px(ctx, gold, at - w, y - h + 1, w * 2 + 1, h - 1); px(ctx, light, at - w, y - h + 1, Math.max(1, w / 2), h - 1); px(ctx, dark, at - w, y - 1, w * 2 + 1); y -= h; }
+    px(ctx, LINE, at - 1, y - Math.round(16 * scale), 3, Math.round(16 * scale)); px(ctx, light, at, y - Math.round(16 * scale), 1, Math.round(16 * scale));
+  };
+  for (const side of [-100, 100]) spire(x + side, foot - 112, 0.8);
+  roof(foot - 94, 40, 134, 88);
+  roof(foot - 126, 32, 92, 52);
+  roof(foot - 152, 24, 56, 20);
+  spire(x, foot - 174, 1.1);
+  px(ctx, LINE, x - 121, foot - 94, 242, 94); px(ctx, '#fff3da', x - 120, foot - 93, 240, 92);
+  for (let y = foot - 82; y < foot - 14; y += 11) px(ctx, '#f3dfbd', x - 120, y, 240, 1);
+  px(ctx, '#dcc6d2', x - 120, foot - 13, 240, 12); px(ctx, '#f8ebf0', x - 120, foot - 13, 240, 3); for (let k = -112; k < 120; k += 16) px(ctx, '#c5a9bb', x + k, foot - 9, 1, 8);
+  px(ctx, LINE, x - 125, foot - 97, 250, 8); px(ctx, gold, x - 124, foot - 96, 248, 6); px(ctx, light, x - 124, foot - 96, 248, 2);
+  for (const side of [-69, 69, -99, 99]) {
+    for (let y = 0; y < 48; y++) { const half = y < 12 ? Math.round(9 * Math.sqrt(1 - ((12 - y) / 12) ** 2)) : 9; if (!half) continue; px(ctx, LINE, x + side - half - 2, foot - 66 + y, half * 2 + 4); px(ctx, gold, x + side - half - 1, foot - 66 + y, half * 2 + 2); px(ctx, y % 14 === 13 ? '#fffaf0' : '#f2d285', x + side - half, foot - 66 + y, half * 2); }
+    px(ctx, '#fffaf0', x + side, foot - 64, 1, 45); px(ctx, LINE, x + side - 12, foot - 19, 24, 4); px(ctx, light, x + side - 11, foot - 18, 22, 2);
+  }
+  for (const side of [-116, -84, -54, -34, 34, 54, 84, 116]) { px(ctx, LINE, x + side - 4, foot - 90, 9, 90); px(ctx, '#ffffff', x + side - 3, foot - 90, 7, 89); px(ctx, '#dcccd8', x + side + 2, foot - 90, 2, 89); for (const y of [foot - 90, foot - 7]) { px(ctx, LINE, x + side - 6, y, 13, 7); px(ctx, gold, x + side - 5, y + 1, 11, 5); px(ctx, light, x + side - 5, y + 1, 11, 1); } }
+  for (let i = 0; i < 42; i++) { const half = Math.round((42 - i) * 1.05); px(ctx, LINE, x - half - 1, foot - 90 - i, half * 2 + 3); px(ctx, i < 3 ? trim : '#b5304c', x - half, foot - 90 - i, half * 2 + 1); px(ctx, gold, x - half, foot - 90 - i, 4); px(ctx, gold, x + half - 3, foot - 90 - i, 4); }
+  ctx.drawImage(LOTUS, x - 17, foot - 118, 34, 24);
 }
 
 function drawShop(ctx: Ctx, x: number, foot: number) {
@@ -104,7 +139,7 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   const world: World = {
     name: 'garden', cols: COLS, rows: ROWS, solid: new Uint8Array(COLS * ROWS), base, under: [], things: [], spots: [], over: [], glow: [], zones: [],
     start: [mid, foot + 3.4 * T],
-    doors: [upDoor('inside', mid, foot), upDoor('farm', mid, BARN), upDoor('shop', SHOP, FRONTS), upDoor('cafe', CAFE, FRONTS)],
+    doors: [upDoor('inside', mid, foot), upDoor('farm', mid, BARN), upDoor('shop', SHOP, FRONTS), upDoor('cafe', CAFE, FRONTS), upDoor('gallery', PALACE, STEPS)],
     soil: inSoil,
   };
   const block = (cx: number, cy: number, w = 1, h = 1) => {
@@ -128,6 +163,7 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     const [across, down] = [14 + wave(x) + g, 14 + wave(y) + g];
     const out = Math.abs(x - mid);
     return round(x, y, g) || (out < down + 7 && y > foot - 8 && y < 71 * T) || (Math.abs(out - SIDE) < down && y > BACK + 48 && y < ROAD) || (Math.abs(y - BACK) < across && out < SIDE - 48) || (out >= SIDE - 48 && y <= BACK + 48 && Math.abs(Math.hypot(out - SIDE + 48, y - BACK - 48) - 48) < 14 + g)
+      || (Math.abs(y - WALK) < across && x > PALACE - 60 + ((y - WALK) / 4) ** 2 - g && x < mid - SIDE)
       || (Math.abs(y - ROAD) < across && x > CAFE - 40 + ((y - ROAD) / 4) ** 2 - g && x < SHOP + 40 - ((y - ROAD) / 4) ** 2 + g) || (Math.abs(y - LANE) < across && x > 4 * T - g && x < (COLS - 4) * T + g);
   };
   path(paved);
@@ -246,12 +282,14 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   drawShed(ctx, mid, BARN); doorFrame(ctx, mid, BARN); doorstep(ctx, mid, BARN);
   drawShop(ctx, SHOP, FRONTS); doorFrame(ctx, SHOP, FRONTS); doorstep(ctx, SHOP, FRONTS);
   drawCafe(ctx, CAFE, FRONTS); doorFrame(ctx, CAFE, FRONTS); doorstep(ctx, CAFE, FRONTS);
+  drawPalace(ctx, PALACE, STEPS); doorFrame(ctx, PALACE, STEPS); doorstep(ctx, PALACE, STEPS);
+  sign(ctx, 'MY GALLERY', PALACE, STEPS - 72, '#ffe28a');
   sign(ctx, 'CAFE', CAFE, FRONTS - 114);
   sign(ctx, 'MY FARM', mid, BARN - 73);
   sign(ctx, 'GIFT SHOP', SHOP, FRONTS - 110);
   sign(ctx, data.name.length <= 12 ? data.name : 'HOME', mid, foot - 71);
-  const [house, shed, shop, cafe] = world.doors;
-  world.things.push({ y: 0, draw(c) { drawLeaf(c, house, '#8fc99b', '#b9e0b0', '#6aa878'); drawLeaf(c, shed, '#c48f63', '#eac290', '#a9744f'); drawLeaf(c, shop, '#b48ad8', '#d9c2f0', '#8f68b5'); drawLeaf(c, cafe, '#c9566f', '#eb8a9b', '#a33f56'); } });
+  const [house, shed, shop, cafe, palace] = world.doors;
+  world.things.push({ y: 0, draw(c) { drawLeaf(c, house, '#8fc99b', '#b9e0b0', '#6aa878'); drawLeaf(c, shed, '#c48f63', '#eac290', '#a9744f'); drawLeaf(c, shop, '#b48ad8', '#d9c2f0', '#8f68b5'); drawLeaf(c, cafe, '#c9566f', '#eb8a9b', '#a33f56'); drawLeaf(c, palace, '#b5304c', '#d6566d', '#8c2f50'); } });
   world.over.push((c, t) => { if (!life.tale.news) return; const y = FRONTS - 128 - Math.round(Math.abs(Math.sin(t * 3)) * 3); px(c, LINE, CAFE - 7, y - 12, 15, 15); px(c, '#f7d154', CAFE - 6, y - 11, 13, 13); px(c, LINE, CAFE - 1, y + 3, 3, 2); px(c, '#7a1f45', CAFE - 1, y - 9, 3, 6); px(c, '#7a1f45', CAFE - 1, y - 1, 3, 2); });
   doorstep(ctx, mid, foot);
   world.things.push({ y: BASIN, draw(c, t) { if (inView(mid - 74, BASIN - 116, 148, 120)) drawFountain(c, mid, BASIN, t); } });
@@ -262,7 +300,8 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
   });
   world.glow.push({ x: mid, y: BASIN - 45, r: 80, on: () => true });
   for (const x of [SHOP - 38, SHOP + 38, CAFE - 38, CAFE + 38]) { world.things.push(stand(x, FRONTS + 9, LOTUS_JAR, 22)); block(x / T - 0.5, FRONTS / T, 1); }
-  world.glow.push(...[-41, 41].map((x) => ({ x: mid + x, y: BARN - 38, r: 26, on: () => true })), ...[-45, 45].map((x) => ({ x: SHOP + x, y: FRONTS - 40, r: 34, on: () => true })), ...[-48, 48].map((x) => ({ x: CAFE + x, y: FRONTS - 42, r: 38, on: () => true })));
+  world.glow.push(...[-41, 41].map((x) => ({ x: mid + x, y: BARN - 38, r: 26, on: () => true })), ...[-45, 45].map((x) => ({ x: SHOP + x, y: FRONTS - 40, r: 34, on: () => true })), ...[-48, 48].map((x) => ({ x: CAFE + x, y: FRONTS - 42, r: 38, on: () => true })), ...[-90, -48, 48, 90].map((x) => ({ x: PALACE + x, y: STEPS - 46, r: 40, on: () => true })));
+  for (const x of [-40, 40]) { world.things.push(stand(PALACE + x, STEPS + 9, LOTUS_JAR, 22)); block((PALACE + x) / T - 0.5, STEPS / T, 1); }
   world.over.push((c, t) => {
     if (!life.unlooked.length) return;
     c.save(); c.globalCompositeOperation = 'lighter';
@@ -288,7 +327,7 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     }
   });
   for (let i = 0; i < 4; i++) world.glow.push({ x: mid - 108 + i * 72, y: foot - 66, r: 26, on: () => life.s.owned.includes('lights') });
-  block(0, 0, COLS, 6); block(38, 15, 18, 11); block(43, 6, 8, 6); block(66, 28, 10, 7); block(18, 28, 10, 7);
+  block(0, 0, COLS, 6); block(38, 15, 18, 11); block(43, 6, 8, 6); block(66, 28, 10, 7); block(18, 28, 10, 7); block(14, 11, 16, 13);
   for (const { x, y } of world.doors) for (const cx of [x / T - 1, x / T]) world.solid[(y / T - 1) * COLS + cx] = 0;
 
   for (const [x, y] of [[left + 14, foot + 6], [mid - 42, foot + 8], [mid + 42, foot + 8], [right - 14, foot + 6]]) {
@@ -449,7 +488,7 @@ export function buildYard(data: MuseumData, pixels: Map<string, HTMLCanvasElemen
     }
   });
   world.zones.push(
-    { title: 'Front door', icon: 'home', x: mid - 32, y: foot + 2 * T, w: 64, h: 48 }, { title: 'Seed shop', icon: 'carrot-seed', x: shopX - 32, y: shopY + 12, w: 64, h: 24 },
+    { title: 'Gallery door', icon: 'frame', x: PALACE - 32, y: STEPS + T, w: 64, h: 32 }, { title: 'Front door', icon: 'home', x: mid - 32, y: foot + 2 * T, w: 64, h: 48 }, { title: 'Seed shop', icon: 'carrot-seed', x: shopX - 32, y: shopY + 12, w: 64, h: 24 },
     { title: 'Café door', icon: 'latte', x: CAFE - 32, y: FRONTS + T, w: 64, h: 32 }, { title: 'Pond', icon: 'can', x: seat[0] - 32, y: seat[1] + 12, w: 64, h: 24 }, { title: 'Big field', icon: 'sunflower', x: mid - 32, y: LANE - 24, w: 64, h: 48 },
   );
   return world;

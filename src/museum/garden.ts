@@ -12,7 +12,11 @@ export const RIPE = 3;
 export const TOP_PACE = 5;
 const FALLOW = 600;
 const REGROWS: CropId[] = ['strawberry', 'tomato', 'dragonfruit', 'starfruit'];
-const STAGE: Record<CropId, number> = { carrot: 14, tulip: 16, tomato: 16, strawberry: 18, pumpkin: 20, sunflower: 24, rice: 26, melon: 32, dragonfruit: 36, starfruit: 44, moonflower: 52, goldlotus: 60 };
+const STAGE: Record<CropId, number> = { carrot: 20, tulip: 40, strawberry: 80, tomato: 200, pumpkin: 400, sunflower: 800, rice: 1500, melon: 3000, dragonfruit: 6000, starfruit: 12_000, moonflower: 28_800, goldlotus: 57_600 };
+export const growth = (crop: CropId) => STAGE[crop] * RIPE;
+
+// What a crop adds to the farm level: the longer it takes to grow, the more it counts.
+export const harvest = (crop: CropId) => (STAGE[crop] / 30) * (REGROWS.includes(crop) ? 0.4 : 1);
 
 export const inSoil = (x: number, y: number) => BEDS.some(({ cx, cy, w, h }) => x >= cx && y >= cy && x < cx + w && y < cy + h);
 export function replot(at: string) {
@@ -34,7 +38,7 @@ export function tend(plot: Plot | undefined, chore: Chore, crop?: CropId, boost?
   return REGROWS.includes(plot.crop) ? at({ ...plot, gold: undefined }, RIPE - 1, plot.auto ?? false) : bare();
 }
 
-export const grow = (plot: Plot): Plot => at(plot, Math.min(RIPE, plot.stage + 1), Boolean(plot.auto) && plot.stage + 1 < RIPE);
+const grow = (plot: Plot): Plot => at(plot, Math.min(RIPE, plot.stage + 1), Boolean(plot.auto) && plot.stage + 1 < RIPE);
 
 // In the shared garden, bare soil left alone turns back to grass so there is always somewhere to dig.
 export function age(plot: Plot, seconds: number): Plot | null {

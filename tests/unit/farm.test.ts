@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LOTS, ROLES, TOP_CROP, TOP_FROG } from '../../src/museum/farm.ts';
-import { CROPS, RIPE, age, tend, type Plot } from '../../src/museum/garden.ts';
+import { LOTS, ROLES, TOP_CROP, TOP_FROG, TOP_RANK, rankAt } from '../../src/museum/farm.ts';
+import { CROPS, RIPE, age, growth, harvest, tend, type Plot } from '../../src/museum/garden.ts';
 import { GIFTS } from '../../src/museum/gifts.ts';
 import { ITEMS, KEY, Life, MOST, RECIPES, UPGRADES, short, type ItemId } from '../../src/museum/life.ts';
 
@@ -9,6 +9,7 @@ let life: Life;
 beforeEach(() => { life = new Life(); life.pieces = ['a', 'b', 'c', 'd']; });
 const saveAs = (state: object) => { localStorage.setItem(KEY, JSON.stringify(state)); return new Life(); };
 const maxed = () => {
+  life.s.farm.rank = TOP_RANK;
   life.s.coins = MOST;
   for (const { id } of UPGRADES) while (life.upgrade(id)) life.s.coins = MOST;
   for (const { id } of ROLES) while (life.farm.hire(id)) life.s.coins = MOST;
@@ -23,6 +24,13 @@ describe('growing', () => {
     for (let i = 0; i < 10 && plot!.stage < RIPE; i++) { plot = tend(plot!, 'water') ?? plot; plot = age(plot!, 1e6) ?? plot; }
     expect(plot).toMatchObject({ crop, stage: RIPE });
     expect(tend(plot!, 'pick')).toBeTruthy();
+  });
+
+  it('takes longer with every better crop, from a minute to two days', () => {
+    for (let i = 1; i < CROPS.length; i++) expect(growth(CROPS[i])).toBeGreaterThan(growth(CROPS[i - 1]));
+    expect(growth(CROPS[0])).toBe(60);
+    expect(growth(CROPS.at(-1)!)).toBe(172_800);
+    for (let i = 1; i < CROPS.length; i++) expect(harvest(CROPS[i])).toBeGreaterThan(0);
   });
 
   it('refuses to pick what is not ripe', () => {
@@ -84,6 +92,15 @@ describe('prices', () => {
 });
 
 describe('finishing the farm', () => {
+  it('cannot be done with gold alone', () => {
+    life.s.coins = MOST;
+    for (const { id } of ROLES) while (life.farm.hire(id)) life.s.coins = MOST;
+    for (const crop of CROPS) while (life.farm.raise(crop)) life.s.coins = MOST;
+    while (life.farm.buyLand()) life.s.coins = MOST;
+    expect(life.farm.done).toBeLessThan(0.1);
+    for (let rank = 1; rank < TOP_RANK; rank++) expect(rankAt(rank)).toBeGreaterThan(rankAt(rank - 1));
+  });
+
   it('reaches exactly 100% and gives the secret', () => {
     expect(life.farm.done).toBeLessThan(0.05);
     maxed();
@@ -150,6 +167,12 @@ describe('saves', () => {
     expect(new Life().s.plots).toEqual(s.plots);
   });
 
+  it('drop a broken plant instead of starting over', () => {
+    const { s } = saveAs({ ...old, map: 2, plots: { '24,46': { crop: 7, stage: 1, left: 5, wet: true }, '25,46': { crop: 'carrot', stage: 1, left: 5, wet: true } } });
+    expect(s.day).toBe(9);
+    expect(Object.keys(s.plots)).toEqual(['25,46']);
+  });
+
   it('are only moved over once', () => {
     const first = saveAs(old);
     first.s.coins = 5e6;
@@ -172,12 +195,12 @@ describe('saves', () => {
 });
 
 describe('days', () => {
-  it('bring the paintings back and reset the count of the day', () => {
+  it('bring the paintings back', () => {
     life.look('a');
     life.sold(5000);
     life.s.minute = 1300;
     life.sleep();
-    expect(life.s).toMatchObject({ day: 2, looked: [], made: 0, dawn: 0, best: 5000 });
+    expect(life.s).toMatchObject({ day: 2, looked: [], made: 0 });
     expect(life.look('a').coins).toBeGreaterThan(0);
   });
 

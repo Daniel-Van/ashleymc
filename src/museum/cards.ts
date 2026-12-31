@@ -34,8 +34,7 @@ export class Cards {
   get free() { return this.s.free !== this.life.s.day; }
   // A day of looking at every painting always buys about four crates, however rich the farm gets.
   get cost() {
-    const day = this.life.pieces.reduce((sum, _, i) => sum + this.life.lookPay(i + 1), 0);
-    return Math.max(100, tidy(day / PER_DAY));
+    return Math.max(100, tidy(this.life.tour / PER_DAY));
   }
   get way() { return this.s.due ? 'due' : this.free ? 'free' : this.s.bars ? 'bar' : 'gold'; }
   get price() { return this.way === 'gold' ? this.cost : 0; }

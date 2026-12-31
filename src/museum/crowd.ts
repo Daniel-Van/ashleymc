@@ -1,6 +1,7 @@
 import type { Dir } from './art';
 import type { Emote, Place, Stance, Style, Visitor } from './wire';
 
+export const ALONE: Place[] = ['farm', 'gallery'];
 export const HOP = 20;
 export const LEASH = 30;
 export const SWING = 0.24;
@@ -114,6 +115,6 @@ export class Crowd {
   clear() { this.guests.clear(); }
   get(id: string) { return this.guests.get(id); }
   // Everyone has their own farm, so nobody else is ever on yours.
-  in(place: Place): Guest[] { return place === 'farm' ? [] : [...this.guests.values()].filter((g) => g.place === place); }
+  in(place: Place): Guest[] { return ALONE.includes(place) ? [] : [...this.guests.values()].filter((g) => g.place === place); }
   update(dt: number, now: number, speed: number) { for (const guest of this.guests.values()) guest.update(dt, now, speed); }
 }
